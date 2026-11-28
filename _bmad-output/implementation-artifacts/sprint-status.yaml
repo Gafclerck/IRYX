@@ -29,7 +29,7 @@
 # - Dev moves story to 'review', then runs code-review (fresh context, different LLM recommended)
 # - Retrospective appends its action items to action_items; the status view surfaces open ones
 generated: 11-23-2026 17:18
-last_updated: 11-28-2026 22:56
+last_updated: 11-28-2026 23:25
 project: IRYX
 project_key: NOKEY
 story_location: D:\MY_PROEJCT\IRYX\_bmad-output\implementation-artifacts
@@ -105,7 +105,7 @@ development_status:
 
   epic-10: in-progress
   10-1-assainissement-de-la-baseline-tests-et-encodage-utf-8: review
-  10-2-régénération-du-contrat-openapi-réel-et-des-types-typescript: backlog
+  10-2-régénération-du-contrat-openapi-réel-et-des-types-typescript: review
   10-3-migration-design-tokens-v1-typographies-et-déclinaisons-du-l: backlog
   10-4-centralisation-tanstack-query-registre-de-clés-et-scrutation: backlog
   10-5-primitives-ui-radix-shadcn-et-composants-d-états-transverses: backlog

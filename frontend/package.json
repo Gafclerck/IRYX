@@ -12,7 +12,7 @@
     "format:fix": "prettier --write .",
     "test": "vitest run",
     "test:watch": "vitest",
-    "generate:api": "openapi-typescript ../docs/contrat/openapi.json -o src/api/schema.ts"
+    "generate:api": "openapi-typescript ../docs/contrat/openapi.json -o src/api/schema.ts && prettier --write src/api/schema.ts"
   },
   "dependencies": {
     "@hookform/resolvers": "7.0.9",

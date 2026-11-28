@@ -51,8 +51,10 @@ export const KNOWN_INVESTIGATION_PHASES = [
   'verifier',
   'verification',
   'gate_h2',
+  'waiting_h2',
   'pseudonymization',
   'gate_h3',
+  'waiting_h3',
   'reporting',
 ] as const
 

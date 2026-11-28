@@ -468,6 +468,66 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/api/v1/cases/{case_id}/investigations/{run_id}/gates/h2': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Arbitrage de la porte de validation humaine H2
+     * @description Permet à un analyste ou enquêteur de valider ('proceed') ou rejeter ('reject') l'ensemble des constats formulés à la porte H2. La décision 'proceed' exige que tous les constats soient préalablement arbitrés. Réservé aux rôles ADMIN, INVESTIGATOR et ANALYST (interdit aux VIEWERS).
+     */
+    post: operations['arbitrate_gate_h2_api_v1_cases__case_id__investigations__run_id__gates_h2_post']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/cases/{case_id}/investigations/{run_id}/gates/h3': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Arbitrage de la porte de validation humaine H3
+     * @description Permet à un analyste ou enquêteur d'approuver ('approve') ou de refuser ('reject') l'envoi de la synthèse pseudonymisée vers un LLM externe à la porte H3. L'approbation débloque l'étape de rédaction assistée par LLM externe vers le nœud reporting ; le refus active le gabarit déterministe local sans appel LLM. Réservé aux rôles ADMIN, INVESTIGATOR et ANALYST (interdit aux VIEWERS).
+     */
+    post: operations['arbitrate_gate_h3_api_v1_cases__case_id__investigations__run_id__gates_h3_post']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/cases/{case_id}/investigations/{run_id}/anonymized-preview': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Aperçu anonymisé de la synthèse avant envoi (porte H3)
+     * @description Retourne la version intégrale pseudonymisée de la synthèse du dossier avant tout appel vers un LLM externe, afin de la vérifier à la porte H3.
+     */
+    get: operations['get_anonymized_preview_api_v1_cases__case_id__investigations__run_id__anonymized_preview_get']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/api/v1/cases/{case_id}/investigations/{run_id}/resume': {
     parameters: {
       query?: never
@@ -540,6 +600,126 @@ export interface paths {
     patch: operations['update_finding_api_v1_cases__case_id__findings__finding_id__patch']
     trace?: never
   }
+  '/api/v1/cases/{case_id}/findings/{finding_id}/review': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Revue humaine d'un constat d'investigation (Gate H2)
+     * @description Permet à un analyste SOC/DFIR de valider ou rejeter un constat d'investigation en ajustant optionnellement sa sévérité et son niveau de confiance. Exige un rôle opérationnel ('admin', 'investigator', 'analyst').
+     */
+    post: operations['review_finding_api_v1_cases__case_id__findings__finding_id__review_post']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/cases/{case_id}/timeline': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Consultation paginée et filtrage de la Timeline d'enquête (NFR-PERF-07)
+     * @description Retourne la liste paginée et filtrée des événements chronologiques de la timeline d'un dossier. Projection dynamique purement calculée (Invariant 2) ordonnée par timestamp_utc ASC, id ASC.
+     */
+    get: operations['get_timeline_api_v1_cases__case_id__timeline_get']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/cases/{case_id}/timeline/correlations': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Consultation des groupes de corrélations multi-sources d'une enquête
+     * @description Retourne la liste structurée des groupes de corrélation multi-sources identifiés à partir des Findings validés superposés aux observations sources (Invariant 2, projection pure).
+     */
+    get: operations['get_timeline_correlations_api_v1_cases__case_id__timeline_correlations_get']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/cases/{case_id}/audit-trail': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Consultation paginée de la piste d'audit d'un dossier
+     * @description Retourne le journal d'audit immutable d'un dossier, trié par ordre chronologique déterministe (created_at ASC, id ASC), réservé aux rôles admin et investigator.
+     */
+    get: operations['list_audit_trail_api_v1_cases__case_id__audit_trail_get']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/cases/{case_id}/reports': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Liste paginée des rapports scellés d'un dossier
+     * @description Retourne les rapports validés du dossier, triés de façon déterministe. limit par défaut à 50 (max 100) et offset par défaut à 0.
+     */
+    get: operations['list_reports_api_v1_cases__case_id__reports_get']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/cases/{case_id}/reports/{report_id}/download': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Téléchargement d'un rapport scellé
+     * @description Sert les octets exactement persistés du rapport validé avec l'en-tête X-Report-SHA256 et un Content-Type conforme au format scellé.
+     */
+    get: operations['download_report_api_v1_cases__case_id__reports__report_id__download_get']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/health': {
     parameters: {
       query?: never
@@ -561,6 +741,95 @@ export interface paths {
 export type webhooks = Record<string, never>
 export interface components {
   schemas: {
+    /**
+     * AnonymizedPreviewOut
+     * @description Aperçu anonymisé de la synthèse soumise à l'envoi externe (porte H3, FR20).
+     */
+    AnonymizedPreviewOut: {
+      /**
+       * Run Id
+       * Format: uuid
+       */
+      run_id: string
+      /**
+       * Case Id
+       * Format: uuid
+       */
+      case_id: string
+      /**
+       * Anonymized Text
+       * @description Texte pseudonymisé proposé à l'envoi.
+       */
+      anonymized_text: string
+      /**
+       * Entity Count
+       * @description Nombre d'entités démasquées puis pseudonymisées.
+       * @default 0
+       */
+      entity_count: number
+      /**
+       * Has Entities
+       * @description Indique si au moins une entité a été anonymisée.
+       * @default false
+       */
+      has_entities: boolean
+    }
+    /**
+     * AuditEventListResponse
+     * @description Paginated audit trail envelope (mirrors reporting ReportListResponse).
+     */
+    AuditEventListResponse: {
+      /** Items */
+      items: components['schemas']['AuditEventOut'][]
+      /** Total */
+      total: number
+      /**
+       * Total Items
+       * @default 0
+       */
+      total_items: number
+      /** Limit */
+      limit: number
+      /** Offset */
+      offset: number
+      /** Has More */
+      has_more: boolean
+    }
+    /**
+     * AuditEventOut
+     * @description Serialized audit trail event; secret-free by construction.
+     */
+    AuditEventOut: {
+      /**
+       * Id
+       * Format: uuid
+       */
+      id: string
+      /** Case Id */
+      case_id: string | null
+      /** Actor Id */
+      actor_id: string | null
+      /** Action */
+      action: string
+      /** Target Type */
+      target_type: string
+      /**
+       * Target Id
+       * Format: uuid
+       */
+      target_id: string
+      /** Payload Hash */
+      payload_hash: string
+      /** Details */
+      details?: {
+        [key: string]: unknown
+      }
+      /**
+       * Created At
+       * Format: date-time
+       */
+      created_at: string
+    }
     /** Body_upload_evidence_api_v1_cases__case_id__evidences_post */
     Body_upload_evidence_api_v1_cases__case_id__evidences_post: {
       /**
@@ -652,6 +921,108 @@ export interface components {
     CaseStatusUpdate: {
       /** @description Nouveau statut du cycle de vie ('open', 'in_progress', 'review', 'closed'). */
       status: components['schemas']['CaseStatus']
+    }
+    /**
+     * CorrelationGroupOut
+     * @description Group of timeline events correlated across multiple sources or tools.
+     *
+     *     Formed by a validated finding linking observations from distinct tools or sources.
+     */
+    CorrelationGroupOut: {
+      /**
+       * Correlation Marker
+       * @description Marqueur visuel de corrélation partagé (ex: 'corr-{finding_id}').
+       */
+      correlation_marker: string
+      /**
+       * Correlation Id
+       * @description Identifiant unique de corrélation.
+       */
+      correlation_id: string
+      /**
+       * Finding Id
+       * Format: uuid
+       * @description Identifiant unique du constat validé fédérateur.
+       */
+      finding_id: string
+      /**
+       * Finding Title
+       * @description Intitulé du constat validé.
+       */
+      finding_title: string
+      /** @description Référence complète au constat validé. */
+      finding: components['schemas']['TimelineFindingRef']
+      /**
+       * Events
+       * @description Événements horodatés participant à la corrélation multi-sources.
+       */
+      events?: components['schemas']['TimelineEventOut'][]
+      /**
+       * Undated Events
+       * @description Faits non horodatés associés au constat.
+       */
+      undated_events?: components['schemas']['UndatedFactOut'][]
+      /**
+       * Tools
+       * @description Outils forensiques distincts impliqués dans la corrélation.
+       */
+      tools?: string[]
+      /**
+       * Sources
+       * @description Identifiants des preuves scellées sources distinctes.
+       */
+      sources?: string[]
+      /**
+       * Evidence Ids
+       * @description Alias de sources pour compatibilité des clients.
+       */
+      evidence_ids?: string[]
+      /**
+       * Total Events
+       * @description Nombre total d'événements horodatés corrélés.
+       * @default 0
+       */
+      total_events: number
+      /**
+       * Events Count
+       * @description Alias de total_events.
+       * @default 0
+       */
+      events_count: number
+      /**
+       * Total Undated
+       * @description Nombre total de faits non horodatés associés au constat.
+       * @default 0
+       */
+      total_undated: number
+      /**
+       * Start Time
+       * @description Horodatage UTC du premier événement du groupe.
+       */
+      start_time?: string | null
+      /**
+       * End Time
+       * @description Horodatage UTC du dernier événement du groupe.
+       */
+      end_time?: string | null
+      /**
+       * Time Span Seconds
+       * @description Durée temporelle en secondes couverte par le groupe.
+       * @default 0
+       */
+      time_span_seconds: number
+      /**
+       * Is Multi Tool
+       * @description Indique si le groupe associe au moins deux outils distincts.
+       * @default false
+       */
+      is_multi_tool: boolean
+      /**
+       * Is Multi Source
+       * @description Indique si le groupe associe au moins deux preuves/sources distinctes.
+       * @default false
+       */
+      is_multi_source: boolean
     }
     /**
      * EvidenceIngestionStatusResponse
@@ -848,6 +1219,22 @@ export interface components {
       created_at: string
     }
     /**
+     * FindingReview
+     * @description Schema for analyst human-in-the-loop review at Gate H2.
+     */
+    FindingReview: {
+      /**
+       * Action
+       * @description Décision de revue humaine : 'validate' ou 'reject'.
+       * @enum {string}
+       */
+      action: 'validate' | 'reject'
+      /** @description Ajustement optionnel du niveau de sévérité. */
+      severity?: components['schemas']['FindingSeverity'] | null
+      /** @description Ajustement optionnel du niveau de confiance. */
+      confidence?: components['schemas']['FindingConfidence'] | null
+    }
+    /**
      * FindingSeverity
      * @description Severity levels for technical findings.
      * @enum {string}
@@ -952,6 +1339,92 @@ export interface components {
       validated_plan?: {
         [key: string]: unknown
       } | null
+      /** Message */
+      message: string
+      /** Phases */
+      phases?: components['schemas']['PhaseOut'][]
+    }
+    /**
+     * H2Decision
+     * @description Arbitration decisions for Human Gate H2.
+     * @enum {string}
+     */
+    H2Decision: 'proceed' | 'reject'
+    /**
+     * H2DecisionRequest
+     * @description Payload submitted by analyst to arbitrate Human Gate H2.
+     */
+    H2DecisionRequest: {
+      /** @description Arbitration decision: 'proceed' or 'reject'. */
+      decision: components['schemas']['H2Decision']
+      /**
+       * Feedback
+       * @description Analyst feedback or observations.
+       */
+      feedback?: string | null
+    }
+    /**
+     * H2DecisionResponse
+     * @description Response returned after Human Gate H2 arbitration.
+     */
+    H2DecisionResponse: {
+      /**
+       * Run Id
+       * Format: uuid
+       */
+      run_id: string
+      /**
+       * Case Id
+       * Format: uuid
+       */
+      case_id: string
+      status: components['schemas']['InvestigationStatus']
+      /** Current Phase */
+      current_phase: components['schemas']['PhaseName'] | string
+      decision: components['schemas']['H2Decision']
+      /** Message */
+      message: string
+      /** Phases */
+      phases?: components['schemas']['PhaseOut'][]
+    }
+    /**
+     * H3Decision
+     * @description Arbitration decisions for Human Gate H3.
+     * @enum {string}
+     */
+    H3Decision: 'approve' | 'reject'
+    /**
+     * H3DecisionRequest
+     * @description Payload submitted by analyst to arbitrate Human Gate H3.
+     */
+    H3DecisionRequest: {
+      /** @description Arbitration decision: 'approve' or 'reject' (mode hors-ligne). */
+      decision: components['schemas']['H3Decision']
+      /**
+       * Feedback
+       * @description Analyst feedback or observations.
+       */
+      feedback?: string | null
+    }
+    /**
+     * H3DecisionResponse
+     * @description Response returned after Human Gate H3 arbitration.
+     */
+    H3DecisionResponse: {
+      /**
+       * Run Id
+       * Format: uuid
+       */
+      run_id: string
+      /**
+       * Case Id
+       * Format: uuid
+       */
+      case_id: string
+      status: components['schemas']['InvestigationStatus']
+      /** Current Phase */
+      current_phase: components['schemas']['PhaseName'] | string
+      decision: components['schemas']['H3Decision']
       /** Message */
       message: string
       /** Phases */
@@ -1314,8 +1787,10 @@ export interface components {
       | 'verifier'
       | 'verification'
       | 'gate_h2'
+      | 'waiting_h2'
       | 'pseudonymization'
       | 'gate_h3'
+      | 'waiting_h3'
       | 'reporting'
     /**
      * PhaseOut
@@ -1349,6 +1824,265 @@ export interface components {
      * @enum {string}
      */
     PhaseStatus: 'pending' | 'active' | 'completed' | 'failed'
+    /**
+     * ReportFormat
+     * @description Supported sealed report serialization formats.
+     * @enum {string}
+     */
+    ReportFormat: 'markdown' | 'json'
+    /**
+     * ReportListResponse
+     * @description Paginated collection of sealed reports for one investigation case.
+     */
+    ReportListResponse: {
+      /** Items */
+      items: components['schemas']['ReportOut'][]
+      /** Total */
+      total: number
+      /**
+       * Total Items
+       * @default 0
+       */
+      total_items: number
+      /** Limit */
+      limit: number
+      /** Offset */
+      offset: number
+      /** Has More */
+      has_more: boolean
+    }
+    /**
+     * ReportOut
+     * @description Public representation of a persisted report row.
+     */
+    ReportOut: {
+      /**
+       * Id
+       * Format: uuid
+       */
+      id: string
+      /**
+       * Case Id
+       * Format: uuid
+       */
+      case_id: string
+      /**
+       * Generation Id
+       * Format: uuid
+       */
+      generation_id: string
+      format: components['schemas']['ReportFormat']
+      /** Version */
+      version: number
+      status: components['schemas']['ReportStatus']
+      /** Sha256 */
+      sha256: string
+      /** Content */
+      content: string
+      /**
+       * Created At
+       * Format: date-time
+       */
+      created_at: string
+    }
+    /**
+     * ReportStatus
+     * @description Lifecycle states of a sealed report row.
+     * @enum {string}
+     */
+    ReportStatus: 'draft' | 'validated' | 'exported'
+    /**
+     * TimelineCorrelationsResponse
+     * @description Response containing structured multi-source correlation groups for a case.
+     */
+    TimelineCorrelationsResponse: {
+      /**
+       * Case Id
+       * Format: uuid
+       * @description Identifiant du dossier d'investigation.
+       */
+      case_id: string
+      /**
+       * Correlations
+       * @description Liste structurée des groupes de corrélations multi-sources.
+       */
+      correlations?: components['schemas']['CorrelationGroupOut'][]
+      /**
+       * Groups
+       * @description Alias de correlations pour compatibilité.
+       */
+      groups?: components['schemas']['CorrelationGroupOut'][]
+      /**
+       * Items
+       * @description Alias standardisé de collection pour clients API.
+       */
+      items?: components['schemas']['CorrelationGroupOut'][]
+      /**
+       * Total
+       * @description Nombre total de groupes de corrélation.
+       * @default 0
+       */
+      total: number
+      /**
+       * Total Groups
+       * @description Alias de total.
+       * @default 0
+       */
+      total_groups: number
+    }
+    /**
+     * TimelineEventOut
+     * @description Public representation of a dated timeline event ordered in UTC.
+     */
+    TimelineEventOut: {
+      /**
+       * Observation Id
+       * Format: uuid
+       * @description Identifiant unique de l'observation source.
+       */
+      observation_id: string
+      /**
+       * Tool Name
+       * @description Nom de l'outil générateur de l'observation.
+       */
+      tool_name: string
+      /**
+       * Tool Execution Id
+       * @description Identifiant de l'exécution d'outil source.
+       */
+      tool_execution_id?: string | null
+      /**
+       * Evidence Id
+       * @description Identifiant de la preuve scellée source.
+       */
+      evidence_id?: string | null
+      /**
+       * Evidence Name
+       * @description Nom original du fichier de preuve scellé.
+       */
+      evidence_name?: string | null
+      /**
+       * Summary
+       * @description Résumé textuel synthétique du fait technique.
+       */
+      summary: string
+      /**
+       * Source Location
+       * @description Emplacement de l'artefact source.
+       */
+      source_location?: string | null
+      /**
+       * Details
+       * @description Contenu technique normalisé intégral (normalized_content).
+       */
+      details?: {
+        [key: string]: unknown
+      }
+      /**
+       * Findings
+       * @description Findings validés superposés à cet événement source.
+       */
+      findings?: components['schemas']['TimelineFindingRef'][]
+      /**
+       * Correlation Marker
+       * @description Marqueur visuel de corrélation partagé (ex: 'corr-{finding_id}').
+       */
+      correlation_marker?: string | null
+      /**
+       * Correlation Id
+       * @description Identifiant unique de corrélation (alias de correlation_marker).
+       */
+      correlation_id?: string | null
+      /**
+       * Correlation Markers
+       * @description Liste de tous les marqueurs visuels de corrélation associés.
+       */
+      correlation_markers?: string[]
+      /**
+       * Is Correlated
+       * @description Indicateur d'appartenance à un groupe de corrélation multi-sources.
+       * @default false
+       */
+      is_correlated: boolean
+      /**
+       * Timestamp Utc
+       * Format: date-time
+       * @description Horodatage UTC strict de l'événement.
+       */
+      timestamp_utc: string
+    }
+    /**
+     * TimelineFindingRef
+     * @description Reference summary of a validated finding superimposed onto timeline events.
+     */
+    TimelineFindingRef: {
+      /**
+       * Id
+       * Format: uuid
+       * @description Identifiant unique du constat validé.
+       */
+      id: string
+      /**
+       * Title
+       * @description Intitulé concis du constat.
+       */
+      title: string
+      /** @description Niveau de sévérité du constat. */
+      severity: components['schemas']['FindingSeverity']
+      /**
+       * @description Niveau de confiance du constat.
+       * @default medium
+       */
+      confidence: components['schemas']['FindingConfidence']
+      /**
+       * @description Type de constat ('fact', 'inference', 'hypothesis').
+       * @default fact
+       */
+      finding_type: components['schemas']['FindingType']
+    }
+    /**
+     * TimelineListResponse
+     * @description Paginated collection of chronological timeline events (Story 7.2, NFR-PERF-07).
+     */
+    TimelineListResponse: {
+      /**
+       * Items
+       * @description Événements chronologiques de la timeline pour la page courante.
+       */
+      items?: components['schemas']['TimelineEventOut'][]
+      /**
+       * Events
+       * @description Alias d'items pour compatibilité et flexibilité des clients d'API.
+       */
+      events?: components['schemas']['TimelineEventOut'][]
+      /**
+       * Total
+       * @description Nombre total d'événements correspondant aux filtres.
+       * @default 0
+       */
+      total: number
+      /**
+       * Total Items
+       * @description Alias standardisé de total.
+       * @default 0
+       */
+      total_items: number
+      /**
+       * Limit
+       * @description Nombre d'éléments par page.
+       */
+      limit: number
+      /**
+       * Offset
+       * @description Décalage pour pagination.
+       */
+      offset: number
+      /**
+       * Has More
+       * @description Vrai si des événements supplémentaires existent.
+       */
+      has_more: boolean
+    }
     /**
      * TokenResponse
      * @description Schema for successful authentication response containing JWT bearer token.
@@ -1453,6 +2187,86 @@ export interface components {
       parameters_schema?: {
         [key: string]: unknown
       }
+    }
+    /**
+     * UndatedFactOut
+     * @description Public representation of an undated technical fact.
+     */
+    UndatedFactOut: {
+      /**
+       * Observation Id
+       * Format: uuid
+       * @description Identifiant unique de l'observation source.
+       */
+      observation_id: string
+      /**
+       * Tool Name
+       * @description Nom de l'outil générateur de l'observation.
+       */
+      tool_name: string
+      /**
+       * Tool Execution Id
+       * @description Identifiant de l'exécution d'outil source.
+       */
+      tool_execution_id?: string | null
+      /**
+       * Evidence Id
+       * @description Identifiant de la preuve scellée source.
+       */
+      evidence_id?: string | null
+      /**
+       * Evidence Name
+       * @description Nom original du fichier de preuve scellé.
+       */
+      evidence_name?: string | null
+      /**
+       * Summary
+       * @description Résumé textuel synthétique du fait technique.
+       */
+      summary: string
+      /**
+       * Source Location
+       * @description Emplacement de l'artefact source.
+       */
+      source_location?: string | null
+      /**
+       * Details
+       * @description Contenu technique normalisé intégral (normalized_content).
+       */
+      details?: {
+        [key: string]: unknown
+      }
+      /**
+       * Findings
+       * @description Findings validés superposés à cet événement source.
+       */
+      findings?: components['schemas']['TimelineFindingRef'][]
+      /**
+       * Correlation Marker
+       * @description Marqueur visuel de corrélation partagé (ex: 'corr-{finding_id}').
+       */
+      correlation_marker?: string | null
+      /**
+       * Correlation Id
+       * @description Identifiant unique de corrélation (alias de correlation_marker).
+       */
+      correlation_id?: string | null
+      /**
+       * Correlation Markers
+       * @description Liste de tous les marqueurs visuels de corrélation associés.
+       */
+      correlation_markers?: string[]
+      /**
+       * Is Correlated
+       * @description Indicateur d'appartenance à un groupe de corrélation multi-sources.
+       * @default false
+       */
+      is_correlated: boolean
+      /**
+       * Timestamp Utc
+       * @description Horodatage nul pour les faits non horodatés.
+       */
+      timestamp_utc?: string | null
     }
     /**
      * UserResponse
@@ -2434,6 +3248,110 @@ export interface operations {
       }
     }
   }
+  arbitrate_gate_h2_api_v1_cases__case_id__investigations__run_id__gates_h2_post: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        case_id: string
+        run_id: string
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['H2DecisionRequest']
+      }
+    }
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['H2DecisionResponse']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  arbitrate_gate_h3_api_v1_cases__case_id__investigations__run_id__gates_h3_post: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        case_id: string
+        run_id: string
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['H3DecisionRequest']
+      }
+    }
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['H3DecisionResponse']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  get_anonymized_preview_api_v1_cases__case_id__investigations__run_id__anonymized_preview_get: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        case_id: string
+        run_id: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['AnonymizedPreviewOut']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
   resume_investigation_api_v1_cases__case_id__investigations__run_id__resume_post: {
     parameters: {
       query?: never
@@ -2630,6 +3548,234 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['FindingOut']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  review_finding_api_v1_cases__case_id__findings__finding_id__review_post: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        case_id: string
+        finding_id: string
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['FindingReview']
+      }
+    }
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['FindingOut']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  get_timeline_api_v1_cases__case_id__timeline_get: {
+    parameters: {
+      query?: {
+        /** @description Nombre maximum d'événements par page (défaut 50, borné entre 1 et 100). */
+        limit?: number
+        /** @description Index de départ pour la pagination (>= 0). */
+        offset?: number
+        /** @description Filtre temporel de début (format ISO-8601 UTC). */
+        start_time?: string | null
+        /** @description Filtre temporel de fin (format ISO-8601 UTC). */
+        end_time?: string | null
+        /** @description Filtrer par nom de l'outil extracteur. */
+        tool_name?: string | null
+        /** @description Filtrer par identifiant de la preuve source. */
+        evidence_id?: string | null
+        /** @description Filtrer uniquement les événements corrélés (True/False). */
+        is_correlated?: boolean | null
+        /** @description Alias pour is_correlated=True. */
+        correlated_only?: boolean | null
+        /** @description Filtrer par marqueur visuel de corrélation (ex: 'corr-{finding_id}'). */
+        correlation_marker?: string | null
+        /** @description Filtrer les événements associés à un constat spécifique. */
+        finding_id?: string | null
+      }
+      header?: never
+      path: {
+        case_id: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['TimelineListResponse']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  get_timeline_correlations_api_v1_cases__case_id__timeline_correlations_get: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        case_id: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['TimelineCorrelationsResponse']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  list_audit_trail_api_v1_cases__case_id__audit_trail_get: {
+    parameters: {
+      query?: {
+        /** @description Nombre maximum d'événements par page. */
+        limit?: number
+        /** @description Index de départ de pagination. */
+        offset?: number
+      }
+      header?: never
+      path: {
+        case_id: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['AuditEventListResponse']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  list_reports_api_v1_cases__case_id__reports_get: {
+    parameters: {
+      query?: {
+        /** @description Filtre de format scellé : markdown ou json. */
+        format?: string | null
+        /** @description Nombre maximum de rapports par page. */
+        limit?: number
+        /** @description Index de départ de pagination. */
+        offset?: number
+      }
+      header?: never
+      path: {
+        case_id: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ReportListResponse']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  download_report_api_v1_cases__case_id__reports__report_id__download_get: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        case_id: string
+        report_id: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Contenu scellé du rapport validé. */
+      200: {
+        headers: {
+          /** @description Empreinte SHA-256 du contenu scellé servi. */
+          'X-Report-SHA256'?: string
+          [name: string]: unknown
+        }
+        content: {
+          'text/markdown': string
+          'application/json': string
         }
       }
       /** @description Validation Error */

@@ -39,3 +39,28 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-10-1-assainissement-de-la-baseline-tests-et-encodage-utf-8.md`
   summary: Effectuer une copie profonde dans `resetMockCases` (`frontend/src/test/mocks/handlers.ts`) afin d'éviter la fuite de mutations en place entre tests.
   evidence: `INITIAL_MOCK_CASES` (`handlers.ts:309`) est une copie superficielle (`[...MOCK_CASES]`) alors que `PATCH .../status` (`handlers.ts:2124-2125`) et `PATCH /cases/:caseId` (`handlers.ts:2232-2236`) mutent les propriétés des objets en place ; bug préexistant non causé par la story 10.1.
+
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-10-2-regeneration-du-contrat-openapi-reel-et-des-types-typescript.md`
+  summary: Réaligner `frontend/src/features/review/` (`types.ts`, `reviewService.ts`, `handlers.ts` et tests F4.8) sur les routes réelles `/findings/{finding_id}/review` et `/gates/h2` exposées dans `schema.ts`.
+  evidence: `review/types.ts` et `reviewService.ts` conservent l'état simulé `à réaligner (E6)` testé par `review-f4-8.test.tsx:83` alors que les routes H2 sont désormais présentes dans `openapi.json` et `schema.ts` ; migration prévue en Stories 10.4 / 14.2.
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-10-2-regeneration-du-contrat-openapi-reel-et-des-types-typescript.md`
+  summary: Remplacer `ReportPaths`, `ReportFormat` manuel et `reportClient` dans `frontend/src/features/report/` par `apiClient` et les schémas `ReportOut` / `ReportListResponse` de `schema.ts`.
+  evidence: `report/types.ts` et `reportService.ts` affirment encore l'absence de routes de rapport alors que `/reports`, `/reports/{report_id}/download` et `ReportFormat` sont désormais dans `openapi.json` et `schema.ts` ; migration prévue en Stories 10.4 / 14.3.
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-10-2-regeneration-du-contrat-openapi-reel-et-des-types-typescript.md`
+  summary: Remplacer les types manuels dupliqués dans `frontend/src/api/cases-types.ts` et `frontend/src/features/evidence/types.ts` par des alias dérivés de `schema.ts` (en isolant uniquement les champs hors contrat).
+  evidence: `cases-types.ts` (`CaseStatus`, `CaseItem`, `CaseListResponse`, `UpdateCaseStatusPayload`) et `evidence/types.ts` (`IngestionStatus`, `EvidenceRead`, `EvidenceListResponse`, `EvidenceIngestionStatusResponse`) redéclarent manuellement des schémas déjà générés dans `schema.ts`.
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-10-2-regeneration-du-contrat-openapi-reel-et-des-types-typescript.md`
+  summary: Typer `case_id`/`report_id` en UUID et `format` query avec `ReportFormat` dans `backend/src/iryx/reporting/router.py` afin de produire un contrat OpenAPI strict.
+  evidence: `backend/src/iryx/reporting/router.py:49,53-56,114-115` utilise `str` et `str | None`, générant `string | null` sans contrainte UUID ni enum dans `docs/contrat/openapi.json` et `schema.ts` ; backend intouchable en Story 10.2.
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-10-2-regeneration-du-contrat-openapi-reel-et-des-types-typescript.md`
+  summary: Corriger le schéma `200` `application/json` sur `/reports/{report_id}/download` et déclarer les réponses `401`/`403`/`404` dans `backend/src/iryx/reporting/router.py` et `audit/router.py`.
+  evidence: `reporting/router.py:97-111` déclare `"application/json": {"schema": {"type": "string"}}` et omet `401`/`403`/`404` (idem `audit/router.py`) ; lors de la consommation future via `openapi-fetch` (Story 14.3), prévoir `parseAs: 'text'` ou ajuster le routeur backend.
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-10-2-regeneration-du-contrat-openapi-reel-et-des-types-typescript.md`
+  summary: Supprimer les casts `as unknown as` superflus sur les routes déjà typées dans `frontend/src/api/cases.ts` (ex. `updateCaseStatus` à la ligne 387).
+  evidence: `cases.ts:387` contourne `apiClient.PATCH` avec `as unknown as` alors que `PATCH /api/v1/cases/{case_id}/status` est typé dans `schema.ts` (code préexistant F2.2, nettoyage prévu avec Story 10.4 / Épic 12).
