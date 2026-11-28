@@ -1,0 +1,246 @@
+# Contrat d'API Cible - Authentification IRYX (Épic E1 / Front-End F1)
+# Statut : Proposition technique cible (en attente de validation par l'AI/Tech Lead)
+# Références : docs/proposals/PROPOSITION-auth-back-E1.md, docs/adr/ADR-0011-transport-authentification.md
+# Décisions appliquées : D1 (Cookie httpOnly), D3 (Cycle de vie 15 min / 7 j), D6 (Stateless simple)
+
+openapi: 3.1.0
+info:
+  title: IRYX API - Module d'Authentification Cible
+  description: |
+    Spécification cible du contrat d'authentification pour IRYX.
+    Ce document décrit en prose et en schéma les trois endpoints d'authentification :
+    - POST /api/auth/login : Authentification et émission du jeton d'accès + cookie refresh
+    - POST /api/auth/refresh : Renouvellement silencieux de l'access token via cookie
+    - POST /api/auth/logout : Déconnexion avec suppression du cookie refresh
+
+    Principes d'architecture appliqués (ADR-0011, D1, D3, D6) :
+    - Jeton d'accès (Access Token) : JWT Bearer, validité 15 minutes (900 s), conservé exclusivement en mémoire vive cliente.
+    - Jeton de renouvellement (Refresh Token) : JWT stateless (HS256), validité 7 jours (604800 s), transporté par cookie HTTP.
+    - Attributs du cookie : HttpOnly, Secure, SameSite=Strict, Path=/api/auth/refresh, Max-Age=604800.
+    - Déconnexion : suppression du cookie dans le client sans révocation côté serveur (modèle sans état D6).
+  version: 0.1.0-draft-auth
+
+paths:
+  /api/auth/login:
+    post:
+      summary: Connexion utilisateur et acquisition du jeton Bearer
+      description: |
+        ### Description en prose :
+        - **Entrée** : Identifiants utilisateur (adresse électronique et mot de passe).
+        - **Traitement** : Vérification des identifiants (hachage argon2 via pwdlib côté back-end).
+        - **Sortie** :
+          - Corps HTTP 200 contenant l'access token JWT Bearer d'une durée de 15 minutes (900 secondes).
+          - En-tête `Set-Cookie` injectant le refresh token sous cookie HTTP (`HttpOnly; Secure; SameSite=Strict; Path=/api/auth/refresh; Max-Age=604800`).
+        - **Codes d'erreur** :
+          - 400 Bad Request : Requête syntaxiquement invalide ou champs manquants.
+          - 401 Unauthorized : Identifiants incorrects (erreur générique sans distinguer email ou mot de passe).
+          - 403 Forbidden : Compte utilisateur inactif ou accès révoqué.
+          - 500 Internal Server Error : Erreur inattendue du serveur.
+        - **Durée du jeton** :
+          - Access token : 15 minutes (900 secondes).
+          - Refresh token : 7 jours (604800 secondes).
+        - **Cookie** :
+          - Nom : `refresh_token`
+          - Attributs : `HttpOnly; Secure; SameSite=Strict; Path=/api/auth/refresh; Max-Age=604800`
+      operationId: auth_login
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: Authentification réussie. Renvoie le jeton d'accès et positionne le cookie de renouvellement.
+          headers:
+            Set-Cookie:
+              description: Cookie httpOnly contenant le refresh token (Path=/api/auth/refresh, Max-Age=604800, SameSite=Strict, Secure)
+              schema:
+                type: string
+                example: "refresh_token=eyJhbGciOiJIUzI1Ni...; Path=/api/auth/refresh; Max-Age=604800; HttpOnly; Secure; SameSite=Strict"
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenResponse'
+        '400':
+          description: Requête malformée ou champs manquants.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Identifiants incorrects.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                detail: "Identifiants incorrects."
+        '403':
+          description: Compte inactif ou accès révoqué.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                detail: "Compte inactif ou accès révoqué. Contactez votre administrateur."
+        '500':
+          description: Erreur interne du serveur.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/auth/refresh:
+    post:
+      summary: Renouvellement silencieux du jeton d'accès
+      description: |
+        ### Description en prose :
+        - **Entrée** :
+          - Cookie HTTP `refresh_token` transmis automatiquement par le navigateur sur `Path=/api/auth/refresh`.
+          - En-tête anti-CSRF obligatoire : `Origin` ou `Sec-Fetch-Site` contrôlé par le serveur.
+        - **Traitement** :
+          - Validation du contrôle anti-CSRF (rejet 403 si discordance d'origine).
+          - Extraction et validation cryptographique du refresh token (signature HMAC-SHA256, expiration, type='refresh').
+        - **Sortie** :
+          - Corps HTTP 200 contenant un nouvel access token JWT Bearer d'une durée de 15 minutes.
+          - Conformément au modèle stateless simple D6, aucun nouveau cookie n'est émis (le même cookie de 7 jours est réutilisé).
+        - **Codes d'erreur** :
+          - 401 Unauthorized : Cookie absent, expiré ou cryptographiquement invalide.
+          - 403 Forbidden : Échec du contrôle anti-CSRF d'origine ou compte désactivé.
+          - 500 Internal Server Error : Erreur interne du serveur.
+        - **Durée du jeton** :
+          - Nouvel access token : 15 minutes (900 secondes).
+          - Refresh token : durée résiduelle de ses 7 jours initiaux.
+        - **Cookie** : Déjà présent dans le navigateur sur `Path=/api/auth/refresh`.
+      operationId: auth_refresh
+      parameters:
+        - name: Origin
+          in: header
+          required: false
+          description: En-tête d'origine pour vérification anti-CSRF.
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Renouvellement réussi. Délivre un nouvel access token de 15 minutes.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenResponse'
+        '401':
+          description: Jeton de renouvellement expiré ou invalide. Redirection /login requise.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                detail: "Session expirée. Veuillez vous reconnecter."
+        '403':
+          description: Origine non autorisée (contrôle anti-CSRF) ou compte inactif.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Erreur interne du serveur.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/auth/logout:
+    post:
+      summary: Déconnexion utilisateur et suppression du cookie de renouvellement
+      description: |
+        ### Description en prose :
+        - **Entrée** : Requête POST (cookie de renouvellement transmis pour invalidation).
+        - **Traitement** : Émission d'un en-tête `Set-Cookie` réinitialisant le cookie `refresh_token` avec `Max-Age=0` et expiration dans le passé.
+          Conformément au modèle stateless D6, aucune révocation côté serveur n'est enregistrée en base de données.
+        - **Sortie** :
+          - Corps HTTP 200 confirmant la déconnexion.
+          - En-tête `Set-Cookie` supprimant le cookie dans le navigateur.
+        - **Codes d'erreur** :
+          - 500 Internal Server Error : Erreur inattendue.
+        - **Durée du jeton** : N/A (le jeton mémoire est purgé par le client applicatif).
+        - **Cookie** : Supprimé côté navigateur via `Max-Age=0`.
+      operationId: auth_logout
+      responses:
+        '200':
+          description: Déconnexion réussie et cookie supprimé.
+          headers:
+            Set-Cookie:
+              description: Invalidation du cookie de renouvellement (Max-Age=0)
+              schema:
+                type: string
+                example: "refresh_token=; Path=/api/auth/refresh; Max-Age=0; HttpOnly; Secure; SameSite=Strict; Expires=Thu, 01 Jan 1970 00:00:00 GMT"
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LogoutResponse'
+        '500':
+          description: Erreur interne du serveur.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+components:
+  schemas:
+    LoginRequest:
+      type: object
+      required:
+        - email
+        - password
+      properties:
+        email:
+          type: string
+          format: email
+          description: Adresse électronique de l'analyste.
+          example: "analyste@iryx.local"
+        password:
+          type: string
+          format: password
+          description: Mot de passe en clair de l'analyste.
+          example: "SecretPassword123!"
+
+    TokenResponse:
+      type: object
+      required:
+        - access_token
+        - token_type
+        - expires_in
+      properties:
+        access_token:
+          type: string
+          description: Jeton d'accès JWT Bearer valide 15 minutes.
+          example: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+        token_type:
+          type: string
+          enum: ["bearer"]
+          description: Type de jeton d'authentification.
+          example: "bearer"
+        expires_in:
+          type: integer
+          description: Durée de validité en secondes (15 minutes = 900 s).
+          example: 900
+
+    LogoutResponse:
+      type: object
+      required:
+        - message
+      properties:
+        message:
+          type: string
+          description: Message confirmant la prise en compte de la déconnexion.
+          example: "Déconnexion réussie."
+
+    ErrorResponse:
+      type: object
+      required:
+        - detail
+      properties:
+        detail:
+          type: string
+          description: Description textuelle de l'anomalie ou du refus.
+          example: "Identifiants incorrects."
