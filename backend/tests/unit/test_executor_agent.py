@@ -565,3 +565,56 @@ def test_executor_node_in_graph_success() -> None:
     assert update["error_count"] == 0
     assert len(update["tool_executions"]) == 1
     assert len(update["observations"]) == 1
+
+
+@pytest.mark.asyncio
+async def test_executor_agent_rejects_file_path_in_plan_parameters() -> None:
+    """ExecutorAgent must reject any LLM-supplied file_path to prevent CWE-22 / cross-case read."""
+    reg = _setup_test_registry()
+    agent = ExecutorAgent(tool_registry=reg)
+
+    plan = InvestigationPlan(
+        summary="Tentative injection file_path",
+        steps=[
+            InvestigationPlanStep(
+                step_id=1,
+                tool_name="dummy_success_tool",
+                target_evidence_id=uuid.uuid4(),
+                parameters={"file_path": "/etc/passwd"},
+                rationale="Test confinement ExecutorAgent",
+            )
+        ],
+    )
+
+    result = await agent.execute(plan=plan, case_id=uuid.uuid4())
+    assert result.status == "completed"
+    assert result.error_count == 1
+    assert result.executed_steps_count == 0
+    assert "file_path" in result.errors[0]
+    assert "interdit" in result.errors[0]
+
+
+@pytest.mark.asyncio
+async def test_executor_agent_rejects_mismatched_evidence_id_in_parameters() -> None:
+    """ExecutorAgent must reject parameters['evidence_id'] differing from target_evidence_id."""
+    reg = _setup_test_registry()
+    agent = ExecutorAgent(tool_registry=reg)
+
+    plan = InvestigationPlan(
+        summary="Tentative substitution evidence_id",
+        steps=[
+            InvestigationPlanStep(
+                step_id=1,
+                tool_name="dummy_success_tool",
+                target_evidence_id=uuid.uuid4(),
+                parameters={"evidence_id": str(uuid.uuid4())},
+                rationale="Test cohérence evidence_id",
+            )
+        ],
+    )
+
+    result = await agent.execute(plan=plan, case_id=uuid.uuid4())
+    assert result.status == "completed"
+    assert result.error_count == 1
+    assert result.executed_steps_count == 0
+    assert "target_evidence_id" in result.errors[0]
