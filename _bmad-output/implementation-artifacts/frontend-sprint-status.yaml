@@ -1,3 +1,7 @@
+# NOTE REFONTE V1 (2026-11-28) : Les épics de refonte frontend (Epic 10 à Epic 15) sont suivis
+# nativement dans _bmad-output/implementation-artifacts/sprint-status.yaml (BMAD v6, bmad-build).
+# Ce fichier conserve uniquement l'historique des livrables initiaux F1 à F5.
+#
 # Décisions C1, C2, C4 et identité : décidées, voir docs/frontend/15-decisions-ouvertes.md
 # Porte de préparation passée le 2026-11-25 : checklist manuelle, sans bmad-sprint-planning.
 # Suivi tenu à la main, bmad-sprint-planning non utilisé (chemin de sortie figé sur sprint-status.yaml du back).
