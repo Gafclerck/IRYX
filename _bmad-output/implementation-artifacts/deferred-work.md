@@ -30,3 +30,12 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-9-3-script-peuplement-demonstration-seed-data-incident-windows.md`
   summary: Ajouter unicité DB `Organization.name`, `Case(organization_id, title)`, `Evidence(case_id, original_name)` et verrouillage/transaction pour rendre le seed concurrent-safe.
   evidence: `_ensure_organization`/`_ensure_case`/`_ensure_evidence` sont check-then-insert sans `INSERT … ON CONFLICT`, advisory lock, ni contraintes `UNIQUE` sur ces tables ; deux exécutions concurrentes ou des doublons préexistants peuvent créer des doublons métier. Correctif hors `backend/src/iryx/scripts/**`.
+
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-10-1-assainissement-de-la-baseline-tests-et-encodage-utf-8.md`
+  summary: Normaliser en UTF-8 sans BOM les fichiers préexistants encodés en UTF-16LE ou avec BOM UTF-8 (`docs/frontend/tokens/iryx-design-tokens.json`, `frontend/src/app/router.tsx` et fichiers associés).
+  evidence: `docs/frontend/tokens/iryx-design-tokens.json` débute par `fffe7b00` (UTF-16LE avec BOM) et `frontend/src/app/router.tsx` débute par `efbbbf69` (BOM UTF-8) ; anomalies préexistantes hors périmètre `handlers.ts` de la story 10.1.
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-10-1-assainissement-de-la-baseline-tests-et-encodage-utf-8.md`
+  summary: Effectuer une copie profonde dans `resetMockCases` (`frontend/src/test/mocks/handlers.ts`) afin d'éviter la fuite de mutations en place entre tests.
+  evidence: `INITIAL_MOCK_CASES` (`handlers.ts:309`) est une copie superficielle (`[...MOCK_CASES]`) alors que `PATCH .../status` (`handlers.ts:2124-2125`) et `PATCH /cases/:caseId` (`handlers.ts:2232-2236`) mutent les propriétés des objets en place ; bug préexistant non causé par la story 10.1.
