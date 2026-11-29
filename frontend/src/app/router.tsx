@@ -1,10 +1,12 @@
 import { lazy, Suspense, type ReactNode } from 'react'
 import { createBrowserRouter } from 'react-router-dom'
 import { AuthGuard } from '../features/auth/components/AuthGuard'
-import { RootRedirect } from '../features/auth/components/RootRedirect'
 import { AppShellLayout } from '../components/layout/AppShellLayout'
 import { CaseShellLayout } from '../components/layout/CaseShellLayout'
 
+const LandingPage = lazy(() =>
+  import('../pages/LandingPage').then((m) => ({ default: m.LandingPage })),
+)
 const LoginPage = lazy(() => import('../pages/LoginPage').then((m) => ({ default: m.LoginPage })))
 const RegisterPage = lazy(() =>
   import('../pages/RegisterPage').then((m) => ({ default: m.RegisterPage })),
@@ -53,7 +55,7 @@ function withRouteSuspense(node: ReactNode) {
 export const router = createBrowserRouter([
   {
     path: '/',
-    element: <RootRedirect />,
+    element: withRouteSuspense(<LandingPage />),
   },
   {
     path: '/login',
