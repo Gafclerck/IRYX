@@ -1,0 +1,238 @@
+name: IRYX CI/CD
+
+on:
+  push:
+    branches:
+      - main
+      - develop
+  pull_request:
+    branches:
+      - main
+      - develop
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+permissions:
+  contents: read
+
+env:
+  REGISTRY: ghcr.io
+  VOLATILITY_SYMBOLS_SHA256: c7e49e8a520bfd68cfa1907cbcf9581c15f9e761dfb61b369527ec50c76251b3
+
+jobs:
+  backend-ci:
+    name: Backend CI (Lint & Pytest)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          version: "0.12.8"
+          enable-cache: true
+          cache-dependency-glob: "uv.lock"
+
+      - name: Set up Python 3.12
+        run: uv python install 3.12
+
+      - name: Install workspace dependencies (frozen)
+        run: uv sync --frozen
+
+      - name: Lint Python code (Ruff check)
+        run: uv run --directory backend ruff check src tests docker/check_airgap.py
+
+      - name: Check Python formatting (Ruff format — informative)
+        continue-on-error: true
+        run: uv run --directory backend ruff format --check src tests docker/check_airgap.py
+
+      - name: Validate API entrypoint shell syntax
+        run: bash -n backend/docker/entrypoint-api.sh
+
+      - name: Run backend test suite (pytest)
+        run: uv run --directory backend pytest -q
+
+  frontend-ci:
+    name: Frontend CI (Typecheck, Lint, Build & Tests)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck (tsc)
+        run: npm run typecheck
+
+      - name: Lint (ESLint)
+        run: npm run lint
+
+      - name: Production build (Vite)
+        run: npm run build
+
+      - name: Check formatting (Prettier — informative)
+        continue-on-error: true
+        run: npm run format
+
+      - name: Run unit tests (Vitest — informative until mock UTF-8 fix)
+        continue-on-error: true
+        run: npm run test
+
+  compose-validate:
+    name: Docker Compose Validation
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate docker-compose.yml with .env.example
+        run: |
+          cp backend/.env.example backend/.env
+          docker compose -f backend/docker-compose.yml config --quiet
+          docker compose -f backend/docker-compose.yml --profile analysis config --quiet
+
+  docker-build-api:
+    name: Docker Build & Push — iryx-api
+    needs: [backend-ci, compose-validate]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Compute lowercase image owner
+        id: repo
+        run: echo "owner=${GITHUB_REPOSITORY_OWNER,,}" >> "$GITHUB_OUTPUT"
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GitHub Container Registry (GHCR)
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Extract Docker metadata (tags & labels)
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.REGISTRY }}/${{ steps.repo.outputs.owner }}/iryx-api
+          tags: |
+            type=sha,prefix=sha-
+            type=raw,value=latest,enable=${{ github.ref == 'refs/heads/main' }}
+            type=ref,event=branch
+            type=ref,event=pr
+
+      - name: Build and push iryx-api image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: backend/docker/Dockerfile.api
+          push: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha,scope=iryx-api
+          cache-to: type=gha,mode=max,scope=iryx-api
+
+  docker-build-worker:
+    name: Docker Build & Push — iryx-worker
+    needs: [backend-ci, compose-validate]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Prepare Volatility 3 ISF symbols (windows.zip)
+        id: symbols
+        env:
+          SYMBOLS_URL: ${{ secrets.VOLATILITY_SYMBOLS_URL }}
+        run: |
+          set -euo pipefail
+          SYMBOLS_PATH="backend/docker/symbols/windows.zip"
+          mkdir -p backend/docker/symbols
+
+          if [ ! -f "$SYMBOLS_PATH" ]; then
+            if [ -n "$SYMBOLS_URL" ]; then
+              echo "Téléchargement de l'archive ISF depuis VOLATILITY_SYMBOLS_URL..."
+              curl -fsSL --retry 3 "$SYMBOLS_URL" -o "$SYMBOLS_PATH"
+            elif [ "${{ github.event_name }}" = "pull_request" ]; then
+              echo "skip=true" >> "$GITHUB_OUTPUT"
+              echo "::warning::Build iryx-worker ignoré sur PR : secret VOLATILITY_SYMBOLS_URL non disponible."
+              echo "⚠️ **iryx-worker** ignoré sur cette PR : \`backend/docker/symbols/windows.zip\` absent et secret \`VOLATILITY_SYMBOLS_URL\` indisponible." >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            else
+              echo "::error::Archive backend/docker/symbols/windows.zip absente. Ajoutez le secret GitHub VOLATILITY_SYMBOLS_URL pointant vers windows.zip (SHA-256 attendu : ${VOLATILITY_SYMBOLS_SHA256})."
+              exit 1
+            fi
+          fi
+
+          actual="$(sha256sum "$SYMBOLS_PATH" | cut -d ' ' -f 1)"
+          if [ "$actual" != "$VOLATILITY_SYMBOLS_SHA256" ]; then
+            echo "::error::SHA-256 invalide pour windows.zip : reçu=${actual}, attendu=${VOLATILITY_SYMBOLS_SHA256}"
+            exit 1
+          fi
+          echo "skip=false" >> "$GITHUB_OUTPUT"
+
+      - name: Compute lowercase image owner
+        if: steps.symbols.outputs.skip != 'true'
+        id: repo
+        run: echo "owner=${GITHUB_REPOSITORY_OWNER,,}" >> "$GITHUB_OUTPUT"
+
+      - name: Set up Docker Buildx
+        if: steps.symbols.outputs.skip != 'true'
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GitHub Container Registry (GHCR)
+        if: steps.symbols.outputs.skip != 'true' && github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Extract Docker metadata (tags & labels)
+        if: steps.symbols.outputs.skip != 'true'
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.REGISTRY }}/${{ steps.repo.outputs.owner }}/iryx-worker
+          tags: |
+            type=sha,prefix=sha-
+            type=raw,value=latest,enable=${{ github.ref == 'refs/heads/main' }}
+            type=ref,event=branch
+            type=ref,event=pr
+
+      - name: Build and push iryx-worker image
+        if: steps.symbols.outputs.skip != 'true'
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: backend/docker/Dockerfile.worker
+          push: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha,scope=iryx-worker
+          cache-to: type=gha,mode=max,scope=iryx-worker

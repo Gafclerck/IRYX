@@ -19,6 +19,7 @@
 /backend/data/
 
 # Artefacts de planification, documentation et dépôts de référence.
+/.github/
 /_bmad-output/
 /_bmad/
 /.bmad-loop/

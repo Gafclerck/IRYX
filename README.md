@@ -409,7 +409,25 @@ ruff format --check backend
 
 ---
 
-## 10. Décisions d'Architecture Formelles (ADR)
+## 10. Pipeline CI/CD & Registre de Conteneurs (GitHub Actions + GHCR)
+
+Le workflow [`.github/workflows/ci-cd.yml`](.github/workflows/ci-cd.yml) automatise la validation continue sur `push` / `pull_request` (`main`, `develop`) et publie les images Docker sur **GitHub Container Registry (`ghcr.io`)** à chaque `push` réussi sur `main` :
+
+- **`backend-ci`** : `uv sync --frozen`, `ruff check`, `bash -n backend/docker/entrypoint-api.sh` et `pytest` (avec `ruff format --check` en alerte informative).
+- **`frontend-ci`** : `npm ci`, `npm run typecheck`, `npm run lint` et `npm run build` (avec `format` et `vitest` en alerte informative tant que l'encodage UTF-8 des mocks n'est pas aligné).
+- **`compose-validate`** : validation de `backend/docker-compose.yml` (y compris `--profile analysis`) à partir de `backend/.env.example`.
+- **`docker-build-api`** & **`docker-build-worker`** : déclenchés uniquement après succès de `backend-ci` et `compose-validate`. Sur `push` vers `main`, les images sont poussées avec les tags `latest` et `sha-<commit>` vers :
+  - `ghcr.io/<owner>/iryx-api`
+  - `ghcr.io/<owner>/iryx-worker`
+
+### Prérequis GitHub Actions pour `iryx-worker`
+`Dockerfile.worker` vérifie au build la présence et l'empreinte SHA-256 de `backend/docker/symbols/windows.zip` (`c7e49e8a520bfd68cfa1907cbcf9581c15f9e761dfb61b369527ec50c76251b3`), fichier ignoré par Git. Pour que le job `docker-build-worker` construise et pousse l'image en CI, ajoutez le secret de dépôt suivant dans **Settings → Secrets and variables → Actions** :
+
+- **`VOLATILITY_SYMBOLS_URL`** : URL HTTPS (ex. asset d'une GitHub Release privée/interne ou stockage objet) permettant au runner CI de récupérer `windows.zip` avant le build Docker.
+
+---
+
+## 11. Décisions d'Architecture Formelles (ADR)
 
 Les choix techniques majeurs sont documentés et arbitrés sous forme d'ADR (*Architecture Decision Records*) dans le dossier [`docs/adr/`](docs/adr/) :
 
@@ -427,6 +445,6 @@ Les choix techniques majeurs sont documentés et arbitrés sous forme d'ADR (*Ar
 
 ---
 
-## 11. Licence & Propriété Intellectuelle
+## 12. Licence & Propriété Intellectuelle
 
 IRYX est développé dans le respect des standards de sécurité et de confidentialité forensique. Tous droits réservés. Consulter les mentions contractuelles de votre organisation pour les conditions d'exploitation et de distribution.
