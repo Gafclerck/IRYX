@@ -252,7 +252,7 @@ mkdir -p backend/docker/symbols
 cp /chemin/fourni/windows.zip backend/docker/symbols/windows.zip
 sha256sum backend/docker/symbols/windows.zip
 ```
-Empreinte attendue : `c7e49e8a520bfd68cfa1907cbcf9581c15f9e761dfb61b369527ec50c76251b3`. Sous PowerShell : `Get-FileHash -Algorithm SHA256 backend\docker\symbols\windows.zip`.
+Empreinte attendue : `231d69735b9a5482b16bdbf1ec356e0a95574c44079e68dfb02ebddb34d55f3e`. Sous PowerShell : `Get-FileHash -Algorithm SHA256 backend\docker\symbols\windows.zip`.
 
 L'archive est extraite dans `/opt/volatility3/symbols` pendant le build et vérifiée par SHA-256. Aucun téléchargement de symboles n'est effectué, ni au build ni au runtime. Une archive absente ou non conforme fait échouer le build avec un message explicite nommant le chemin et le hash attendu. `backend/docker/symbols/windows.zip` est ignoré par git.
 
@@ -421,9 +421,21 @@ Le workflow [`.github/workflows/ci-cd.yml`](.github/workflows/ci-cd.yml) automat
   - `ghcr.io/<owner>/iryx-worker`
 
 ### Prérequis GitHub Actions pour `iryx-worker`
-`Dockerfile.worker` vérifie au build la présence et l'empreinte SHA-256 de `backend/docker/symbols/windows.zip` (`c7e49e8a520bfd68cfa1907cbcf9581c15f9e761dfb61b369527ec50c76251b3`), fichier ignoré par Git. Pour que le job `docker-build-worker` construise et pousse l'image en CI, ajoutez le secret de dépôt suivant dans **Settings → Secrets and variables → Actions** :
+`Dockerfile.worker` vérifie au build la présence et l'empreinte SHA-256 de `backend/docker/symbols/windows.zip` (`231d69735b9a5482b16bdbf1ec356e0a95574c44079e68dfb02ebddb34d55f3e`), fichier ignoré par Git.
 
-- **`VOLATILITY_SYMBOLS_URL`** : URL HTTPS (ex. asset d'une GitHub Release privée/interne ou stockage objet) permettant au runner CI de récupérer `windows.zip` avant le build Docker.
+- **Sans le secret `VOLATILITY_SYMBOLS_URL`** : le job `docker-build-worker` est ignoré avec un avertissement (`skip=true`) sur `pull_request`, sur les `push` hors `main` (ex. `develop`) et sur `workflow_dispatch` hors `main`. Sur un `push` vers `main`, le job échoue volontairement pour empêcher toute publication incomplète sur GHCR.
+- **Avec le secret `VOLATILITY_SYMBOLS_URL`** : le runner télécharge `windows.zip` (mis en cache par `VOLATILITY_SYMBOLS_SHA256`), vérifie son SHA-256, puis construit (et pousse sur `main`) `ghcr.io/<owner>/iryx-worker`.
+
+Pour activer `docker-build-worker` en CI, ajoutez le secret de dépôt dans **Settings → Secrets and variables → Actions** :
+
+1. Récupérez l'archive `windows.zip` des tables de symboles ISF Volatility 3 et vérifiez son empreinte localement :
+   ```bash
+   sha256sum windows.zip
+   # Attendu : 231d69735b9a5482b16bdbf1ec356e0a95574c44079e68dfb02ebddb34d55f3e
+   ```
+   *(Sous PowerShell : `Get-FileHash -Algorithm SHA256 windows.zip`.)*
+2. Hébergez l'archive en HTTPS (par exemple en asset d'une GitHub Release ou sur un stockage objet accessible par le runner CI).
+3. Créez le secret **`VOLATILITY_SYMBOLS_URL`** contenant l'URL directe de téléchargement de `windows.zip`.
 
 ---
 

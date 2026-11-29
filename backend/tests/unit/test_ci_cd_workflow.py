@@ -10,7 +10,7 @@ import yaml
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
 WORKFLOW_FILE = PROJECT_ROOT / ".github" / "workflows" / "ci-cd.yml"
 DOCKERIGNORE_FILE = PROJECT_ROOT / ".dockerignore"
-EXPECTED_SYMBOLS_SHA256 = "c7e49e8a520bfd68cfa1907cbcf9581c15f9e761dfb61b369527ec50c76251b3"
+EXPECTED_SYMBOLS_SHA256 = "231d69735b9a5482b16bdbf1ec356e0a95574c44079e68dfb02ebddb34d55f3e"
 
 
 def load_workflow() -> dict[str, Any]:
@@ -66,3 +66,25 @@ def test_dockerignore_excludes_github_workflows() -> None:
     """Editing workflows must not bust Docker build layer cache."""
     text = DOCKERIGNORE_FILE.read_text(encoding="utf-8")
     assert "/.github/" in text
+
+
+def test_worker_symbols_skip_outside_main_and_use_cache() -> None:
+    """Worker symbols are cached and non-main runs skip gracefully without secret."""
+    workflow = load_workflow()
+    worker_steps = workflow["jobs"]["docker-build-worker"]["steps"]
+
+    cache_steps = [s for s in worker_steps if str(s.get("uses", "")).startswith("actions/cache@")]
+    assert len(cache_steps) == 1
+    assert cache_steps[0]["with"]["path"] == "backend/docker/symbols/windows.zip"
+    assert "VOLATILITY_SYMBOLS_SHA256" in cache_steps[0]["with"]["key"]
+
+    symbols_step = next(s for s in worker_steps if s.get("id") == "symbols")
+    run_script = symbols_step["run"]
+    assert symbols_step["env"]["EVENT_NAME"] == "${{ github.event_name }}"
+    assert symbols_step["env"]["REF_FULL"] == "${{ github.ref }}"
+    assert (
+        'elif [ "$EVENT_NAME" != "push" ] || [ "$REF_FULL" != "refs/heads/main" ]; then'
+        in run_script
+    )
+    assert 'echo "skip=true" >> "$GITHUB_OUTPUT"' in run_script
+    assert "exit 1" in run_script

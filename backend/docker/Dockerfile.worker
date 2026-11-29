@@ -19,7 +19,7 @@ RUN uv sync --frozen --no-dev
 # l'opérateur, vérifiée par SHA-256, puis extraite. Aucun téléchargement réseau.
 FROM python:3.12-slim AS symbols
 
-ARG EXPECTED_SYMBOLS_SHA256=c7e49e8a520bfd68cfa1907cbcf9581c15f9e761dfb61b369527ec50c76251b3
+ARG EXPECTED_SYMBOLS_SHA256=231d69735b9a5482b16bdbf1ec356e0a95574c44079e68dfb02ebddb34d55f3e
 
 # Le dossier est toujours présent dans le contexte (son .gitignore est versionné) :
 # l'absence de windows.zip est donc signalée par un message explicite.

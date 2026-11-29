@@ -70,7 +70,7 @@ Les versions exactes retenues pour l'installation et le verrouillage du projet s
 - **Version exacte du paquet** : `volatility3 == 2.7.0`.
 - **Emplacement des tables de symboles ISF** : `/opt/volatility3/symbols` (montage pré-packagé dans l'image de worker).
 - **Politique réseau** : Téléchargement dynamique de symboles strictement interdit lors de l'exécution (`offline mode`).
-- **Empreinte SHA-256 des symboles Windows officiels préchargés** : `c7e49e8a520bfd68cfa1907cbcf9581c15f9e761dfb61b369527ec50c76251b3` (`windows.zip` pack ISF).
+- **Empreinte SHA-256 des symboles Windows officiels préchargés** : `231d69735b9a5482b16bdbf1ec356e0a95574c44079e68dfb02ebddb34d55f3e` (`windows.zip` pack ISF).
  
 ---
  

@@ -42,7 +42,7 @@ HARDENED_SERVICES = {"iryx-api", "iryx-worker", "iryx-analysis"}
 RAW_MOUNT = "evidence_data:/data/evidence/raw:ro"
 STAGING_MOUNT = "evidence_staging_data:/data/evidence/staging"
 SYMBOLS_MOUNT = "symbols_data:/opt/volatility3/symbols:ro"
-EXPECTED_SYMBOLS_SHA256 = "c7e49e8a520bfd68cfa1907cbcf9581c15f9e761dfb61b369527ec50c76251b3"
+EXPECTED_SYMBOLS_SHA256 = "231d69735b9a5482b16bdbf1ec356e0a95574c44079e68dfb02ebddb34d55f3e"
 
 
 def load_compose() -> dict[str, Any]:

@@ -20,7 +20,7 @@ permissions:
 
 env:
   REGISTRY: ghcr.io
-  VOLATILITY_SYMBOLS_SHA256: c7e49e8a520bfd68cfa1907cbcf9581c15f9e761dfb61b369527ec50c76251b3
+  VOLATILITY_SYMBOLS_SHA256: 231d69735b9a5482b16bdbf1ec356e0a95574c44079e68dfb02ebddb34d55f3e
 
 jobs:
   backend-ci:
@@ -165,10 +165,19 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Cache Volatility 3 ISF symbols (windows.zip)
+        uses: actions/cache@v4
+        with:
+          path: backend/docker/symbols/windows.zip
+          key: volatility-symbols-${{ env.VOLATILITY_SYMBOLS_SHA256 }}
+
       - name: Prepare Volatility 3 ISF symbols (windows.zip)
         id: symbols
         env:
           SYMBOLS_URL: ${{ secrets.VOLATILITY_SYMBOLS_URL }}
+          EVENT_NAME: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+          REF_FULL: ${{ github.ref }}
         run: |
           set -euo pipefail
           SYMBOLS_PATH="backend/docker/symbols/windows.zip"
@@ -178,10 +187,10 @@ jobs:
             if [ -n "$SYMBOLS_URL" ]; then
               echo "Téléchargement de l'archive ISF depuis VOLATILITY_SYMBOLS_URL..."
               curl -fsSL --retry 3 "$SYMBOLS_URL" -o "$SYMBOLS_PATH"
-            elif [ "${{ github.event_name }}" = "pull_request" ]; then
+            elif [ "$EVENT_NAME" != "push" ] || [ "$REF_FULL" != "refs/heads/main" ]; then
               echo "skip=true" >> "$GITHUB_OUTPUT"
-              echo "::warning::Build iryx-worker ignoré sur PR : secret VOLATILITY_SYMBOLS_URL non disponible."
-              echo "⚠️ **iryx-worker** ignoré sur cette PR : \`backend/docker/symbols/windows.zip\` absent et secret \`VOLATILITY_SYMBOLS_URL\` indisponible." >> "$GITHUB_STEP_SUMMARY"
+              echo "::warning::Build iryx-worker ignoré (${EVENT_NAME} sur ${REF_NAME}) : secret VOLATILITY_SYMBOLS_URL non configuré."
+              echo "⚠️ **iryx-worker** ignoré (${EVENT_NAME} / \`${REF_NAME}\`) : \`backend/docker/symbols/windows.zip\` absent et secret \`VOLATILITY_SYMBOLS_URL\` non configuré." >> "$GITHUB_STEP_SUMMARY"
               exit 0
             else
               echo "::error::Archive backend/docker/symbols/windows.zip absente. Ajoutez le secret GitHub VOLATILITY_SYMBOLS_URL pointant vers windows.zip (SHA-256 attendu : ${VOLATILITY_SYMBOLS_SHA256})."
