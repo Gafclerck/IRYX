@@ -11,10 +11,7 @@ import type {
 } from './types'
 
 /**
- * Les agents nommés dans la story F4.3 proviennent de `docs/frontend/11` et `12`.
- * Seules les phases `PhaseName` du contrat peuvent renseigner leur état : aucun
- * code d'agent supplémentaire n'est inventé. Le Corrélateur n'a aucune phase
- * correspondante dans `openapi.json`, il reste donc « à réaligner ».
+ * Référentiel des agents IA orchestrés dérivés des phases contractuelles (`PhaseName`).
  */
 export const AGENT_PHASES: ReadonlyArray<{
   readonly key: AgentKey
@@ -29,11 +26,13 @@ export const AGENT_PHASES: ReadonlyArray<{
   { key: 'reporter', name: 'Rapporteur', phases: ['reporting'] },
 ]
 
-export const TO_REALIGN = 'à réaligner'
-export const PAUSE_REALIGNMENT_NOTE = `Route de pause absente du contrat : ${TO_REALIGN}`
-export const CANCEL_REALIGNMENT_NOTE = `Route d'annulation absente du contrat : ${TO_REALIGN}`
-export const AGENT_RETRY_REALIGNMENT_NOTE = `Route de relance d'agent absente du contrat : ${TO_REALIGN}`
-export const ACTIVITY_LOG_REALIGNMENT_NOTE = `Journal d'événements déduit des phases contractuelles : ${TO_REALIGN}`
+export const UNAVAILABLE_VALUE_LABEL = 'Non communiqué'
+export const PENDING_AGENT_LABEL = 'En attente'
+export const PAUSE_UNAVAILABLE_NOTE = 'Mise en pause indisponible dans cette version de la console'
+export const CANCEL_UNAVAILABLE_NOTE =
+  'Commande d’annulation indisponible dans cette version côté serveur'
+export const AGENT_RETRY_UNAVAILABLE_NOTE = 'Relance unitaire d’agent indisponible côté serveur'
+export const ACTIVITY_LOG_NOTE = 'Événements horodatés UTC issus des phases de session'
 
 /** Statuts de session affichés par la console, sans altérer le code brut du contrat. */
 export function formatRunStatus(status: string | undefined | null): RunStatusDisplayInfo {
@@ -83,7 +82,6 @@ export function hasFailedPhase(run: InvestigationRunOut | null): boolean {
 
 /** Décide de l'état d'affichage sans jamais inventer de statut côté client. */
 export function resolveRunViewState(run: InvestigationRunOut): RunViewState {
-  // Le contrat n'expose pas `canceled` : le code reçu est comparé tel quel.
   switch (run.status as string) {
     case 'pending':
       return 'waiting'
@@ -110,7 +108,7 @@ function computeElapsed(phase: PhaseOut, fallbackTimestamp: string): string {
   const startedAt = Date.parse(phase.started_at)
   const endedAt = Date.parse(phase.completed_at ?? fallbackTimestamp)
   if (Number.isNaN(startedAt) || Number.isNaN(endedAt) || endedAt < startedAt) {
-    return TO_REALIGN
+    return UNAVAILABLE_VALUE_LABEL
   }
 
   const seconds = Math.floor((endedAt - startedAt) / 1000)
@@ -121,9 +119,7 @@ function computeElapsed(phase: PhaseOut, fallbackTimestamp: string): string {
 }
 
 /**
- * Cartes d'agents dérivées des seules phases présentes dans le contrat.
- * Progression, dernier message et diagnostic ne figurent pas dans `PhaseOut` :
- * ils sont explicitement marqués « à réaligner » plutôt que simulés.
+ * Cartes d'agents dérivées des phases présentes dans le contrat.
  */
 export function deriveAgentCards(run: InvestigationRunOut | null): readonly AgentCardData[] {
   const phases = run?.phases ?? []
@@ -134,13 +130,13 @@ export function deriveAgentCards(run: InvestigationRunOut | null): readonly Agen
       return {
         key: agent.key,
         name: agent.name,
-        statusLabel: TO_REALIGN,
+        statusLabel: PENDING_AGENT_LABEL,
         isFailed: false,
         isRealigned: true,
-        elapsedLabel: TO_REALIGN,
-        progressLabel: TO_REALIGN,
-        lastMessageLabel: TO_REALIGN,
-        diagnosticLabel: TO_REALIGN,
+        elapsedLabel: UNAVAILABLE_VALUE_LABEL,
+        progressLabel: UNAVAILABLE_VALUE_LABEL,
+        lastMessageLabel: UNAVAILABLE_VALUE_LABEL,
+        diagnosticLabel: UNAVAILABLE_VALUE_LABEL,
       }
     }
 
@@ -152,14 +148,14 @@ export function deriveAgentCards(run: InvestigationRunOut | null): readonly Agen
       isFailed: status.isFailed,
       isRealigned: false,
       elapsedLabel: computeElapsed(phase, run?.updated_at ?? ''),
-      progressLabel: TO_REALIGN,
-      lastMessageLabel: TO_REALIGN,
-      diagnosticLabel: TO_REALIGN,
+      progressLabel: UNAVAILABLE_VALUE_LABEL,
+      lastMessageLabel: UNAVAILABLE_VALUE_LABEL,
+      diagnosticLabel: UNAVAILABLE_VALUE_LABEL,
     }
   })
 }
 
-/** Cartes affichées en attente de prise en charge, sans inventer de phase d'agent. */
+/** Cartes affichées en attente de prise en charge. */
 export function waitingAgentCards(): readonly AgentCardData[] {
   return AGENT_PHASES.map((agent) => ({
     key: agent.key,
@@ -167,10 +163,10 @@ export function waitingAgentCards(): readonly AgentCardData[] {
     statusLabel: 'EN ATTENTE',
     isFailed: false,
     isRealigned: true,
-    elapsedLabel: TO_REALIGN,
-    progressLabel: TO_REALIGN,
-    lastMessageLabel: TO_REALIGN,
-    diagnosticLabel: TO_REALIGN,
+    elapsedLabel: UNAVAILABLE_VALUE_LABEL,
+    progressLabel: UNAVAILABLE_VALUE_LABEL,
+    lastMessageLabel: UNAVAILABLE_VALUE_LABEL,
+    diagnosticLabel: UNAVAILABLE_VALUE_LABEL,
   }))
 }
 

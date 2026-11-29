@@ -1,4 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useMemo } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { queryKeys } from '../../../app/queryKeys'
 import { formatInvestigationStatus } from '../../plan/constants'
 import { getInvestigationRuns } from '../../plan/services/planService'
 import type { InvestigationRunOut, ResultsStatusInfo } from '../types'
@@ -21,54 +23,32 @@ function selectLatestRun(runs: readonly InvestigationRunOut[]): InvestigationRun
 }
 
 /**
- * État de la session d'investigation associée aux résultats (Story F4.6).
- *
- * RÈGLES :
- * 1. Le statut est lu dans la session contractuelle : aucun statut n'est déduit
- *    côté client. Un code non répertorié devient « État inconnu (code_brut) ».
- * 2. Le bandeau de résultats partiels n'apparaît que si le contrat signale une
- *    phase en échec (`PhaseStatus: failed`).
- * 3. Consultation ponctuelle : aucune scrutation n'est ajoutée ici (ADR-0008).
+ * État de la session d'investigation associée aux résultats sous TanStack Query (Story 14.1).
  */
 export function useResultsStatus({
   caseId,
   enabled = true,
 }: UseResultsStatusOptions): ResultsStatusInfo {
-  const [info, setInfo] = useState<ResultsStatusInfo>(INITIAL_STATUS)
+  const query = useQuery({
+    queryKey: queryKeys.run.list(caseId),
+    queryFn: () => getInvestigationRuns(caseId),
+    enabled: Boolean(enabled && caseId),
+    retry: false,
+    staleTime: 0,
+  })
 
-  useEffect(() => {
-    if (!enabled || !caseId) {
-      setInfo(INITIAL_STATUS)
-      return
+  return useMemo(() => {
+    if (!query.data) return INITIAL_STATUS
+    const run = selectLatestRun(query.data.data)
+    if (!run) return INITIAL_STATUS
+    const status = formatInvestigationStatus(run.status)
+    const failedPhases =
+      run.phases?.filter((phase) => phase.status === 'failed').map((phase) => phase.phase_name) ??
+      []
+    return {
+      statusLabel: status.label,
+      isUnknown: !status.isKnown,
+      failedPhases,
     }
-
-    let active = true
-    setInfo(INITIAL_STATUS)
-
-    getInvestigationRuns(caseId)
-      .then(({ data }) => {
-        if (!active) return
-        const run = selectLatestRun(data)
-        const status = formatInvestigationStatus(run?.status)
-        const failedPhases =
-          run?.phases
-            ?.filter((phase) => phase.status === 'failed')
-            .map((phase) => phase.phase_name) ?? []
-        setInfo({
-          statusLabel: run ? status.label : null,
-          isUnknown: Boolean(run) && !status.isKnown,
-          failedPhases,
-        })
-      })
-      .catch(() => {
-        if (!active) return
-        setInfo(INITIAL_STATUS)
-      })
-
-    return () => {
-      active = false
-    }
-  }, [caseId, enabled])
-
-  return info
+  }, [query.data])
 }

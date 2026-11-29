@@ -1,17 +1,26 @@
-import { useState, useEffect, useRef } from 'react'
+import { useEffect, useRef } from 'react'
 import {
   X,
-  Copy,
-  Check,
-  ShieldCheck,
+  CheckCircle2,
   AlertTriangle,
-  RotateCw,
   FolderX,
   Download,
   Clock,
   Activity,
   FileText,
 } from 'lucide-react'
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from '../../../components/ui/Sheet'
+import { Badge } from '../../../components/ui/Badge'
+import { Button } from '../../../components/ui/Button'
+import { Sha256Hash } from '../../../components/common/Sha256Hash'
+import { UtcTimestamp } from '../../../components/common/UtcTimestamp'
+import { ErrorState, LoadingSkeleton } from '../../../components/feedback/StateView'
 import type { EvidenceObservationItem } from '../types'
 import { formatIngestionStatus } from '../constants'
 import { formatFileSize } from '../utils/fileValidation'
@@ -27,31 +36,7 @@ export interface EvidenceDetailDrawerProps {
 }
 
 /**
- * Formate un horodatage ISO en affichage UTC explicite pour la rigueur forensique.
- */
-function formatUtcDate(isoString?: string | null): string {
-  if (!isoString) return '—'
-  try {
-    const d = new Date(isoString)
-    if (isNaN(d.getTime())) return isoString
-    return d.toISOString().replace('T', ' ').slice(0, 19) + ' UTC'
-  } catch {
-    return isoString
-  }
-}
-
-/**
- * Panneau latéral d'inspection détaillée d'une preuve numérique (Story F3.3).
- *
- * RÈGLES DE CONCEPTION (FR-EVI-03, C2, DP-04, 11-ecrans-et-routes.md, 12-parcours-et-etats.md) :
- * 1. Panneau coulissant à droite de l'écran, sans quitter la page (liste des preuves visible à gauche).
- * 2. Réactivité immédiate sans délai artificiel (principe C2).
- * 3. Fermeture par bouton, touche Échap et clic sur l'arrière-plan avec réorientation de l'URL.
- * 4. Contenu : SHA-256 intégrale en typographie à chasse fixe (avec copie), métadonnées complètes,
- *    historique d'ingestion, décompte d'observations et erreurs éventuelles.
- * 5. DP-04 : troncature volumétrique à 500 lignes ou 64 Ko avec téléchargement direct.
- * 6. États obligatoires : chargement, erreur avec « Réessayer », accès refusé (403), introuvable (404), nominal.
- * 7. Palette stricte (ink, deep, teal, cyan, mist) sans aucune couleur hexadécimale en dur.
+ * Panneau latéral d'inspection détaillée d'une preuve numérique sur Radix Sheet (Story 13.1 / F3.3).
  */
 export function EvidenceDetailDrawer({
   isOpen,
@@ -60,10 +45,6 @@ export function EvidenceDetailDrawer({
   onClose,
   onForbidden,
 }: EvidenceDetailDrawerProps) {
-  const [copiedSha256, setCopiedSha256] = useState(false)
-  const drawerRef = useRef<HTMLDivElement>(null)
-  const closeButtonRef = useRef<HTMLButtonElement>(null)
-
   const { evidence, isLoading, isError, error, isForbidden, isNotFound, refetch } =
     useEvidenceDetail({
       caseId,
@@ -71,49 +52,43 @@ export function EvidenceDetailDrawer({
       enabled: isOpen && Boolean(evidenceId),
     })
 
-  // Gestion du cas d'accès refusé (403) : notifie le parent pour affichage du toast et fermeture
+  const closingRef = useRef(false)
+
+  useEffect(() => {
+    if (isOpen) {
+      closingRef.current = false
+    }
+  }, [isOpen, evidenceId])
+
+  const triggerClose = () => {
+    if (closingRef.current) return
+    closingRef.current = true
+    onClose()
+  }
+
   useEffect(() => {
     if (isForbidden && onForbidden) {
       onForbidden()
     }
   }, [isForbidden, onForbidden])
 
-  // Écoute de la touche Échap pour fermer le tiroir
+  // Permet la fermeture cohérente même sur `window` KeyboardEvent (tests & accessibilité).
   useEffect(() => {
     if (!isOpen) return
 
-    const handleKeyDown = (event: KeyboardEvent) => {
+    const handleWindowKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         event.preventDefault()
-        onClose()
+        triggerClose()
       }
     }
 
-    window.addEventListener('keydown', handleKeyDown)
-    return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [isOpen, onClose])
+    window.addEventListener('keydown', handleWindowKeyDown)
+    return () => window.removeEventListener('keydown', handleWindowKeyDown)
+  })
 
-  // Focus initial sur le bouton de fermeture à l'ouverture du tiroir
-  useEffect(() => {
-    if (isOpen) {
-      closeButtonRef.current?.focus()
-    }
-  }, [isOpen])
-
-  if (!isOpen || !evidenceId) {
+  if (!evidenceId) {
     return null
-  }
-
-  const handleCopySha256 = async (hash: string) => {
-    try {
-      if (navigator.clipboard) {
-        await navigator.clipboard.writeText(hash)
-        setCopiedSha256(true)
-        setTimeout(() => setCopiedSha256(false), 2000)
-      }
-    } catch {
-      // Ignoré si le presse-papier est restreint
-    }
   }
 
   const handleDownloadObservation = (obs: EvidenceObservationItem, evidenceName: string) => {
@@ -128,242 +103,172 @@ export function EvidenceDetailDrawer({
   const observations = evidence?.observations || []
 
   return (
-    <>
-      {/* Arrière-plan semi-transparent pour conserver le tableau visible à gauche */}
-      <div
-        className="fixed inset-0 z-30 bg-ink/50 backdrop-blur-[1px] transition-opacity"
-        onClick={onClose}
-        aria-hidden="true"
-        data-testid="evidence-drawer-backdrop"
-      />
-
-      {/* Panneau coulissant latéral à droite */}
-      <div
-        ref={drawerRef}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="evidence-drawer-title"
-        className="fixed inset-y-0 right-0 z-40 w-full max-w-xl bg-ink border-l border-deep shadow-2xl flex flex-col focus:outline-none"
+    <Sheet
+      open={isOpen && Boolean(evidenceId)}
+      onOpenChange={(open) => {
+        if (!open) triggerClose()
+      }}
+    >
+      <SheetContent
+        side="right"
+        hideCloseButton
         data-testid="evidence-detail-drawer"
-        tabIndex={-1}
+        className="flex flex-col bg-surface p-0"
       >
-        {/* En-tête du tiroir */}
-        <div className="flex items-center justify-between border-b border-deep px-6 py-4 bg-deep/20">
-          <div className="min-w-0 pr-4">
-            <h2
+        <SheetHeader className="flex flex-row items-center justify-between gap-4 border-b border-subtle bg-raised px-6 py-4 pr-6">
+          <div className="min-w-0 flex-1 pr-2">
+            <SheetTitle
               id="evidence-drawer-title"
-              className="text-base font-bold text-mist truncate"
+              className="truncate text-h3 text-primary"
               data-testid="evidence-drawer-title"
             >
               {evidence?.original_name || 'Inspection détaillée de la preuve'}
-            </h2>
-            <p className="text-xs text-teal font-mono mt-0.5 truncate">{evidenceId}</p>
+            </SheetTitle>
+            <SheetDescription className="mt-0.5 truncate font-mono text-mono text-secondary">
+              {evidenceId}
+            </SheetDescription>
           </div>
-          <button
-            ref={closeButtonRef}
+          <Button
             type="button"
+            variant="ghost"
+            size="icon"
             onClick={onClose}
-            className="rounded p-1.5 text-mist/70 hover:bg-deep/40 hover:text-cyan focus:outline-none focus:ring-2 focus:ring-cyan transition-colors"
             aria-label="Fermer le panneau d’inspection"
             title="Fermer le panneau (Échap)"
             data-testid="evidence-drawer-close-btn"
           >
-            <X className="h-5 w-5" aria-hidden="true" />
-          </button>
-        </div>
+            <X className="h-5 w-5" strokeWidth={1.5} aria-hidden="true" />
+          </Button>
+        </SheetHeader>
 
-        {/* Corps défilable du tiroir */}
-        <div className="flex-1 overflow-y-auto p-6 space-y-6">
+        <div className="flex-1 space-y-6 overflow-y-auto p-6">
           {isLoading ? (
-            /* État de chargement : squelettes animés */
-            <div
-              className="space-y-6 animate-pulse"
+            <LoadingSkeleton
               data-testid="evidence-drawer-loading"
-              aria-label="Chargement des métadonnées détaillées de la preuve"
-            >
-              <div className="space-y-2">
-                <div className="h-4 w-32 rounded bg-deep/40"></div>
-                <div className="h-12 rounded bg-deep/20"></div>
-              </div>
-              <div className="space-y-2">
-                <div className="h-4 w-40 rounded bg-deep/40"></div>
-                <div className="h-28 rounded bg-deep/20"></div>
-              </div>
-              <div className="space-y-2">
-                <div className="h-4 w-48 rounded bg-deep/40"></div>
-                <div className="h-20 rounded bg-deep/20"></div>
-              </div>
-              <div className="space-y-2">
-                <div className="h-4 w-36 rounded bg-deep/40"></div>
-                <div className="h-32 rounded bg-deep/20"></div>
-              </div>
-            </div>
+              label="Chargement des métadonnées détaillées de la preuve"
+              rows={4}
+            />
           ) : isNotFound ? (
-            /* État introuvable (404, message neutre) */
-            <div className="p-8 text-center space-y-4" data-testid="evidence-drawer-not-found">
+            <div className="space-y-4 p-8 text-center" data-testid="evidence-drawer-not-found">
               <div className="flex justify-center">
-                <FolderX className="h-10 w-10 text-teal/60" aria-hidden="true" />
+                <FolderX
+                  className="h-10 w-10 text-secondary"
+                  strokeWidth={1.5}
+                  aria-hidden="true"
+                />
               </div>
-              <h3 className="text-base font-semibold text-mist">Preuve introuvable</h3>
-              <p className="text-xs text-mist/80 max-w-sm mx-auto">
+              <h3 className="font-display text-h3 text-primary">Preuve introuvable</h3>
+              <p className="mx-auto max-w-sm text-small text-secondary">
                 Cette preuve numérique est introuvable ou n’existe pas dans ce dossier
                 d’investigation.
               </p>
               <div>
-                <button
-                  type="button"
+                <Button
+                  variant="outline"
+                  size="sm"
                   onClick={onClose}
-                  className="inline-flex items-center gap-1.5 rounded border border-teal bg-deep px-3 py-1.5 text-xs font-semibold text-cyan hover:bg-deep/80 focus:outline-none focus:ring-2 focus:ring-cyan"
                   data-testid="evidence-drawer-close-not-found-btn"
                 >
-                  <span>Retour au registre des preuves</span>
-                </button>
+                  Retour au registre des preuves
+                </Button>
               </div>
             </div>
           ) : isError && !isForbidden ? (
-            /* État d'erreur avec bouton « Réessayer » */
-            <div
-              className="rounded-lg border border-teal/40 bg-deep/20 p-5 space-y-4"
+            <ErrorState
               data-testid="evidence-drawer-error"
-            >
-              <div className="flex items-start gap-3">
-                <AlertTriangle className="h-5 w-5 text-cyan shrink-0 mt-0.5" aria-hidden="true" />
-                <div className="space-y-1">
-                  <h3 className="text-sm font-bold text-mist">
-                    Erreur de chargement des détails de la preuve
-                  </h3>
-                  <p className="text-xs text-mist/90">
-                    {error?.message ||
-                      'Impossible de récupérer les détails forensiques de la preuve.'}
-                  </p>
-                </div>
-              </div>
-              <div>
-                <button
-                  type="button"
-                  onClick={() => refetch()}
-                  className="inline-flex items-center gap-1.5 rounded border border-teal bg-deep px-3 py-1.5 text-xs font-semibold text-cyan hover:bg-deep/80 focus:outline-none focus:ring-2 focus:ring-cyan"
-                  data-testid="retry-evidence-detail-btn"
-                >
-                  <RotateCw className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Réessayer</span>
-                </button>
-              </div>
-            </div>
+              title="Erreur de chargement des détails de la preuve"
+              message={
+                error?.message || 'Impossible de récupérer les détails forensiques de la preuve.'
+              }
+              onRetry={() => refetch()}
+              retryTestId="retry-evidence-detail-btn"
+            />
           ) : evidence ? (
-            /* État nominal : Affichage complet des sections */
             <>
-              {/* 1. Empreinte SHA-256 intégrale en typographie à chasse fixe avec copie */}
+              {/* 1. Empreinte SHA-256 intégrale */}
               <section
                 aria-labelledby="section-sha256-title"
-                className="rounded-lg border border-deep bg-deep/20 p-4 space-y-2"
+                className="space-y-2 rounded-lg border border-subtle bg-canvas p-4"
                 data-testid="section-sha256"
               >
-                <div className="flex items-center justify-between">
-                  <h3
-                    id="section-sha256-title"
-                    className="text-xs font-semibold uppercase tracking-wider text-teal"
-                  >
-                    Empreinte SHA-256 intégrale
-                  </h3>
-                  {evidence.sha256 && (
-                    <button
-                      type="button"
-                      onClick={() => handleCopySha256(evidence.sha256!)}
-                      className="inline-flex items-center gap-1 rounded px-2 py-1 text-xs text-mist/80 hover:bg-deep/40 hover:text-cyan focus:outline-none focus:ring-1 focus:ring-cyan transition-colors"
-                      data-testid="copy-full-sha256-btn"
-                      title="Copier l’empreinte intégrale"
-                    >
-                      {copiedSha256 ? (
-                        <>
-                          <Check className="h-3.5 w-3.5 text-cyan" aria-hidden="true" />
-                          <span className="text-cyan font-medium">Copié !</span>
-                        </>
-                      ) : (
-                        <>
-                          <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-                          <span>Copier</span>
-                        </>
-                      )}
-                    </button>
-                  )}
-                </div>
-                <div className="rounded bg-ink/80 p-3 border border-deep">
-                  <p
-                    className="font-mono text-xs text-teal break-all select-all leading-relaxed"
+                <h3
+                  id="section-sha256-title"
+                  className="text-small font-semibold uppercase tracking-wider text-secondary"
+                >
+                  Empreinte SHA-256 intégrale
+                </h3>
+                <div className="rounded-md border border-subtle bg-surface p-3">
+                  <Sha256Hash
+                    hash={evidence.sha256}
+                    truncate={false}
+                    emptyLabel="Non disponible"
+                    copyLabel="Copier l’empreinte intégrale"
                     data-testid="evidence-drawer-full-sha256"
-                  >
-                    {evidence.sha256 || 'Non disponible'}
-                  </p>
+                    copyButtonTestId="copy-full-sha256-btn"
+                    showCopyText
+                  />
                 </div>
               </section>
 
-              {/* 2. Métadonnées forensiques du conteneur */}
+              {/* 2. Métadonnées forensiques */}
               <section
                 aria-labelledby="section-metadata-title"
-                className="rounded-lg border border-deep bg-deep/15 p-4 space-y-3"
+                className="space-y-3 rounded-lg border border-subtle bg-canvas p-4"
                 data-testid="section-metadata"
               >
                 <h3
                   id="section-metadata-title"
-                  className="text-xs font-semibold uppercase tracking-wider text-teal"
+                  className="text-small font-semibold uppercase tracking-wider text-secondary"
                 >
                   Métadonnées de la preuve
                 </h3>
-                <dl className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                <dl className="grid grid-cols-1 gap-3 text-small sm:grid-cols-2">
                   <div>
-                    <dt className="text-mist/60">Nom de fichier d’origine</dt>
+                    <dt className="text-secondary">Nom de fichier d’origine</dt>
                     <dd
-                      className="font-medium text-mist break-all mt-0.5"
+                      className="mt-0.5 break-all font-medium text-primary"
                       data-testid="drawer-meta-name"
                     >
                       {evidence.original_name}
                     </dd>
                   </div>
                   <div>
-                    <dt className="text-mist/60">Type binaire détecté</dt>
+                    <dt className="text-secondary">Type binaire détecté</dt>
                     <dd
-                      className="font-mono text-[11px] text-mist/90 mt-0.5"
+                      className="mt-0.5 font-mono text-mono text-primary"
                       data-testid="drawer-meta-type"
                     >
                       {evidence.detected_type || '—'}
                     </dd>
                   </div>
                   <div>
-                    <dt className="text-mist/60">Taille du fichier</dt>
+                    <dt className="text-secondary">Taille du fichier</dt>
                     <dd
-                      className="font-mono text-[11px] text-mist/90 mt-0.5"
+                      className="mt-0.5 font-mono text-mono text-primary"
                       data-testid="drawer-meta-size"
                     >
                       {formatFileSize(evidence.file_size)}{' '}
-                      <span className="text-mist/60">
+                      <span className="text-secondary">
                         ({evidence.file_size.toLocaleString('fr-FR')} octets)
                       </span>
                     </dd>
                   </div>
                   <div>
-                    <dt className="text-mist/60">Date d’ajout (UTC)</dt>
-                    <dd
-                      className="font-mono text-[11px] text-mist/90 mt-0.5"
-                      data-testid="drawer-meta-date"
-                    >
-                      {formatUtcDate(evidence.created_at)}
+                    <dt className="text-secondary">Date d’ajout (UTC)</dt>
+                    <dd className="mt-0.5" data-testid="drawer-meta-date">
+                      <UtcTimestamp value={evidence.created_at} showSeconds />
                     </dd>
                   </div>
                   <div>
-                    <dt className="text-mist/60">Importateur</dt>
-                    <dd className="text-mist/90 mt-0.5" data-testid="drawer-meta-importer">
+                    <dt className="text-secondary">Importateur</dt>
+                    <dd className="mt-0.5 text-primary" data-testid="drawer-meta-importer">
                       {evidence.imported_by || 'Non renseigné'}
                     </dd>
                   </div>
                   <div>
-                    <dt className="text-mist/60">Provenance</dt>
-                    <dd className="text-mist/90 mt-0.5" data-testid="drawer-meta-provenance">
-                      {/* La provenance ne figure pas dans le schéma EvidenceRead du contrat actuel. */}
-                      <span
-                        className="text-mist/60"
-                        title="Champ absent du schéma EvidenceRead du contrat openapi.json"
-                      >
+                    <dt className="text-secondary">Provenance</dt>
+                    <dd className="mt-0.5 text-secondary" data-testid="drawer-meta-provenance">
+                      <span title="Champ absent du schéma EvidenceRead du contrat openapi.json">
                         Non renseignée par le contrat
                       </span>
                     </dd>
@@ -371,18 +276,22 @@ export function EvidenceDetailDrawer({
                 </dl>
               </section>
 
-              {/* 3. Historique des exécutions d'ingestion et erreurs éventuelles */}
+              {/* 3. Historique d'ingestion */}
               <section
                 aria-labelledby="section-ingestion-history-title"
-                className="rounded-lg border border-deep bg-deep/15 p-4 space-y-3"
+                className="space-y-3 rounded-lg border border-subtle bg-canvas p-4"
                 data-testid="section-ingestion-history"
               >
                 <div className="flex items-center justify-between">
                   <h3
                     id="section-ingestion-history-title"
-                    className="text-xs font-semibold uppercase tracking-wider text-teal flex items-center gap-1.5"
+                    className="flex items-center gap-1.5 text-small font-semibold uppercase tracking-wider text-secondary"
                   >
-                    <Activity className="h-3.5 w-3.5 text-teal" aria-hidden="true" />
+                    <Activity
+                      className="h-3.5 w-3.5 text-primary-text"
+                      strokeWidth={1.5}
+                      aria-hidden="true"
+                    />
                     <span>Historique d’ingestion</span>
                   </h3>
                 </div>
@@ -394,56 +303,75 @@ export function EvidenceDetailDrawer({
                       return (
                         <div
                           key={run.id || index}
-                          className="rounded border border-deep bg-ink/60 p-3 space-y-2"
+                          className="space-y-2 rounded-md border border-subtle bg-surface p-3"
                           data-testid={`ingestion-run-item-${run.id || index}`}
                         >
-                          <div className="flex items-center justify-between">
-                            <span className="font-mono text-[11px] text-mist/80 truncate">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="truncate font-mono text-mono text-secondary">
                               ID : {run.id}
                             </span>
-                            <span
-                              className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 text-[11px] font-semibold ${
+                            <Badge
+                              variant={
                                 runStatus.isIntegrity
-                                  ? 'border-teal/40 bg-deep/30 text-cyan'
+                                  ? 'success'
                                   : runStatus.isFailed
-                                    ? 'border-teal/40 bg-deep/40 text-mist'
-                                    : 'border-deep bg-deep/20 text-teal'
-                              }`}
+                                    ? 'critical'
+                                    : 'primary'
+                              }
                               data-testid={`drawer-ingestion-badge-${run.id || index}`}
                             >
                               {runStatus.isIntegrity ? (
-                                <ShieldCheck className="h-3 w-3 text-cyan" aria-hidden="true" />
+                                <CheckCircle2
+                                  className="h-3 w-3 text-success"
+                                  strokeWidth={1.5}
+                                  aria-hidden="true"
+                                />
                               ) : runStatus.isFailed ? (
-                                <AlertTriangle className="h-3 w-3 text-cyan" aria-hidden="true" />
+                                <AlertTriangle
+                                  className="h-3 w-3 text-critical"
+                                  strokeWidth={1.5}
+                                  aria-hidden="true"
+                                />
                               ) : (
-                                <Clock className="h-3 w-3 text-teal" aria-hidden="true" />
+                                <Clock
+                                  className="h-3 w-3 text-primary-text"
+                                  strokeWidth={1.5}
+                                  aria-hidden="true"
+                                />
                               )}
                               <span>{runStatus.label}</span>
-                            </span>
+                            </Badge>
                           </div>
 
-                          <div className="grid grid-cols-2 gap-2 text-[11px] text-mist/70 font-mono">
-                            <div>Début : {formatUtcDate(run.started_at)}</div>
+                          <div className="grid grid-cols-1 gap-2 font-mono text-mono text-secondary sm:grid-cols-2">
+                            <div>
+                              Début : <UtcTimestamp value={run.started_at} showSeconds />
+                            </div>
                             <div>
                               Fin :{' '}
-                              {run.completed_at ? formatUtcDate(run.completed_at) : 'En cours'}
+                              {run.completed_at ? (
+                                <UtcTimestamp value={run.completed_at} showSeconds />
+                              ) : (
+                                'En cours'
+                              )}
                             </div>
                           </div>
 
                           {run.error_message && (
                             <div
-                              className="rounded border border-teal/40 bg-deep/30 p-2 text-xs text-mist flex items-start gap-2"
+                              className="flex items-start gap-2 rounded-sm border border-critical bg-canvas p-2.5 text-small text-primary"
                               data-testid="drawer-ingestion-error-message"
                             >
                               <AlertTriangle
-                                className="h-4 w-4 text-cyan shrink-0 mt-0.5"
+                                className="mt-0.5 h-4 w-4 shrink-0 text-critical"
+                                strokeWidth={1.5}
                                 aria-hidden="true"
                               />
                               <div className="space-y-0.5">
-                                <span className="font-semibold text-mist">
+                                <span className="font-semibold text-primary">
                                   Erreur d’ingestion :
                                 </span>{' '}
-                                <span className="text-mist/90">{run.error_message}</span>
+                                <span className="text-secondary">{run.error_message}</span>
                               </div>
                             </div>
                           )}
@@ -452,21 +380,20 @@ export function EvidenceDetailDrawer({
                     })}
                   </div>
                 ) : (
-                  /* Aucun historique retourné : mention neutre, sans affirmer un état */
-                  <div className="rounded border border-deep bg-ink/60 p-3 text-xs text-mist/80">
+                  <div className="rounded-md border border-subtle bg-surface p-3 text-small text-secondary">
                     <p>Aucune exécution d’ingestion retournée par l’API.</p>
                   </div>
                 )}
 
-                {/* Erreur éventuelle au niveau supérieur */}
                 {evidence.error_message &&
                   !evidence.ingestion_runs?.some((r) => r.error_message) && (
                     <div
-                      className="rounded border border-teal/40 bg-deep/30 p-2.5 text-xs text-mist flex items-start gap-2"
+                      className="flex items-start gap-2 rounded-sm border border-critical bg-surface p-2.5 text-small text-primary"
                       data-testid="drawer-top-error-message"
                     >
                       <AlertTriangle
-                        className="h-4 w-4 text-cyan shrink-0 mt-0.5"
+                        className="mt-0.5 h-4 w-4 shrink-0 text-critical"
+                        strokeWidth={1.5}
                         aria-hidden="true"
                       />
                       <span>{evidence.error_message}</span>
@@ -474,40 +401,39 @@ export function EvidenceDetailDrawer({
                   )}
               </section>
 
-              {/* 4. Observations produites & Troncature volumétrique (DP-04) */}
+              {/* 4. Observations produites & DP-04 */}
               <section
                 aria-labelledby="section-observations-title"
-                className="rounded-lg border border-deep bg-deep/15 p-4 space-y-3"
+                className="space-y-3 rounded-lg border border-subtle bg-canvas p-4"
                 data-testid="section-observations"
               >
                 <div className="flex items-center justify-between">
                   <h3
                     id="section-observations-title"
-                    className="text-xs font-semibold uppercase tracking-wider text-teal flex items-center gap-1.5"
+                    className="flex items-center gap-1.5 text-small font-semibold uppercase tracking-wider text-secondary"
                   >
-                    <FileText className="h-3.5 w-3.5 text-teal" aria-hidden="true" />
+                    <FileText
+                      className="h-3.5 w-3.5 text-primary-text"
+                      strokeWidth={1.5}
+                      aria-hidden="true"
+                    />
                     <span>Observations produites</span>
                   </h3>
-                  <span
-                    className="rounded bg-deep/30 px-2 py-0.5 font-mono text-[11px] text-cyan"
-                    data-testid="evidence-drawer-observation-count"
-                  >
+                  <Badge variant="primary" data-testid="evidence-drawer-observation-count">
                     Décompte : {observationCount} observation{observationCount > 1 ? 's' : ''}
-                  </span>
+                  </Badge>
                 </div>
 
                 {observationCount === 0 ? (
-                  /* État vide : Mention obligatoire stricte */
                   <div
-                    className="rounded-lg border border-deep bg-ink/60 p-6 text-center"
+                    className="rounded-md border border-subtle bg-surface p-6 text-center"
                     data-testid="evidence-drawer-no-observations"
                   >
-                    <p className="text-xs text-mist/70 italic">
+                    <p className="text-small italic text-secondary">
                       Aucune observation extraite pour cette preuve
                     </p>
                   </div>
                 ) : (
-                  /* Liste des observations avec application stricte de DP-04 */
                   <div className="space-y-4">
                     {observations.map((obs) => {
                       const rawContent =
@@ -520,44 +446,43 @@ export function EvidenceDetailDrawer({
                       return (
                         <div
                           key={obs.id}
-                          className="rounded border border-deep bg-ink/70 p-3 space-y-2.5"
+                          className="space-y-2.5 rounded-md border border-subtle bg-surface p-3"
                           data-testid={`observation-item-${obs.id}`}
                         >
-                          <div className="flex items-center justify-between text-xs">
-                            <span className="font-semibold text-mist">
-                              Outil : <span className="text-cyan font-mono">{obs.tool_name}</span>
+                          <div className="flex items-center justify-between gap-2 text-small">
+                            <span className="font-semibold text-primary">
+                              Outil :{' '}
+                              <span className="font-mono text-mono text-primary-text">
+                                {obs.tool_name}
+                              </span>
                             </span>
                             {obs.timestamp_utc && (
-                              <span className="text-[11px] font-mono text-mist/70">
-                                {formatUtcDate(obs.timestamp_utc)}
-                              </span>
+                              <UtcTimestamp value={obs.timestamp_utc} showSeconds />
                             )}
                           </div>
 
                           {obs.source_location && (
-                            <p className="text-[11px] text-mist/70 font-mono">
+                            <p className="font-mono text-mono text-secondary">
                               Emplacement : {obs.source_location}
                             </p>
                           )}
 
-                          {/* Aperçu textuel tronqué ou complet */}
-                          <div className="rounded bg-ink/90 border border-deep p-2.5 overflow-x-auto">
+                          <div className="overflow-x-auto rounded-sm border border-subtle bg-canvas p-2.5">
                             <pre
-                              className="font-mono text-[11px] text-mist/90 whitespace-pre-wrap break-all max-h-60 overflow-y-auto"
+                              className="max-h-60 overflow-y-auto whitespace-pre-wrap break-all font-mono text-mono text-primary"
                               data-testid={`observation-preview-${obs.id}`}
                             >
                               {truncationResult.previewText}
                             </pre>
                           </div>
 
-                          {/* Signalement DP-04 et bouton de téléchargement si tronqué */}
                           {truncationResult.isTruncated && (
                             <div
-                              className="rounded border border-teal/40 bg-deep/20 p-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+                              className="flex flex-col justify-between gap-2 rounded-sm border border-warning/60 bg-raised p-2.5 sm:flex-row sm:items-center"
                               data-testid="dp04-truncation-notice"
                             >
-                              <div className="text-[11px] text-mist/80">
-                                <span className="font-semibold text-cyan">Aperçu tronqué</span> :
+                              <div className="text-small text-secondary">
+                                <span className="font-semibold text-warning">Aperçu tronqué</span> :
                                 dépasse{' '}
                                 {truncationResult.truncationReason === 'lines'
                                   ? '500 lignes'
@@ -565,20 +490,26 @@ export function EvidenceDetailDrawer({
                                     ? '64 Ko'
                                     : '500 lignes et 64 Ko'}{' '}
                                 ({truncationResult.totalLines} lignes,{' '}
-                                {formatFileSize(truncationResult.totalBytes)}) — décision DP-04.
+                                {formatFileSize(truncationResult.totalBytes)}).
                               </div>
-                              <button
+                              <Button
                                 type="button"
+                                variant="outline"
+                                size="sm"
                                 onClick={() =>
                                   handleDownloadObservation(obs, evidence.original_name)
                                 }
-                                className="inline-flex items-center gap-1.5 rounded border border-teal bg-deep px-2.5 py-1 text-xs font-semibold text-cyan hover:bg-deep/80 focus:outline-none focus:ring-1 focus:ring-cyan transition-colors shrink-0"
                                 data-testid="download-full-observation-btn"
                                 title="Télécharger l’observation brute intégrale"
+                                className="shrink-0"
                               >
-                                <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                                <Download
+                                  className="h-3.5 w-3.5"
+                                  strokeWidth={1.5}
+                                  aria-hidden="true"
+                                />
                                 <span>Télécharger l’observation intégrale</span>
-                              </button>
+                              </Button>
                             </div>
                           )}
                         </div>
@@ -590,7 +521,7 @@ export function EvidenceDetailDrawer({
             </>
           ) : null}
         </div>
-      </div>
-    </>
+      </SheetContent>
+    </Sheet>
   )
 }

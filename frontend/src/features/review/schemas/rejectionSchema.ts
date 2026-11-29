@@ -1,4 +1,4 @@
-﻿import { z } from 'zod'
+import { z } from 'zod'
 import { REVIEW_REJECTION_REASON_REQUIRED } from '../constants'
 
 export const rejectionReasonSchema = z

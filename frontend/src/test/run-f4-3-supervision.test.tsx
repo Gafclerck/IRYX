@@ -40,7 +40,12 @@ function renderRunPage(caseId = 'case-001') {
 }
 
 function renderUseRunSupervision(caseId: string, pollIntervalMs = 5) {
-  return renderHook(() => useRunSupervision({ caseId, pollIntervalMs }))
+  const queryClient = createTestQueryClient()
+  return renderHook(() => useRunSupervision({ caseId, pollIntervalMs }), {
+    wrapper: ({ children }) => (
+      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+    ),
+  })
 }
 
 const AGENT_KEYS = ['planner', 'executor', 'analyst', 'verifier', 'correlator', 'reporter'] as const
@@ -93,11 +98,11 @@ describe('Story F4.3 - Console de supervision temps réel de l’orchestration',
     expect(screen.getByTestId('run-agent-status-planner')).toHaveTextContent('TERMINÉ')
     expect(screen.getByTestId('run-agent-elapsed-planner')).toHaveTextContent('2 min')
     expect(screen.getByTestId('run-agent-status-executor')).toHaveTextContent('EN COURS')
-    expect(screen.getByTestId('run-agent-status-correlator')).toHaveTextContent('à réaligner')
+    expect(screen.getByTestId('run-agent-status-correlator')).toHaveTextContent('En attente')
 
-    // Progression, dernier message et diagnostic absents du contrat : aucune valeur inventée.
-    expect(screen.getByTestId('run-agent-progress-executor')).toHaveTextContent('à réaligner')
-    expect(screen.getByTestId('run-agent-message-executor')).toHaveTextContent('à réaligner')
+    // Champs non exposés par PhaseOut : libellé métier neutre sans valeur inventée ni jargon interne.
+    expect(screen.getByTestId('run-agent-progress-executor')).toHaveTextContent('Non communiqué')
+    expect(screen.getByTestId('run-agent-message-executor')).toHaveTextContent('Non communiqué')
 
     const log = screen.getByTestId('run-activity-log')
     expect(log).toHaveClass('font-mono')
@@ -106,13 +111,31 @@ describe('Story F4.3 - Console de supervision temps réel de l’orchestration',
     expect(log).toHaveTextContent(/2026-11-20T09:02:00\.000Z \(UTC\)/)
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
 
-    // Commandes présentes ; pause sans route contractuelle désactivée.
+    // Filtre par agent sur le journal UTC
+    expect(screen.getByTestId('run-activity-filter-all')).toBeInTheDocument()
+    expect(screen.getByTestId('run-activity-filter-planner')).toBeInTheDocument()
+
+    // Commandes présentes ; pause indisponible désactivée.
     expect(screen.getByTestId('run-pause-button')).toBeDisabled()
-    expect(screen.getByTestId('run-pause-button')).toHaveTextContent('à réaligner')
+    expect(screen.getByTestId('run-pause-button')).toHaveTextContent('Indisponible')
     expect(screen.getByTestId('run-resume-button')).toBeDisabled()
     expect(screen.getByTestId('run-cancel-button')).toBeEnabled()
     expect(window.localStorage.length).toBe(0)
     expect(window.sessionStorage.length).toBe(0)
+  })
+
+  it('filtre le journal d’activité UTC par agent sélectionné', async () => {
+    const user = userEvent.setup()
+    renderRunPage()
+
+    expect(await screen.findByTestId('run-activity-entries')).toBeInTheDocument()
+    await user.click(screen.getByTestId('run-activity-filter-planner'))
+    const entriesText = screen.getByTestId('run-activity-entries').textContent ?? ''
+    expect(entriesText).toContain('Planner')
+    expect(entriesText).not.toContain('Executor — Démarrage')
+
+    await user.click(screen.getByTestId('run-activity-filter-all'))
+    expect(screen.getByTestId('run-activity-entries').textContent ?? '').toContain('Executor')
   })
 
   it('affiche l’attente des agents et l’initialisation du flux quand aucune session n’existe', async () => {
@@ -132,12 +155,15 @@ describe('Story F4.3 - Console de supervision temps réel de l’orchestration',
 
     expect(await screen.findByTestId('run-partial-failure-banner')).toBeInTheDocument()
     expect(screen.getByTestId('run-agent-failed-icon-executor')).toBeInTheDocument()
-    expect(screen.getByTestId('run-agent-status-executor')).toHaveTextContent('ÉCHEC')
-    expect(screen.getByTestId('run-agent-diagnostic-executor')).toHaveTextContent('à réaligner')
+    const executorStatus = screen.getByTestId('run-agent-status-executor')
+    expect(executorStatus).toHaveTextContent('ÉCHEC')
+    expect(executorStatus.className).toContain('border-critical')
+    expect(executorStatus.className).toContain('text-primary')
+    expect(screen.getByTestId('run-agent-diagnostic-executor')).toHaveTextContent('Non communiqué')
     const retryAgent = screen.getByTestId('run-agent-retry-executor')
     expect(retryAgent).toHaveTextContent('Réessayer cet agent')
     expect(retryAgent).toBeDisabled()
-    expect(retryAgent).toHaveTextContent('à réaligner')
+    expect(retryAgent).toHaveTextContent('Indisponible')
     expect(screen.getByTestId('run-agent-status-analyst')).toHaveTextContent('EN COURS')
   })
 
@@ -156,11 +182,11 @@ describe('Story F4.3 - Console de supervision temps réel de l’orchestration',
     expect(detailCalls).toBe(callsAtTerminalState)
   })
 
-  it('restitue une session annulée avec la mention « à réaligner »', async () => {
+  it('restitue une session annulée proprement sans exposer de jargon interne', async () => {
     renderRunPage('case-run-canceled')
 
     expect(await screen.findByTestId('run-status-badge')).toHaveTextContent('ANNULÉ')
-    expect(screen.getByTestId('run-canceled-state')).toHaveTextContent('à réaligner')
+    expect(screen.getByTestId('run-canceled-state')).toHaveTextContent('Session annulée')
   })
 
   it('appelle la route de reprise contractuelle uniquement depuis l’état en pause', async () => {
@@ -199,7 +225,7 @@ describe('Story F4.3 - Console de supervision temps réel de l’orchestration',
     // Le contrat ne déclare aucune route d'annulation : aucun appel n'est émis,
     // même après confirmation, et l'écart est signalé à l'utilisateur.
     expect(cancellationRequests).toHaveLength(0)
-    expect(screen.getByTestId('run-control-outcome')).toHaveTextContent('à réaligner')
+    expect(screen.getByTestId('run-control-outcome')).toHaveTextContent('indisponible')
   })
 
   it('arrête la scrutation après une coupure prolongée (DP-05)', async () => {

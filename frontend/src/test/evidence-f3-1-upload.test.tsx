@@ -4,6 +4,7 @@ import { MemoryRouter, Routes, Route } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { http, HttpResponse } from 'msw'
 import { server } from './mocks/server'
+import { CaseShellLayout } from '../components/layout/CaseShellLayout'
 import { EvidencePage } from '../pages/EvidencePage'
 import { validateEvidenceFile, formatFileSize } from '../features/evidence/utils/fileValidation'
 import { EVIDENCE_CAPACITY_NOTE } from '../features/evidence/constants'
@@ -37,8 +38,10 @@ function renderEvidencePage(initialCaseId = 'case-001') {
               path="/cases"
               element={<div data-testid="cases-list-page">Liste des dossiers</div>}
             />
-            <Route path="/cases/:caseId" element={<div>Contexte dossier</div>} />
-            <Route path="/cases/:caseId/evidence" element={<EvidencePage />} />
+            <Route path="/cases/:caseId" element={<CaseShellLayout />}>
+              <Route index element={<div>Contexte dossier</div>} />
+              <Route path="evidence" element={<EvidencePage />} />
+            </Route>
           </Routes>
         </MemoryRouter>
       </QueryClientProvider>,
@@ -367,29 +370,29 @@ describe('Story F3.1 : Dépôt et téléversement de preuves avec progression (F
       expect(screen.queryByTestId('evidence-dropzone')).not.toBeInTheDocument()
     })
 
-    it('redirige vers /cases en cas de 403 Forbidden sur le dossier', async () => {
+    it('bloque le contenu et permet le retour vers /cases en cas de 403 Forbidden sur le dossier', async () => {
       renderEvidencePage('case-forbidden')
 
       await waitFor(() => {
-        expect(screen.getByTestId('case-forbidden-banner')).toBeInTheDocument()
+        expect(screen.getByTestId('forbidden-notification')).toBeInTheDocument()
       })
       expect(screen.getByText(/Vous n'avez pas accès à ce dossier/i)).toBeInTheDocument()
+      expect(screen.queryByTestId('evidence-page')).not.toBeInTheDocument()
 
-      await waitFor(
-        () => {
-          expect(screen.getByTestId('cases-list-page')).toBeInTheDocument()
-        },
-        { timeout: 2500 },
-      )
+      fireEvent.click(screen.getByTestId('forbidden-back-btn'))
+      await waitFor(() => {
+        expect(screen.getByTestId('cases-list-page')).toBeInTheDocument()
+      })
     })
 
     it('affiche l état dossier introuvable en cas de 404', async () => {
       renderEvidencePage('case-not-found')
 
       await waitFor(() => {
-        expect(screen.getByTestId('case-not-found')).toBeInTheDocument()
+        expect(screen.getByTestId('case-not-found-state')).toBeInTheDocument()
       })
-      expect(screen.getByText(/Dossier d’investigation introuvable/i)).toBeInTheDocument()
+      expect(screen.getByText(/Dossier introuvable/i)).toBeInTheDocument()
+      expect(screen.queryByTestId('evidence-page')).not.toBeInTheDocument()
     })
   })
 

@@ -1,5 +1,9 @@
 import { apiClient } from '../../../api/client'
-import { ADR0008_POLLING_DEFAULT_INTERVAL_SECONDS, PLAN_NOT_FOUND_CODE } from '../constants'
+import {
+  ADR0008_POLLING_DEFAULT_INTERVAL_SECONDS,
+  readRetryAfterSeconds,
+} from '../../../api/polling'
+import { PLAN_NOT_FOUND_CODE } from '../constants'
 import type {
   H1DecisionRequest,
   H1DecisionResponse,
@@ -81,15 +85,8 @@ function readCode(error: unknown): string | null {
 /**
  * Lecture de l'en-tête standard Retry-After (ADR-0008, Option A : 3 secondes).
  */
-function readRetryAfter(response: Response): number | null {
-  const header = response.headers?.get('Retry-After')
-  if (!header) return null
-  const parsed = parseInt(header, 10)
-  return !Number.isNaN(parsed) && parsed > 0 ? parsed : null
-}
-
 function resolveRetryAfter(response: Response): number {
-  return readRetryAfter(response) ?? ADR0008_POLLING_DEFAULT_INTERVAL_SECONDS
+  return readRetryAfterSeconds(response) ?? ADR0008_POLLING_DEFAULT_INTERVAL_SECONDS
 }
 
 /**

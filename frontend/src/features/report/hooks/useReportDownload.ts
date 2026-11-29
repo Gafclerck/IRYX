@@ -1,34 +1,49 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useState } from 'react'
+import { useMutation } from '@tanstack/react-query'
 import { REPORT_DOWNLOAD_ERROR_MESSAGE } from '../constants'
-import type { ReportDocument, ReportFormat } from '../types'
+import { downloadReportBytes } from '../services/reportService'
+import type { ReportFormat, ReportOut } from '../types'
 
-/** Extensions et types MIME dérivés du seul format renvoyé par le back-end (ADR-0004). */
 const FILE_EXTENSIONS: Record<ReportFormat, string> = {
   markdown: 'md',
   json: 'json',
 }
 
-const MIME_TYPES: Record<ReportFormat, string> = {
-  markdown: 'text/markdown;charset=utf-8',
-  json: 'application/json;charset=utf-8',
+async function readBlobAsArrayBuffer(blob: Blob): Promise<ArrayBuffer> {
+  if (typeof blob.arrayBuffer === 'function') {
+    return blob.arrayBuffer()
+  }
+  if (typeof FileReader !== 'undefined') {
+    return new Promise<ArrayBuffer>((resolve, reject) => {
+      const reader = new FileReader()
+      reader.onload = () => resolve(reader.result as ArrayBuffer)
+      reader.onerror = () => reject(reader.error ?? new Error('Lecture du rapport impossible.'))
+      reader.readAsArrayBuffer(blob)
+    })
+  }
+  return new Response(blob).arrayBuffer()
 }
 
-/**
- * Déclenche le téléchargement via un lien temporaire construit à partir du
- * contenu reçu. Aucun octet n'est ajouté, retiré ou réencodé : le Blob est
- * alimenté directement par `reportDocument.content` (DP-03).
- */
-function startBrowserDownload(reportDocument: ReportDocument, caseId: string): void {
-  const blob = new Blob([reportDocument.content], {
-    type: MIME_TYPES[reportDocument.format],
-  })
+async function computeBlobSha256Hex(blob: Blob): Promise<string | null> {
+  const subtle = globalThis.crypto?.subtle
+  if (!subtle) return null
+  const rawBuffer = await readBlobAsArrayBuffer(blob)
+  // Copie dans un Uint8Array du realm courant pour compatibilité stricte Web Crypto (VM/jsdom).
+  const bytes = Uint8Array.from(new Uint8Array(rawBuffer))
+  const digest = await subtle.digest('SHA-256', bytes)
+  return Array.from(new Uint8Array(digest))
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('')
+}
+
+function triggerBrowserDownload(blob: Blob, filename: string): void {
   const url = URL.createObjectURL(blob)
   let link: HTMLAnchorElement | null = null
 
   try {
     link = globalThis.document.createElement('a')
     link.href = url
-    link.download = `rapport-${caseId}.${FILE_EXTENSIONS[reportDocument.format]}`
+    link.download = filename
     link.rel = 'noopener'
     globalThis.document.body.appendChild(link)
     link.click()
@@ -41,68 +56,84 @@ function startBrowserDownload(reportDocument: ReportDocument, caseId: string): v
 export interface UseReportDownloadReturn {
   readonly isDownloading: boolean
   readonly errorMessage: string | null
-  readonly download: (reportDocument: ReportDocument) => void
-  readonly retry: (reportDocument: ReportDocument) => void
+  readonly lastVerifiedSha256: string | null
+  readonly download: (report: ReportOut) => Promise<void>
+  readonly retry: (report: ReportOut) => Promise<void>
 }
 
 /**
- * Téléchargement du rapport scellé (Story F5.2, FR-REP-02, DP-03).
- *
- * RÈGLES DE CONCEPTION :
- * 1. Le fichier est construit à partir de la réponse déjà reçue : aucune
- *    requête supplémentaire, aucune transformation et aucun recalcul.
- * 2. Le contenu transite uniquement par un Blob et une URL objet révoquée
- *    immédiatement après le clic ; ni localStorage ni sessionStorage.
- * 3. L'état de téléchargement désactive le bouton pendant une trame afin que
- *    l'utilisateur voie l'état « en cours ».
+ * Téléchargement vérifié d'un rapport scellé sous TanStack Query (Story 14.3, DP-03).
+ * Appelle GET /api/v1/cases/{case_id}/reports/{report_id}/download, vérifie X-Report-SHA256
+ * et recalcule l'empreinte SHA-256 des octets reçus via Web Crypto avant sauvegarde.
  */
 export function useReportDownload(caseId: string): UseReportDownloadReturn {
-  const [isDownloading, setIsDownloading] = useState(false)
-  const [errorMessage, setErrorMessage] = useState<string | null>(null)
-  const mountedRef = useRef(true)
-  const busyRef = useRef(false)
-  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const [lastVerifiedSha256, setLastVerifiedSha256] = useState<string | null>(null)
+  const [localError, setLocalError] = useState<string | null>(null)
 
-  useEffect(() => {
-    return () => {
-      mountedRef.current = false
-      busyRef.current = false
-      if (timerRef.current !== null) clearTimeout(timerRef.current)
-    }
-  }, [])
+  const mutation = useMutation({
+    mutationFn: async (report: ReportOut) => {
+      const payload = await downloadReportBytes(caseId, report)
+      const headerSha = payload.sha256Header?.trim().toLowerCase() || null
+      const expectedSha = report.sha256?.trim().toLowerCase() || null
+
+      if (headerSha && expectedSha && headerSha !== expectedSha) {
+        throw new Error(
+          "Intégrité SHA-256 invalide : l'en-tête X-Report-SHA256 ne correspond pas au rapport scellé.",
+        )
+      }
+
+      const targetSha = headerSha ?? expectedSha
+      if (targetSha) {
+        const computedSha = await computeBlobSha256Hex(payload.blob)
+        if (computedSha && computedSha !== targetSha) {
+          throw new Error(
+            "Intégrité SHA-256 invalide : les octets téléchargés ne correspondent pas à l'empreinte scellée.",
+          )
+        }
+      }
+
+      const ext = FILE_EXTENSIONS[report.format] ?? 'txt'
+      const filename = `rapport-${caseId}-v${report.version}.${ext}`
+      triggerBrowserDownload(payload.blob, filename)
+      return payload
+    },
+    onSuccess: (payload, report) => {
+      setLastVerifiedSha256(payload.sha256Header ?? report.sha256 ?? null)
+      setLocalError(null)
+    },
+    onError: (err) => {
+      setLocalError(err instanceof Error ? err.message : REPORT_DOWNLOAD_ERROR_MESSAGE)
+    },
+  })
+
+  const { mutateAsync, isPending, reset } = mutation
 
   const download = useCallback(
-    (reportDocument: ReportDocument) => {
-      if (busyRef.current) return
-
-      busyRef.current = true
-      setIsDownloading(true)
-      setErrorMessage(null)
-
-      timerRef.current = setTimeout(() => {
-        timerRef.current = null
-        if (!mountedRef.current) return
-
-        try {
-          startBrowserDownload(reportDocument, caseId)
-        } catch {
-          setErrorMessage(REPORT_DOWNLOAD_ERROR_MESSAGE)
-        } finally {
-          busyRef.current = false
-          setIsDownloading(false)
-        }
-      }, 0)
+    async (report: ReportOut) => {
+      setLocalError(null)
+      try {
+        await mutateAsync(report)
+      } catch {
+        // L'erreur est exposée via localError pour affichage et réessai.
+      }
     },
-    [caseId],
+    [mutateAsync],
   )
 
   const retry = useCallback(
-    (reportDocument: ReportDocument) => {
-      setErrorMessage(null)
-      download(reportDocument)
+    async (report: ReportOut) => {
+      reset()
+      setLocalError(null)
+      await download(report)
     },
-    [download],
+    [download, reset],
   )
 
-  return { isDownloading, errorMessage, download, retry }
+  return {
+    isDownloading: isPending,
+    errorMessage: localError,
+    lastVerifiedSha256,
+    download,
+    retry,
+  }
 }

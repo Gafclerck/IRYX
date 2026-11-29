@@ -4,7 +4,6 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { clearAccessToken, setAccessToken, setSessionUser } from '../api/auth-memory'
-import { buildSourceDownloadUrl } from '../features/results'
 import { ResultsPage } from '../pages/ResultsPage'
 import { server } from './mocks/server'
 import { resetMockCases, resetMockH1Decisions, resetMockRunSupervision } from './mocks/handlers'
@@ -40,6 +39,7 @@ function renderResultsPage(caseId = 'case-001') {
 describe('Story F4.7 - Panneau latéral d’inspection de la source', () => {
   let originalFetch: typeof globalThis.fetch
   let detailRequests: URL[]
+  let downloadRequests: { url: URL; auth: string | null }[]
   let sourceSimulation: string | null
   let clipboardWriteText: ReturnType<typeof vi.fn>
   let originalClipboard: PropertyDescriptor | undefined
@@ -56,12 +56,25 @@ describe('Story F4.7 - Panneau latéral d’inspection de la source', () => {
     resetMockRunSupervision()
 
     detailRequests = []
+    downloadRequests = []
     sourceSimulation = null
     originalFetch = globalThis.fetch
     globalThis.fetch = ((input: RequestInfo | URL, init?: RequestInit) => {
       const captured = input instanceof Request ? input.clone() : new Request(input, init)
       const url = new URL(captured.url)
       if (/\/observations\/[^/]+$/.test(url.pathname)) {
+        if (url.searchParams.get('download') === 'full') {
+          downloadRequests.push({
+            url,
+            auth: captured.headers.get('Authorization'),
+          })
+          return Promise.resolve(
+            new Response('ligne-1\nligne-2\n', {
+              status: 200,
+              headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+            }),
+          )
+        }
         detailRequests.push(url)
         if (sourceSimulation) {
           const headers = new Headers(captured.headers)
@@ -208,10 +221,10 @@ describe('Story F4.7 - Panneau latéral d’inspection de la source', () => {
     )
     expect(screen.getByTestId('source-copy-excerpt')).toBeDisabled()
     expect(screen.getByTestId('source-copy-proof')).toBeDisabled()
-    expect(screen.getByTestId('source-download-full')).toHaveAttribute('aria-disabled', 'true')
+    expect(screen.getByTestId('source-download-full')).toBeDisabled()
   })
 
-  it('tronque à 500 lignes avec bannière et téléchargement direct sans charger le contenu intégral', async () => {
+  it('tronque à 500 lignes avec bannière et téléchargement authentifié sans précharger le contenu intégral', async () => {
     await openFirstSource('truncated')
 
     const banner = await screen.findByTestId('source-truncation-banner')
@@ -220,16 +233,44 @@ describe('Story F4.7 - Panneau latéral d’inspection de la source', () => {
     )
     const download = within(banner).getByTestId('source-download-full')
     expect(download).toHaveTextContent("Télécharger l'extrait complet")
-    expect(download).toHaveAttribute('download')
-    expect(download).toHaveAttribute('href', buildSourceDownloadUrl('case-001', 'case-001-obs-001'))
+    expect(download.tagName).toBe('BUTTON')
 
     const preview = screen.getByTestId('source-raw-excerpt')
     expect(preview.textContent?.split('\n')).toHaveLength(500)
     expect(preview).not.toHaveTextContent('ligne 501')
 
-    // L'affichage ne charge jamais le contenu intégral : seul le lien direct le demandera.
+    // L'affichage ne charge jamais le contenu intégral : seul le clic authentifié le demandera.
     expect(detailRequests).toHaveLength(1)
     expect(detailRequests[0]?.searchParams.get('download')).toBeNull()
+    expect(downloadRequests).toHaveLength(0)
+
+    const createObjectUrlSpy = vi.fn(() => 'blob:mock-source')
+    const revokeObjectUrlSpy = vi.fn()
+    Object.defineProperty(URL, 'createObjectURL', {
+      configurable: true,
+      writable: true,
+      value: createObjectUrlSpy,
+    })
+    Object.defineProperty(URL, 'revokeObjectURL', {
+      configurable: true,
+      writable: true,
+      value: revokeObjectUrlSpy,
+    })
+    const anchorClickSpy = vi
+      .spyOn(HTMLAnchorElement.prototype, 'click')
+      .mockImplementation(() => undefined)
+
+    await user.click(download)
+
+    await waitFor(() => {
+      expect(downloadRequests).toHaveLength(1)
+    })
+    expect(downloadRequests[0]?.url.pathname).toMatch(/\/observations\/case-001-obs-001$/)
+    expect(downloadRequests[0]?.url.searchParams.get('download')).toBe('full')
+    expect(downloadRequests[0]?.auth).toBe('Bearer mock-valid-token')
+    expect(createObjectUrlSpy).toHaveBeenCalledTimes(1)
+    expect(anchorClickSpy).toHaveBeenCalledTimes(1)
+    expect(revokeObjectUrlSpy).toHaveBeenCalledWith('blob:mock-source')
   })
 
   it('ne journalise aucun contenu d’extrait forensique', async () => {

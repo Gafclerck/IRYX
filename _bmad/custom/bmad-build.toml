@@ -1,0 +1,31 @@
+# Surcharge d'équipe allégée pour bmad-build (projet IRYX frontend).
+# Fusion : chaînes remplacées, listes ajoutées, review_layers fusionnées par `id`.
+# Objectif : moins de sous-agents, même Definition of Done.
+
+[workflow]
+
+persistent_facts = [
+  "Definition of Done frontend IRYX (non négociable) : dans `frontend/`, `npm run typecheck`, `npm run lint` (0 erreur), `npm run format` et `npm test` doivent tous sortir en code 0 avant de passer une spec à `done` ; tout nouvel avertissement lint introduit par le changement doit être corrigé.",
+  "Toute régénération de `frontend/src/api/schema.ts` passe uniquement par `npm run generate:api` (qui chaîne déjà Prettier) ; ne jamais éditer `schema.ts` à la main.",
+  "Invariants à toujours respecter : jeton d'accès en mémoire vive uniquement (aucun `localStorage`/`sessionStorage`), aucune couleur hexadécimale codée en dur dans `src/components`, `src/features`, `src/pages`, interface exclusivement en français, fichiers en UTF-8 sans BOM.",
+  "Préférence de vitesse : en step-02, lire le code directement dans la session ; ne lancer un sous-agent de recherche que si l'exploration dépasse environ 10 fichiers ou plusieurs modules indépendants (dans ce cas, un seul sous-agent).",
+]
+
+implementation_handoff = """
+Implémenter directement dans cette session, sans lancer de sous-agent :
+
+1. Lire {spec_file} en entier : c'est la seule source de vérité. Charger chaque fichier listé dans `context:` de son frontmatter.
+2. Implémenter la spec dans l'ordre des tâches de `## Tasks & Acceptance`, sans toucher au bloc `<frozen-after-approval>`.
+3. Exécuter toutes les commandes de la section `## Verification` de la spec ; toutes doivent sortir en code 0 (Definition of Done).
+4. Consigner dans `## Implementation Notes` : les fichiers modifiés, les décisions prises, les résultats de vérification (avec les chiffres réels) et tout point incomplet ou risqué.
+"""
+
+[[workflow.review_layers]]
+id = "edge-case-hunter"
+name = "Edge Case Hunter"
+instruction = ""
+
+[[workflow.review_layers]]
+id = "verification-gap"
+name = "Verification Gap Reviewer"
+instruction = ""

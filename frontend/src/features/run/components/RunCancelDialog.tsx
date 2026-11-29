@@ -1,6 +1,15 @@
 import { useEffect, useRef } from 'react'
 import { Ban } from 'lucide-react'
-import { CANCEL_REALIGNMENT_NOTE } from '../constants'
+import { Button } from '../../../components/ui/Button'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '../../../components/ui/Dialog'
+import { CANCEL_UNAVAILABLE_NOTE } from '../constants'
 
 export interface RunCancelDialogProps {
   readonly isSubmitting: boolean
@@ -9,15 +18,10 @@ export interface RunCancelDialogProps {
 }
 
 /**
- * Dialogue de confirmation explicite avant toute demande d'annulation (Story F4.3).
- * Le bouton principal de la console n'émet jamais de requête : il ouvre ce dialogue.
+ * Dialogue de confirmation explicite avant toute demande d'annulation sur Radix Dialog (Story 13.3).
  */
 export function RunCancelDialog({ isSubmitting, onCancel, onConfirm }: RunCancelDialogProps) {
   const confirmRef = useRef<HTMLButtonElement>(null)
-
-  useEffect(() => {
-    confirmRef.current?.focus()
-  }, [])
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -28,62 +32,71 @@ export function RunCancelDialog({ isSubmitting, onCancel, onConfirm }: RunCancel
   }, [isSubmitting, onCancel])
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-ink/80 p-4"
-      data-testid="run-cancel-overlay"
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget && !isSubmitting) onCancel()
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open && !isSubmitting) onCancel()
       }}
     >
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="run-cancel-dialog-title"
-        className="w-full max-w-lg space-y-5 rounded-lg border border-deep bg-ink p-6 text-mist"
+      <DialogContent
+        hideCloseButton
         data-testid="run-cancel-dialog"
+        onOpenAutoFocus={(event) => {
+          event.preventDefault()
+          confirmRef.current?.focus()
+        }}
+        onEscapeKeyDown={(event) => {
+          if (isSubmitting) event.preventDefault()
+        }}
+        onPointerDownOutside={(event) => {
+          if (isSubmitting) event.preventDefault()
+        }}
       >
-        <div className="flex items-start gap-3">
-          <Ban className="mt-0.5 h-6 w-6 flex-shrink-0 text-cyan" aria-hidden="true" />
-          <div className="space-y-2">
-            <h2
-              id="run-cancel-dialog-title"
-              className="text-lg font-bold uppercase tracking-wide text-mist"
-            >
+        <DialogHeader className="flex flex-row items-start gap-3">
+          <Ban
+            className="mt-0.5 h-6 w-6 shrink-0 text-critical"
+            strokeWidth={1.5}
+            aria-hidden="true"
+          />
+          <div className="space-y-1.5">
+            <DialogTitle id="run-cancel-dialog-title" className="uppercase tracking-wide">
               Confirmer l’annulation de la session
-            </h2>
-            <p className="text-sm text-mist/90" data-testid="run-cancel-summary">
+            </DialogTitle>
+            <DialogDescription data-testid="run-cancel-summary">
               L'interruption est définitive. Aucune annulation n'est transmise sans confirmation
               explicite.
-            </p>
-            <p className="text-xs uppercase tracking-wider text-teal">
+            </DialogDescription>
+            <p className="text-small font-semibold uppercase tracking-wider text-warning">
               Confirmation explicite requise
             </p>
-            <p className="text-xs text-cyan">{CANCEL_REALIGNMENT_NOTE}</p>
+            <p className="text-small text-secondary">{CANCEL_UNAVAILABLE_NOTE}</p>
           </div>
-        </div>
+        </DialogHeader>
 
-        <div className="flex flex-wrap justify-end gap-3 border-t border-deep pt-4">
-          <button
+        <DialogFooter className="border-t border-subtle pt-4">
+          <Button
             type="button"
+            variant="outline"
+            size="md"
             onClick={onCancel}
             disabled={isSubmitting}
-            className="rounded border border-teal bg-deep px-4 py-2 text-sm font-semibold text-mist hover:bg-deep/80 focus:outline-none focus:ring-2 focus:ring-cyan disabled:cursor-not-allowed disabled:opacity-50"
             data-testid="run-cancel-decline"
           >
             Annuler la demande
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
             ref={confirmRef}
+            variant="danger"
+            size="md"
             onClick={onConfirm}
             disabled={isSubmitting}
-            className="rounded border border-cyan bg-cyan px-4 py-2 text-sm font-bold text-ink hover:bg-cyan/80 focus:outline-none focus:ring-2 focus:ring-cyan disabled:cursor-not-allowed disabled:opacity-50"
             data-testid="run-cancel-confirm"
           >
             {isSubmitting ? 'Envoi en cours...' : 'Confirmer l’annulation'}
-          </button>
-        </div>
-      </div>
-    </div>
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   )
 }

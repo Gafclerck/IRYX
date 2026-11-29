@@ -1,23 +1,32 @@
 import { Link } from 'react-router-dom'
+import { IRIX_LOGO_ASSETS } from '../assets/logos'
+import { Button, Card, CardContent } from '../components/ui'
 
 export function NotFoundPage() {
+  const symbol = IRIX_LOGO_ASSETS.symbolStorm
+
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-ink text-mist p-6">
-      <div className="text-center max-w-md border border-deep p-8 rounded">
-        <h1 className="text-4xl font-display font-bold text-cyan">404</h1>
-        <h2 className="mt-2 text-lg text-mist">Page non trouvée</h2>
-        <p className="mt-2 text-sm text-teal">
-          La ressource demandée n'existe pas ou a été déplacée.
-        </p>
-        <div className="mt-6">
-          <Link
-            to="/"
-            className="inline-flex items-center justify-center px-4 py-2 border border-cyan text-cyan hover:bg-deep focus:outline-none focus:ring-2 focus:ring-cyan text-sm font-medium rounded"
-          >
-            Retour à l'accueil
-          </Link>
-        </div>
-      </div>
-    </div>
+    <main className="flex min-h-screen flex-col items-center justify-center bg-canvas p-6 text-primary">
+      <Card className="w-full max-w-md border-subtle bg-surface">
+        <CardContent className="space-y-4 p-8 text-center">
+          <img
+            src={symbol.src}
+            alt=""
+            aria-hidden="true"
+            className="mx-auto h-12 w-12 object-contain opacity-80"
+          />
+          <h1 className="font-display text-display text-primary-text">404</h1>
+          <h2 className="font-display text-h2 text-primary">Page non trouvée</h2>
+          <p className="text-body text-secondary">
+            La ressource demandée n'existe pas ou a été déplacée.
+          </p>
+          <div className="pt-2">
+            <Button asChild variant="outline" size="md">
+              <Link to="/">Retour à l'accueil</Link>
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+    </main>
   )
 }

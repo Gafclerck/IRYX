@@ -2,8 +2,130 @@
 @tailwind components;
 @tailwind utilities;
 
+:root {
+  color-scheme: dark;
+
+  /* Triplets RGB internes pour modificateurs d'opacité Tailwind (<alpha-value>) */
+  --irix-rgb-black: 0 0 0;
+  --irix-rgb-shark: 28 30 35;
+  --irix-rgb-midnight: 52 55 65;
+  --irix-rgb-storm: 167 169 172;
+  --irix-rgb-cloud: 248 248 248;
+  --irix-rgb-science-blue: 11 100 221;
+  --irix-rgb-periwinkle: 80 141 255;
+  --irix-rgb-turquoise: 72 239 207;
+  --irix-rgb-acid-lime: 239 243 95;
+  --irix-rgb-signal-red: 220 78 65;
+  --irix-rgb-amber: 249 177 16;
+  --irix-rgb-leaf: 126 181 56;
+  --irix-rgb-hot-pink: 239 80 152;
+  --irix-rgb-white: 255 255 255;
+  --irix-rgb-primary-fill-hover: 35 116 224;
+  --irix-rgb-primary-fill-pressed: 10 90 199;
+
+  /* Primitives : neutres */
+  --irix-ref-black: #000000;
+  --irix-ref-shark: #1c1e23;
+  --irix-ref-midnight: #343741;
+  --irix-ref-storm: #a7a9ac;
+  --irix-ref-cloud: #f8f8f8;
+
+  /* Primitives : accents */
+  --irix-ref-science-blue: #0b64dd;
+  --irix-ref-periwinkle: #508dff;
+  --irix-ref-turquoise: #48efcf;
+  --irix-ref-acid-lime: #eff35f;
+
+  /* Primitives : états et données */
+  --irix-ref-signal-red: #dc4e41;
+  --irix-ref-amber: #f9b110;
+  --irix-ref-leaf: #7eb538;
+  --irix-ref-hot-pink: #ef5098;
+
+  /* Sémantique : surfaces et texte */
+  --irix-color-bg-canvas: var(--irix-ref-black);
+  --irix-color-bg-surface: var(--irix-ref-shark);
+  --irix-color-bg-raised: var(--irix-ref-midnight);
+  --irix-color-text-primary: var(--irix-ref-cloud);
+  --irix-color-text-secondary: var(--irix-ref-storm);
+  --irix-color-border-subtle: var(--irix-ref-midnight);
+  --irix-color-border-control: var(--irix-ref-storm);
+
+  /* Sémantique : couleur principale */
+  --irix-color-primary-fill: var(--irix-ref-science-blue);
+  --irix-color-on-primary: #ffffff;
+  --irix-color-primary-text: var(--irix-ref-periwinkle);
+  --irix-color-primary-fill-hover: #2374e0;
+  --irix-color-primary-fill-pressed: #0a5ac7;
+
+  /* Sémantique : rôles et états */
+  --irix-color-agent: var(--irix-ref-turquoise);
+  --irix-color-highlight: var(--irix-ref-acid-lime);
+  --irix-color-critical: var(--irix-ref-signal-red);
+  --irix-color-warning: var(--irix-ref-amber);
+  --irix-color-success: var(--irix-ref-leaf);
+
+  /* Données */
+  --irix-chart-1: var(--irix-ref-periwinkle);
+  --irix-chart-2: var(--irix-ref-turquoise);
+  --irix-chart-3: var(--irix-ref-hot-pink);
+  --irix-chart-4: var(--irix-ref-amber);
+  --irix-chart-5: var(--irix-ref-storm);
+
+  /* Typographie */
+  --irix-font-display: 'Plus Jakarta Sans', Arial, sans-serif;
+  --irix-font-body: 'Nunito Sans', Arial, sans-serif;
+  --irix-font-mono: 'JetBrains Mono', ui-monospace, monospace;
+
+  /* Espacement */
+  --irix-space-1: 4px;
+  --irix-space-2: 8px;
+  --irix-space-3: 12px;
+  --irix-space-4: 16px;
+  --irix-space-5: 24px;
+  --irix-space-6: 32px;
+  --irix-space-7: 48px;
+  --irix-space-8: 64px;
+
+  /* Rayons */
+  --irix-radius-sm: 4px;
+  --irix-radius-md: 6px;
+  --irix-radius-lg: 8px;
+
+  /* Mouvement */
+  --irix-motion-fast: 120ms;
+  --irix-motion-base: 200ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --irix-motion-fast: 0ms;
+    --irix-motion-base: 0ms;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
 @layer base {
+  html {
+    color-scheme: dark;
+  }
+
   body {
-    @apply bg-ink text-mist min-h-screen antialiased;
+    @apply bg-canvas text-primary font-body min-h-screen antialiased;
+    background-color: var(--irix-color-bg-canvas);
+    color: var(--irix-color-text-primary);
+    box-shadow: none;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--irix-color-primary-text);
+    outline-offset: 2px;
   }
 }

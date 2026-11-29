@@ -1,5 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
-import { Ban, ListChecks, ShieldCheck } from 'lucide-react'
+import { Ban, CheckCircle2, ListChecks } from 'lucide-react'
+import { Button } from '../../../components/ui/Button'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '../../../components/ui/Dialog'
+import { Textarea } from '../../../components/ui/Textarea'
 import { rejectionReasonSchema } from '../schemas/planDecisionSchema'
 
 export type PlanDecisionDialogKind = 'approve' | 'modify' | 'reject'
@@ -26,9 +36,7 @@ const CONFIRM_LABELS: Record<PlanDecisionDialogKind, string> = {
 }
 
 /**
- * Dialogue de confirmation explicite obligatoire avant toute soumission H1 (Story F4.2).
- * La soumission réseau n'est jamais déclenchée par un bouton de l'écran principal :
- * seul le bouton de confirmation de ce dialogue appelle `onConfirm`.
+ * Dialogue de confirmation explicite obligatoire avant toute soumission H1 sur Radix Dialog (Story 13.2).
  */
 export function PlanDecisionDialog({
   kind,
@@ -42,14 +50,6 @@ export function PlanDecisionDialog({
   const [reasonError, setReasonError] = useState<string | null>(null)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const confirmRef = useRef<HTMLButtonElement>(null)
-
-  useEffect(() => {
-    if (kind === 'reject') {
-      textareaRef.current?.focus()
-    } else {
-      confirmRef.current?.focus()
-    }
-  }, [kind])
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -87,47 +87,60 @@ export function PlanDecisionDialog({
     onConfirm()
   }
 
-  const Icon = kind === 'reject' ? Ban : kind === 'modify' ? ListChecks : ShieldCheck
+  const Icon = kind === 'reject' ? Ban : kind === 'modify' ? ListChecks : CheckCircle2
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-ink/80 p-4"
-      data-testid="plan-decision-overlay"
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget && !isSubmitting) onCancel()
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open && !isSubmitting) onCancel()
       }}
     >
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="plan-decision-dialog-title"
-        className="w-full max-w-lg space-y-5 rounded-lg border border-deep bg-ink p-6 text-mist shadow-lg"
+      <DialogContent
+        hideCloseButton
         data-testid="plan-decision-dialog"
+        onOpenAutoFocus={(event) => {
+          event.preventDefault()
+          if (kind === 'reject') {
+            textareaRef.current?.focus()
+          } else {
+            confirmRef.current?.focus()
+          }
+        }}
+        onEscapeKeyDown={(event) => {
+          if (isSubmitting) event.preventDefault()
+        }}
+        onPointerDownOutside={(event) => {
+          if (isSubmitting) event.preventDefault()
+        }}
       >
-        <div className="flex items-start gap-3">
-          <Icon className="mt-0.5 h-6 w-6 flex-shrink-0 text-cyan" aria-hidden="true" />
-          <div className="space-y-2">
-            <h2
-              id="plan-decision-dialog-title"
-              className="text-lg font-bold uppercase tracking-wide text-mist"
-            >
+        <DialogHeader className="flex flex-row items-start gap-3">
+          <Icon
+            className={
+              kind === 'reject'
+                ? 'mt-0.5 h-6 w-6 shrink-0 text-critical'
+                : 'mt-0.5 h-6 w-6 shrink-0 text-warning'
+            }
+            strokeWidth={1.5}
+            aria-hidden="true"
+          />
+          <div className="space-y-1.5">
+            <DialogTitle id="plan-decision-dialog-title" className="uppercase tracking-wide">
               {TITLES[kind]}
-            </h2>
-            <p className="text-sm text-mist/90" data-testid="plan-confirmation-summary">
-              {summary}
-            </p>
-            <p className="text-xs uppercase tracking-wider text-teal">
+            </DialogTitle>
+            <DialogDescription data-testid="plan-confirmation-summary">{summary}</DialogDescription>
+            <p className="text-small font-semibold uppercase tracking-wider text-warning">
               Confirmation explicite requise
             </p>
           </div>
-        </div>
+        </DialogHeader>
 
         {kind === 'reject' && (
           <div className="space-y-2">
-            <label htmlFor="plan-reject-reason" className="block text-sm font-semibold text-mist">
+            <label htmlFor="plan-reject-reason" className="block text-body-strong text-primary">
               Motif du refus (obligatoire)
             </label>
-            <textarea
+            <Textarea
               id="plan-reject-reason"
               ref={textareaRef}
               value={reason}
@@ -140,7 +153,6 @@ export function PlanDecisionDialog({
               maxLength={2000}
               aria-invalid={reasonError !== null}
               aria-describedby={reasonError ? 'plan-reject-reason-error' : undefined}
-              className="w-full rounded border border-deep bg-deep/20 p-3 text-sm text-mist placeholder:text-teal focus:outline-none focus:ring-2 focus:ring-cyan disabled:opacity-50"
               data-testid="plan-reject-reason"
               placeholder="Indiquez le motif du refus"
             />
@@ -148,7 +160,7 @@ export function PlanDecisionDialog({
               <p
                 id="plan-reject-reason-error"
                 role="alert"
-                className="text-sm font-semibold text-cyan"
+                className="rounded-sm border border-critical bg-canvas px-2.5 py-1.5 text-small font-semibold text-primary"
                 data-testid="plan-reject-reason-error"
               >
                 {reasonError}
@@ -157,28 +169,30 @@ export function PlanDecisionDialog({
           </div>
         )}
 
-        <div className="flex flex-wrap justify-end gap-3 border-t border-deep pt-4">
-          <button
+        <DialogFooter className="border-t border-subtle pt-4">
+          <Button
             type="button"
+            variant="outline"
+            size="md"
             onClick={onCancel}
             disabled={isSubmitting}
-            className="rounded border border-teal bg-deep px-4 py-2 text-sm font-semibold text-mist hover:bg-deep/80 focus:outline-none focus:ring-2 focus:ring-cyan disabled:cursor-not-allowed disabled:opacity-50"
             data-testid="plan-decision-cancel"
           >
             Annuler
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
             ref={confirmRef}
+            variant={kind === 'reject' ? 'danger' : 'primary'}
+            size="md"
             onClick={handleConfirm}
             disabled={isSubmitting}
-            className="rounded border border-cyan bg-cyan px-4 py-2 text-sm font-bold text-ink hover:bg-cyan/80 focus:outline-none focus:ring-2 focus:ring-cyan disabled:cursor-not-allowed disabled:opacity-50"
             data-testid="plan-decision-confirm"
           >
             {isSubmitting ? 'Envoi en cours...' : CONFIRM_LABELS[kind]}
-          </button>
-        </div>
-      </div>
-    </div>
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   )
 }

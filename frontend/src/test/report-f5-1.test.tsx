@@ -23,6 +23,7 @@ function renderReportPage(caseId = 'case-001') {
       <MemoryRouter initialEntries={[`/cases/${caseId}/report`]}>
         <Routes>
           <Route path="/cases/:caseId/report" element={<ReportPage pollIntervalMs={10} />} />
+          <Route path="/cases/:caseId/review" element={<div>Revue H2/H3</div>} />
           <Route path="/cases" element={<div>Liste des dossiers</div>} />
         </Routes>
       </MemoryRouter>
@@ -30,10 +31,9 @@ function renderReportPage(caseId = 'case-001') {
   )
 }
 
-describe('Story F5.1 - Compilation et visualisation du rapport', () => {
+describe('Story F5.1 / 14.3 - Historique des rapports scellés et prévisualisation', () => {
   let originalFetch: typeof globalThis.fetch
   let simulation: string | null
-  let taskSimulation: string | null
   let reportRequests: { readonly method: string; readonly pathname: string }[]
   let storageSetItem: ReturnType<typeof vi.spyOn>
   let user: ReturnType<typeof userEvent.setup>
@@ -44,33 +44,19 @@ describe('Story F5.1 - Compilation et visualisation du rapport', () => {
     resetMockReport()
 
     simulation = null
-    taskSimulation = null
     reportRequests = []
     originalFetch = globalThis.fetch
     globalThis.fetch = ((input: RequestInfo | URL, init?: RequestInit) => {
       const captured = input instanceof Request ? input.clone() : new Request(input, init)
       const url = new URL(captured.url)
-      const isReportRoute = url.pathname.includes('/report') || url.pathname.includes('/tasks/')
-      const isFindingsRoute = url.pathname.includes('/findings')
 
-      if (isReportRoute) {
+      if (url.pathname.includes('/reports')) {
         reportRequests.push({ method: captured.method, pathname: url.pathname })
-        const headerValue = url.pathname.includes('/tasks/')
-          ? (taskSimulation ?? simulation)
-          : simulation
-        if (headerValue) {
+        if (simulation) {
           const headers = new Headers(captured.headers)
-          headers.set('X-Simulation-Report', headerValue)
+          headers.set('X-Simulation-Report', simulation)
           return originalFetch(new Request(captured, { headers }))
         }
-      }
-      if (isFindingsRoute) {
-        const headers = new Headers(captured.headers)
-        headers.set(
-          'X-Simulation-Findings',
-          simulation === 'forbidden' ? 'forbidden' : 'has-validated',
-        )
-        return originalFetch(new Request(captured, { headers }))
       }
       return originalFetch(input, init)
     }) as typeof fetch
@@ -86,65 +72,53 @@ describe('Story F5.1 - Compilation et visualisation du rapport', () => {
     clearAccessToken()
   })
 
-  it("affiche l'état vide avec un bouton Générer actif, demande la compilation au back et restitue le document reçu", async () => {
+  it('affiche l’historique des versions, sélectionne une version à prévisualiser et respecte V1 sans stockage local', async () => {
+    renderReportPage()
+
+    const table = await screen.findByTestId('report-history-table')
+    expect(within(table).getByText('v2')).toBeInTheDocument()
+    expect(within(table).getByText('v1')).toBeInTheDocument()
+
+    const preview = await screen.findByTestId('report-preview')
+    const content = within(preview).getByTestId('report-content')
+    expect(content.textContent).toBe(MOCK_REPORT_CONTENT)
+    expect(preview).toHaveClass('bg-surface')
+    expect(content).toHaveClass('text-primary')
+
+    // Sélectionne la version 1 (JSON)
+    await user.click(screen.getByTestId('report-select-version-case-001-rep-001'))
+    expect(
+      within(screen.getByTestId('report-preview')).getByTestId('report-format'),
+    ).toHaveTextContent('json')
+    expect(
+      within(screen.getByTestId('report-preview')).getByTestId('report-content'),
+    ).toHaveTextContent('Rapport structuré JSON scellé.')
+
+    expect(reportRequests.some((r) => r.method === 'GET' && r.pathname.endsWith('/reports'))).toBe(
+      true,
+    )
+    expect(screen.queryByText(/à réaligner/i)).not.toBeInTheDocument()
+    expect(storageSetItem).not.toHaveBeenCalled()
+  })
+
+  it('affiche l’état vide avec lien vers la revue H2/H3', async () => {
+    simulation = 'empty'
     renderReportPage()
 
     expect(await screen.findByTestId('report-empty-state')).toBeInTheDocument()
-    const generateButton = screen.getByTestId('report-generate-button')
-    expect(generateButton).toBeEnabled()
-    expect(generateButton).toHaveTextContent('Générer le rapport')
+    expect(screen.getByTestId('report-empty-go-review')).toHaveAttribute(
+      'href',
+      '/cases/case-001/review',
+    )
+  })
 
-    await user.click(generateButton)
-    simulation = 'ready'
+  it('affiche l’état en cours de génération (draft) puis bascule en état prêt après scrutation', async () => {
+    renderReportPage('case-report-generating')
 
     expect(await screen.findByTestId('report-generating-state')).toHaveTextContent(
       'Compilation et scellement du rapport en cours...',
     )
-    const preview = await screen.findByTestId('report-preview')
-    const content = within(preview).getByTestId('report-content')
-    expect(content.textContent).toBe(MOCK_REPORT_CONTENT)
-    expect(preview).toHaveClass('bg-mist', 'text-ink')
-    expect(content).toHaveClass('text-ink')
-
-    expect(
-      reportRequests.some(
-        (request) => request.method === 'POST' && request.pathname.endsWith('/report/generate'),
-      ),
-    ).toBe(true)
-    expect(storageSetItem).not.toHaveBeenCalled()
-  })
-
-  it('affiche les huit chapitres tels que renvoyés et signale les findings non validés sans masquer la prévisualisation', async () => {
-    simulation = 'no-findings'
-    renderReportPage()
-
-    const preview = await screen.findByTestId('report-preview')
-    const content = within(preview).getByTestId('report-content')
-    const text = content.textContent ?? ''
-    expect(text.match(/^## /gm)).toHaveLength(8)
-    expect(text).toContain('Aucun finding validé en porte H2.')
-    expect(screen.getByTestId('report-read-only-note')).toHaveTextContent(
-      'Aucune modification côté front (DP-03)',
-    )
-    expect(screen.getByTestId('report-h2-h3-gap-note')).toHaveTextContent(
-      "Porte H2 reflétée depuis l'état reçu du serveur (F4.8)",
-    )
-  })
-
-  it('affiche le motif de la compilation en échec et permet de réessayer', async () => {
-    renderReportPage()
-    await screen.findByTestId('report-empty-state')
-    taskSimulation = 'generation-failed'
-
-    await user.click(screen.getByTestId('report-generate-button'))
-
-    const failure = await screen.findByTestId('report-generation-failed')
-    expect(within(failure).getByTestId('report-failure-detail')).toHaveTextContent(
-      'Le service de compilation du rapport a signalé une erreur interne.',
-    )
-    expect(within(failure).getByTestId('report-retry-generation')).toHaveTextContent(
-      'Réessayer la compilation',
-    )
+    expect(await screen.findByTestId('report-preview', {}, { timeout: 3000 })).toBeInTheDocument()
   })
 
   it('masque le rapport en cas accès refusé (403)', async () => {
@@ -153,7 +127,7 @@ describe('Story F5.1 - Compilation et visualisation du rapport', () => {
 
     expect(await screen.findByTestId('report-forbidden-state')).toBeInTheDocument()
     expect(screen.queryByTestId('report-preview')).not.toBeInTheDocument()
-    expect(screen.getByTestId('report-generate-button')).toBeDisabled()
+    expect(screen.queryByTestId('report-history-table')).not.toBeInTheDocument()
   })
 
   it('affiche une erreur serveur avec une action Réessayer', async () => {
@@ -162,63 +136,51 @@ describe('Story F5.1 - Compilation et visualisation du rapport', () => {
 
     const error = await screen.findByTestId('report-error-state')
     expect(within(error).getByTestId('report-error-message')).toHaveTextContent(
-      'Échec de la consultation du rapport.',
+      'Échec de la consultation des rapports.',
     )
     expect(within(error).getByTestId('report-retry')).toHaveTextContent('Réessayer')
+
+    simulation = null
+    await user.click(within(error).getByTestId('report-retry'))
+    expect(await screen.findByTestId('report-preview')).toBeInTheDocument()
   })
 
   it('arrête la scrutation après une coupure prolongée (DP-05) et propose Réessayer la connexion', async () => {
+    simulation = 'network-error'
     renderReportPage()
-    await screen.findByTestId('report-empty-state')
-    taskSimulation = 'network-error'
-
-    await user.click(screen.getByTestId('report-generate-button'))
 
     const cutoff = await screen.findByTestId('report-network-cutoff', {}, { timeout: 3000 })
     expect(within(cutoff).getByTestId('report-retry-connection')).toHaveTextContent(
       'Réessayer la connexion',
     )
 
-    const attempts = reportRequests.filter((request) => request.pathname.includes('/tasks/')).length
+    const attempts = reportRequests.filter((r) => r.pathname.endsWith('/reports')).length
     expect(attempts).toBeGreaterThanOrEqual(3)
     await new Promise((resolve) => setTimeout(resolve, 80))
-    const attemptsAfterWait = reportRequests.filter((request) =>
-      request.pathname.includes('/tasks/'),
-    ).length
-    expect(attemptsAfterWait).toBe(attempts)
+    expect(reportRequests.filter((r) => r.pathname.endsWith('/reports')).length).toBe(attempts)
   })
 
-  it('restitue un statut non répertorié avec son code brut et désactive la génération', async () => {
+  it('restitue un statut non répertorié avec son code brut et désactive le téléchargement', async () => {
+    simulation = 'unknown-status'
     renderReportPage()
-    await screen.findByTestId('report-empty-state')
-    taskSimulation = 'unknown-status'
-
-    await user.click(screen.getByTestId('report-generate-button'))
 
     const unknown = await screen.findByTestId('report-unknown-state')
     expect(within(unknown).getByTestId('report-unknown-label')).toHaveTextContent(
       'État inconnu (unrecognized_state_code)',
     )
-    expect(screen.getByTestId('report-generate-button')).toBeDisabled()
+    expect(screen.getByTestId('report-download-button')).toBeDisabled()
   })
 
   it('arrête toute scrutation au départ de la page', async () => {
-    const view = renderReportPage()
-    await screen.findByTestId('report-empty-state')
-
-    await user.click(screen.getByTestId('report-generate-button'))
+    const view = renderReportPage('case-report-generating')
     await screen.findByTestId('report-generating-state')
 
-    const attemptsBeforeUnmount = reportRequests.filter((request) =>
-      request.pathname.includes('/tasks/'),
-    ).length
+    const attemptsBeforeUnmount = reportRequests.length
     view.unmount()
     await new Promise((resolve) => setTimeout(resolve, 80))
 
     await waitFor(() => {
-      expect(reportRequests.filter((request) => request.pathname.includes('/tasks/')).length).toBe(
-        attemptsBeforeUnmount,
-      )
+      expect(reportRequests.length).toBe(attemptsBeforeUnmount)
     })
   })
 })

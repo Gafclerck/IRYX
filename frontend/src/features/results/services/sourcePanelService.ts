@@ -73,3 +73,52 @@ export async function getObservationSource(
 export function buildSourceDownloadUrl(caseId: string, observationId: string): string {
   return `/api/v1/cases/${encodeURIComponent(caseId)}/observations/${encodeURIComponent(observationId)}?download=full`
 }
+
+/**
+ * Télécharge l'extrait complet via `apiClient` afin de transmettre le jeton
+ * `Authorization: Bearer` en mémoire vive (ADR-0011) et supporter le refresh 401.
+ */
+export async function downloadObservationSource(
+  caseId: string,
+  observationId: string,
+): Promise<Blob> {
+  try {
+    const { data, response, error } = await apiClient.GET(
+      '/api/v1/cases/{case_id}/observations/{observation_id}',
+      {
+        params: {
+          path: { case_id: caseId, observation_id: observationId },
+          query: { download: 'full' } as never,
+        },
+        parseAs: 'blob',
+      },
+    )
+
+    if (response.status === 403) {
+      throw new SourcePanelApiError('Téléchargement de la source interdit.', 403)
+    }
+    if (response.status === 404) {
+      throw new SourcePanelApiError('Source introuvable.', 404)
+    }
+    if (response.status === 401) {
+      throw new SourcePanelApiError('Session expirée lors du téléchargement de la source.', 401)
+    }
+    if (!response.ok || error || !data) {
+      throw new SourcePanelApiError(
+        readDetail(error, "Impossible de télécharger l'extrait complet."),
+        response.status,
+      )
+    }
+
+    const rawBlob = data as unknown as Blob
+    if (rawBlob instanceof Blob) {
+      return rawBlob.type ? rawBlob : new Blob([rawBlob], { type: 'text/plain;charset=utf-8' })
+    }
+    return new Blob([typeof data === 'string' ? data : JSON.stringify(data, null, 2)], {
+      type: 'text/plain;charset=utf-8',
+    })
+  } catch (err) {
+    if (err instanceof SourcePanelApiError) throw err
+    throw new SourcePanelApiError('Serveur injoignable. Veuillez vérifier votre connexion.', 0)
+  }
+}

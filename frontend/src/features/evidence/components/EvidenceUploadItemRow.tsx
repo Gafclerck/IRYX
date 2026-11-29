@@ -1,4 +1,7 @@
 import { FileText, Loader2, CheckCircle2, AlertTriangle, XCircle, RotateCw, X } from 'lucide-react'
+import { Badge } from '../../../components/ui/Badge'
+import { Button } from '../../../components/ui/Button'
+import { cn } from '../../../lib/cn'
 import type { EvidenceUploadItem } from '../types'
 import { formatFileSize } from '../utils/fileValidation'
 
@@ -9,16 +12,7 @@ export interface EvidenceUploadItemRowProps {
 }
 
 /**
- * Ligne individuelle de suivi de téléversement d'une preuve (Story F3.1).
- *
- * RÈGLES DE CONCEPTION (FR-EVI-01, Section 3.4 de 11-ecrans-et-routes.md) :
- * 1. Affiche le nom d'origine du fichier et sa volumétrie formatée.
- * 2. Jauge de progression calculée en temps réel avec pourcentage.
- * 3. Double signalement non chromatique (libellé majuscule + icône lucide-react).
- * 4. Bouton individuel « Annuler » permettant d'interrompre la requête XHR en cours.
- * 5. Bouton « Réessayer » en cas d'échec ou d'interruption.
- * 6. Statut nominal post-transfert : « en attente d'ingestion » affiché tel quel.
- * 7. Aucune couleur en dur, palette Tailwind stricte (ink, deep, teal, cyan, mist).
+ * Ligne individuelle de suivi de téléversement d'une preuve (Story 13.1 / F3.1).
  */
 export function EvidenceUploadItemRow({ item, onCancel, onRetry }: EvidenceUploadItemRowProps) {
   const isUploading = item.status === 'uploading'
@@ -29,118 +23,123 @@ export function EvidenceUploadItemRow({ item, onCancel, onRetry }: EvidenceUploa
 
   return (
     <li
-      className="flex flex-col space-y-2 rounded-lg border border-deep bg-ink p-4 transition-colors hover:border-teal/50"
+      className="flex flex-col space-y-2 rounded-lg border border-subtle bg-surface p-4 transition-colors duration-fast hover:bg-raised"
       data-testid={`evidence-upload-item-${item.id}`}
       aria-label={`Preuve ${item.name}`}
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
-        {/* Nom du fichier et taille */}
-        <div className="flex items-center space-x-3 min-w-0 flex-1">
-          <div className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded bg-deep text-cyan">
-            <FileText className="h-5 w-5" aria-hidden="true" />
+        <div className="flex min-w-0 flex-1 items-center space-x-3">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-subtle bg-raised text-primary-text">
+            <FileText className="h-5 w-5" strokeWidth={1.5} aria-hidden="true" />
           </div>
           <div className="min-w-0 flex-1">
             <p
-              className="truncate text-sm font-semibold text-mist"
+              className="truncate text-body-strong text-primary"
               title={item.name}
               data-testid={`evidence-name-${item.id}`}
             >
               {item.name}
             </p>
-            <p className="text-xs text-mist/70" data-testid={`evidence-size-${item.id}`}>
+            <p className="text-small text-secondary" data-testid={`evidence-size-${item.id}`}>
               {formatFileSize(item.size)}
             </p>
           </div>
         </div>
 
-        {/* Indicateur de statut non chromatique et actions */}
         <div className="flex items-center space-x-3">
           {isPending && (
-            <span
-              className="inline-flex items-center gap-1.5 rounded bg-deep px-2.5 py-1 text-xs font-semibold uppercase tracking-wider text-mist"
-              data-testid={`evidence-status-${item.id}`}
-            >
-              <Loader2 className="h-3.5 w-3.5 animate-spin text-teal" aria-hidden="true" />
+            <Badge variant="default" data-testid={`evidence-status-${item.id}`}>
+              <Loader2
+                className="h-3.5 w-3.5 animate-spin text-secondary"
+                strokeWidth={1.5}
+                aria-hidden="true"
+              />
               <span>EN ATTENTE</span>
-            </span>
+            </Badge>
           )}
 
           {isUploading && (
             <div className="flex items-center space-x-2">
-              <span
-                className="inline-flex items-center gap-1.5 rounded bg-deep px-2.5 py-1 text-xs font-semibold uppercase tracking-wider text-cyan"
-                data-testid={`evidence-status-${item.id}`}
-              >
-                <Loader2 className="h-3.5 w-3.5 animate-spin text-cyan" aria-hidden="true" />
+              <Badge variant="primary" data-testid={`evidence-status-${item.id}`}>
+                <Loader2
+                  className="h-3.5 w-3.5 animate-spin text-primary-text"
+                  strokeWidth={1.5}
+                  aria-hidden="true"
+                />
                 <span>EN COURS ({item.progress}%)</span>
-              </span>
-              <button
-                type="button"
+              </Badge>
+              <Button
+                variant="outline"
+                size="sm"
                 onClick={() => onCancel(item.id)}
-                className="inline-flex items-center gap-1 rounded border border-deep bg-deep/40 px-2 py-1 text-xs font-medium text-mist hover:border-cyan hover:text-cyan focus:outline-none focus:ring-2 focus:ring-cyan"
                 aria-label={`Annuler le téléversement de ${item.name}`}
                 data-testid={`evidence-cancel-btn-${item.id}`}
               >
-                <X className="h-3.5 w-3.5" aria-hidden="true" />
+                <X className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
                 <span>Annuler</span>
-              </button>
+              </Button>
             </div>
           )}
 
           {isSuccess && (
             <div className="flex flex-col items-end">
-              <span
-                className="inline-flex items-center gap-1.5 rounded bg-deep px-2.5 py-1 text-xs font-semibold uppercase tracking-wider text-teal"
-                data-testid={`evidence-status-${item.id}`}
-              >
-                <CheckCircle2 className="h-3.5 w-3.5 text-teal" aria-hidden="true" />
+              <Badge variant="success" data-testid={`evidence-status-${item.id}`}>
+                <CheckCircle2
+                  className="h-3.5 w-3.5 text-success"
+                  strokeWidth={1.5}
+                  aria-hidden="true"
+                />
                 <span>EN ATTENTE D'INGESTION</span>
+              </Badge>
+              <span className="mt-0.5 text-small italic text-secondary">
+                en attente d'ingestion
               </span>
-              <span className="text-[11px] text-mist/70 italic mt-0.5">en attente d'ingestion</span>
             </div>
           )}
 
           {isError && (
             <div className="flex items-center space-x-2">
-              <span
-                className="inline-flex items-center gap-1.5 rounded bg-deep px-2.5 py-1 text-xs font-semibold uppercase tracking-wider text-mist border border-teal"
-                data-testid={`evidence-status-${item.id}`}
-              >
-                <AlertTriangle className="h-3.5 w-3.5 text-cyan" aria-hidden="true" />
+              <Badge variant="critical" data-testid={`evidence-status-${item.id}`}>
+                <AlertTriangle
+                  className="h-3.5 w-3.5 text-critical"
+                  strokeWidth={1.5}
+                  aria-hidden="true"
+                />
                 <span>ÉCHEC DE TRANSFERT</span>
-              </span>
-              <button
-                type="button"
+              </Badge>
+              <Button
+                variant="outline"
+                size="sm"
                 onClick={() => onRetry(item.id)}
-                className="inline-flex items-center gap-1 rounded border border-teal bg-deep px-2.5 py-1 text-xs font-medium text-cyan hover:bg-deep/80 focus:outline-none focus:ring-2 focus:ring-cyan"
                 aria-label={`Réessayer le téléversement de ${item.name}`}
                 data-testid={`evidence-retry-btn-${item.id}`}
               >
-                <RotateCw className="h-3.5 w-3.5 text-cyan" aria-hidden="true" />
+                <RotateCw className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
                 <span>Réessayer</span>
-              </button>
+              </Button>
             </div>
           )}
 
           {isAborted && (
             <div className="flex items-center space-x-2">
-              <span
-                className="inline-flex items-center gap-1.5 rounded bg-deep px-2.5 py-1 text-xs font-semibold uppercase tracking-wider text-mist"
-                data-testid={`evidence-status-${item.id}`}
-              >
-                <XCircle className="h-3.5 w-3.5 text-mist" aria-hidden="true" />
+              <Badge variant="default" data-testid={`evidence-status-${item.id}`}>
+                <XCircle
+                  className="h-3.5 w-3.5 text-secondary"
+                  strokeWidth={1.5}
+                  aria-hidden="true"
+                />
                 <span>ANNULÉ</span>
-              </span>
-              <button
-                type="button"
+              </Badge>
+              <Button
+                variant="outline"
+                size="sm"
                 onClick={() => onRetry(item.id)}
-                className="inline-flex items-center gap-1 rounded border border-deep bg-deep/40 px-2.5 py-1 text-xs font-medium text-cyan hover:border-cyan focus:outline-none focus:ring-2 focus:ring-cyan"
                 aria-label={`Réessayer le téléversement de ${item.name}`}
                 data-testid={`evidence-retry-btn-${item.id}`}
               >
-                <RotateCw className="h-3.5 w-3.5 text-cyan" aria-hidden="true" />
+                <RotateCw className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
                 <span>Réessayer</span>
-              </button>
+              </Button>
             </div>
           )}
         </div>
@@ -154,21 +153,21 @@ export function EvidenceUploadItemRow({ item, onCancel, onRetry }: EvidenceUploa
           aria-valuemin={0}
           aria-valuemax={100}
           aria-label={`Progression du téléversement de ${item.name}`}
-          className="h-2 w-full overflow-hidden rounded bg-deep/40"
+          className="h-2 w-full overflow-hidden rounded-sm bg-raised"
           data-testid={`evidence-progressbar-${item.id}`}
         >
           <div
-            className={`h-full transition-all duration-200 ${
-              isError ? 'bg-deep border-b border-teal' : isSuccess ? 'bg-teal' : 'bg-cyan'
-            }`}
+            className={cn(
+              'h-full transition-all duration-base',
+              isError ? 'bg-critical' : isSuccess ? 'bg-success' : 'bg-primary-fill',
+            )}
             style={{ width: `${item.progress}%` }}
           />
         </div>
 
-        {/* Détails d'erreur ou message descriptif du serveur */}
         {isError && item.errorMessage && (
           <p
-            className="text-xs text-mist/90 bg-deep/30 rounded p-1.5 border-l-2 border-teal"
+            className="rounded-sm border border-critical bg-canvas p-2 text-small text-primary"
             data-testid={`evidence-error-message-${item.id}`}
           >
             {item.errorMessage}
@@ -177,7 +176,7 @@ export function EvidenceUploadItemRow({ item, onCancel, onRetry }: EvidenceUploa
 
         {isAborted && item.errorMessage && (
           <p
-            className="text-xs text-mist/70 italic"
+            className="text-small italic text-secondary"
             data-testid={`evidence-aborted-message-${item.id}`}
           >
             {item.errorMessage}

@@ -1,6 +1,6 @@
 import { Users } from 'lucide-react'
 import type { CaseMember } from '../../../api/cases-types'
-import { CONTRACT_ALIGNMENT_REQUIRED_LABEL } from '../../../api/cases-types'
+import { Badge, Card, CardContent, CardHeader, CardTitle } from '../../../components/ui'
 
 export interface CaseMembersListProps {
   readonly members?: readonly CaseMember[]
@@ -13,78 +13,60 @@ const ROLE_LABELS: Record<string, string> = {
   viewer: 'Observateur',
 }
 
-/**
- * Liste des membres autorisés en lecture seule sur le dossier d'investigation (Story F2.1).
- *
- * RÈGLES DE CONCEPTION :
- * 1. Consultation seule au MVP (non éditable).
- * 2. Mention « à réaligner » apposée en en-tête car le rattachement de membres au dossier
- *    n'est pas encore formalisé dans le schéma OpenAPI CaseOut.
- * 3. En l'absence de membre : texte par défaut en couleur teal.
- */
 export function CaseMembersList({ members = [] }: CaseMembersListProps) {
   return (
-    <section
-      className="p-5 rounded border border-deep bg-ink space-y-4"
-      aria-labelledby="case-members-heading"
-      data-testid="case-members-section"
-    >
-      <div className="flex items-center justify-between">
+    <Card aria-labelledby="case-members-heading" data-testid="case-members-section">
+      <CardHeader className="flex-row items-center justify-between space-y-0">
         <div className="flex items-center gap-2">
-          <Users className="w-4 h-4 text-cyan" aria-hidden="true" />
-          <h3 id="case-members-heading" className="text-sm font-semibold text-mist">
+          <Users className="h-4 w-4 text-primary-text" strokeWidth={1.5} aria-hidden="true" />
+          <CardTitle id="case-members-heading" className="text-h3">
             Membres autorisés
-          </h3>
-          <span className="text-[11px] text-teal">(lecture seule)</span>
+          </CardTitle>
         </div>
-        <span
-          className="text-[10px] font-mono px-2 py-0.5 rounded bg-deep/30 text-teal border border-deep"
-          title="Le rattachement des membres au dossier est à formaliser au contrat OpenAPI"
-          data-testid="case-members-alignment-tag"
-        >
-          {CONTRACT_ALIGNMENT_REQUIRED_LABEL}
-        </span>
-      </div>
+        <Badge variant="outline">Lecture seule</Badge>
+      </CardHeader>
 
-      {members.length === 0 ? (
-        <p className="text-xs text-teal italic" data-testid="empty-members-msg">
-          Aucun membre rattaché à ce dossier.
-        </p>
-      ) : (
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs text-mist border-collapse" role="table">
-            <thead>
-              <tr className="border-b border-deep text-teal font-semibold">
-                <th scope="col" className="py-2 pr-4">
-                  Identité / Adresse électronique
-                </th>
-                <th scope="col" className="py-2 px-4">
-                  Rôle attribué
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-deep" data-testid="case-members-table-body">
-              {members.map((member) => (
-                <tr key={member.id} className="hover:bg-deep/10">
-                  <td className="py-2.5 pr-4 font-medium text-mist">
-                    <div className="flex flex-col">
-                      <span>{member.name || member.email}</span>
-                      {member.name && (
-                        <span className="text-[11px] text-teal font-mono">{member.email}</span>
-                      )}
-                    </div>
-                  </td>
-                  <td className="py-2.5 px-4">
-                    <span className="inline-block px-2 py-0.5 rounded bg-deep/30 text-mist text-[11px] border border-deep">
-                      {ROLE_LABELS[member.role] || member.role}
-                    </span>
-                  </td>
+      <CardContent>
+        {members.length === 0 ? (
+          <p className="text-body text-secondary" data-testid="empty-members-msg">
+            Aucun membre rattaché à ce dossier.
+          </p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full border-collapse text-left text-body text-primary" role="table">
+              <thead>
+                <tr className="border-b border-subtle text-small font-semibold uppercase tracking-wider text-secondary">
+                  <th scope="col" className="py-2 pr-4">
+                    Identité / Adresse électronique
+                  </th>
+                  <th scope="col" className="py-2 px-4">
+                    Rôle attribué
+                  </th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-    </section>
+              </thead>
+              <tbody className="divide-y divide-subtle" data-testid="case-members-table-body">
+                {members.map((member) => (
+                  <tr key={member.id} className="transition-colors duration-fast hover:bg-raised">
+                    <td className="py-2.5 pr-4 font-semibold text-primary">
+                      <div className="flex flex-col">
+                        <span>{member.name || member.email}</span>
+                        {member.name && (
+                          <span className="font-mono text-small font-normal text-secondary">
+                            {member.email}
+                          </span>
+                        )}
+                      </div>
+                    </td>
+                    <td className="py-2.5 px-4">
+                      <Badge variant="default">{ROLE_LABELS[member.role] || member.role}</Badge>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </CardContent>
+    </Card>
   )
 }
