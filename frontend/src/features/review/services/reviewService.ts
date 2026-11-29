@@ -1,5 +1,8 @@
-﻿import { apiClient } from '../../../api/client'
-import { ADR0008_POLLING_DEFAULT_INTERVAL_SECONDS } from '../../plan/constants'
+import { apiClient } from '../../../api/client'
+import {
+  ADR0008_POLLING_DEFAULT_INTERVAL_SECONDS,
+  readRetryAfterSeconds,
+} from '../../../api/polling'
 import type {
   AnonymizedPreviewOut,
   FindingListResponse,
@@ -45,15 +48,8 @@ function readDetail(error: unknown, fallback: string): string {
   return typeof detail === 'string' && detail.trim() ? detail : fallback
 }
 
-function readRetryAfter(response: Response): number | null {
-  const header = response.headers?.get('Retry-After')
-  if (!header) return null
-  const seconds = parseInt(header, 10)
-  return Number.isNaN(seconds) || seconds <= 0 ? null : seconds
-}
-
 function resolveRetryAfter(response: Response): number {
-  return readRetryAfter(response) ?? ADR0008_POLLING_DEFAULT_INTERVAL_SECONDS
+  return readRetryAfterSeconds(response) ?? ADR0008_POLLING_DEFAULT_INTERVAL_SECONDS
 }
 
 function toReviewApiError(err: unknown, fallback: string): ReviewApiError {

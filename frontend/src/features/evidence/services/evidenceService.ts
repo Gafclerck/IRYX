@@ -1,11 +1,14 @@
 import { apiClient } from '../../../api/client'
+import {
+  ADR0008_POLLING_DEFAULT_INTERVAL_SECONDS,
+  readRetryAfterSeconds,
+} from '../../../api/polling'
 import type { components } from '../../../api/schema'
 import type {
   EvidenceListResponse,
   EvidenceIngestionStatusResponse,
   EvidenceDetail,
 } from '../types'
-import { ADR0008_POLLING_DEFAULT_INTERVAL_SECONDS } from '../constants'
 
 export type LaunchInvestigationResponse = components['schemas']['InvestigationRunOut']
 
@@ -100,14 +103,9 @@ export async function getEvidenceIngestionStatus(
   }
 
   // Lecture de l'en-tête standard Retry-After conformément à ADR-0008
-  const retryAfterHeader = (response as unknown as Response).headers?.get('Retry-After')
-  let retryAfterSeconds = ADR0008_POLLING_DEFAULT_INTERVAL_SECONDS
-  if (retryAfterHeader) {
-    const parsed = parseInt(retryAfterHeader, 10)
-    if (!isNaN(parsed) && parsed > 0) {
-      retryAfterSeconds = parsed
-    }
-  }
+  const retryAfterSeconds =
+    readRetryAfterSeconds(response as unknown as Response) ??
+    ADR0008_POLLING_DEFAULT_INTERVAL_SECONDS
 
   return {
     data: data as EvidenceIngestionStatusResponse,

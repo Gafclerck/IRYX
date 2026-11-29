@@ -9,6 +9,33 @@ const FILE_EXTENSIONS: Record<ReportFormat, string> = {
   json: 'json',
 }
 
+async function readBlobAsArrayBuffer(blob: Blob): Promise<ArrayBuffer> {
+  if (typeof blob.arrayBuffer === 'function') {
+    return blob.arrayBuffer()
+  }
+  if (typeof FileReader !== 'undefined') {
+    return new Promise<ArrayBuffer>((resolve, reject) => {
+      const reader = new FileReader()
+      reader.onload = () => resolve(reader.result as ArrayBuffer)
+      reader.onerror = () => reject(reader.error ?? new Error('Lecture du rapport impossible.'))
+      reader.readAsArrayBuffer(blob)
+    })
+  }
+  return new Response(blob).arrayBuffer()
+}
+
+async function computeBlobSha256Hex(blob: Blob): Promise<string | null> {
+  const subtle = globalThis.crypto?.subtle
+  if (!subtle) return null
+  const rawBuffer = await readBlobAsArrayBuffer(blob)
+  // Copie dans un Uint8Array du realm courant pour compatibilité stricte Web Crypto (VM/jsdom).
+  const bytes = Uint8Array.from(new Uint8Array(rawBuffer))
+  const digest = await subtle.digest('SHA-256', bytes)
+  return Array.from(new Uint8Array(digest))
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('')
+}
+
 function triggerBrowserDownload(blob: Blob, filename: string): void {
   const url = URL.createObjectURL(blob)
   let link: HTMLAnchorElement | null = null
@@ -36,7 +63,8 @@ export interface UseReportDownloadReturn {
 
 /**
  * Téléchargement vérifié d'un rapport scellé sous TanStack Query (Story 14.3, DP-03).
- * Appelle GET /api/v1/cases/{case_id}/reports/{report_id}/download et lit X-Report-SHA256.
+ * Appelle GET /api/v1/cases/{case_id}/reports/{report_id}/download, vérifie X-Report-SHA256
+ * et recalcule l'empreinte SHA-256 des octets reçus via Web Crypto avant sauvegarde.
  */
 export function useReportDownload(caseId: string): UseReportDownloadReturn {
   const [lastVerifiedSha256, setLastVerifiedSha256] = useState<string | null>(null)
@@ -45,13 +73,32 @@ export function useReportDownload(caseId: string): UseReportDownloadReturn {
   const mutation = useMutation({
     mutationFn: async (report: ReportOut) => {
       const payload = await downloadReportBytes(caseId, report)
+      const headerSha = payload.sha256Header?.trim().toLowerCase() || null
+      const expectedSha = report.sha256?.trim().toLowerCase() || null
+
+      if (headerSha && expectedSha && headerSha !== expectedSha) {
+        throw new Error(
+          "Intégrité SHA-256 invalide : l'en-tête X-Report-SHA256 ne correspond pas au rapport scellé.",
+        )
+      }
+
+      const targetSha = headerSha ?? expectedSha
+      if (targetSha) {
+        const computedSha = await computeBlobSha256Hex(payload.blob)
+        if (computedSha && computedSha !== targetSha) {
+          throw new Error(
+            "Intégrité SHA-256 invalide : les octets téléchargés ne correspondent pas à l'empreinte scellée.",
+          )
+        }
+      }
+
       const ext = FILE_EXTENSIONS[report.format] ?? 'txt'
       const filename = `rapport-${caseId}-v${report.version}.${ext}`
       triggerBrowserDownload(payload.blob, filename)
       return payload
     },
-    onSuccess: (payload) => {
-      setLastVerifiedSha256(payload.sha256Header)
+    onSuccess: (payload, report) => {
+      setLastVerifiedSha256(payload.sha256Header ?? report.sha256 ?? null)
       setLocalError(null)
     },
     onError: (err) => {

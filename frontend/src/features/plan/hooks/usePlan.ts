@@ -1,18 +1,19 @@
 import { useCallback, useMemo } from 'react'
-import { extractPollingErrorStatus, usePollingQuery } from '../../../api/polling'
-import { queryKeys } from '../../../app/queryKeys'
 import {
   ADR0008_POLLING_DEFAULT_INTERVAL_SECONDS,
   DP05_MAX_CONSECUTIVE_NETWORK_ERRORS,
-  PLAN_NOT_FOUND_CODE,
-  formatInvestigationStatus,
-} from '../constants'
+  extractPollingErrorStatus,
+  usePollingQuery,
+} from '../../../api/polling'
+import { queryKeys } from '../../../app/queryKeys'
+import { PLAN_NOT_FOUND_CODE, formatInvestigationStatus } from '../constants'
 import { PlanApiError, getInvestigationPlan, getInvestigationRuns } from '../services/planService'
 import type { InvestigationPlan, InvestigationRunOut, PlanViewState } from '../types'
 
 export interface UsePlanOptions {
   readonly caseId: string
   readonly enabled?: boolean
+  readonly forcePolling?: boolean
   /**
    * Réservé aux tests automatisés : raccourcit la cadence sans modifier la règle de
    * production, qui reste exclusivement pilotée par Retry-After / ADR-0008.
@@ -51,11 +52,16 @@ function selectLatestRun(runs: readonly InvestigationRunOut[]): InvestigationRun
  * (Story 13.2 / F4.1, FR-PLAN-01, ADR-0008, DP-05).
  * Migré vers TanStack Query + `usePollingQuery`.
  */
-export function usePlan({ caseId, enabled = true, pollIntervalMs }: UsePlanOptions): UsePlanReturn {
+export function usePlan({
+  caseId,
+  enabled = true,
+  forcePolling = false,
+  pollIntervalMs,
+}: UsePlanOptions): UsePlanReturn {
   const isQueryEnabled = Boolean(caseId && enabled)
 
   const poll = usePollingQuery<PlanPollData, PlanApiError | Error>({
-    queryKey: [...queryKeys.plan.byCase(caseId), 'active-plan'],
+    queryKey: queryKeys.plan.active(caseId),
     enabled: isQueryEnabled,
     queryFn: async () => {
       const runsResponse = await getInvestigationRuns(caseId)
@@ -100,7 +106,7 @@ export function usePlan({ caseId, enabled = true, pollIntervalMs }: UsePlanOptio
         throw err
       }
     },
-    isTerminal: (data) => data.kind !== 'planning',
+    isTerminal: (data) => data.kind !== 'planning' && !forcePolling,
     getRetryAfterSeconds: (data) => data?.retryAfterSeconds,
     pollIntervalMs,
     maxConsecutiveNetworkErrors: DP05_MAX_CONSECUTIVE_NETWORK_ERRORS,
@@ -112,7 +118,15 @@ export function usePlan({ caseId, enabled = true, pollIntervalMs }: UsePlanOptio
     if (poll.isForbidden || extractPollingErrorStatus(poll.error) === 403) return 'forbidden'
     if (poll.isNetworkCutoff || poll.isError) return 'error'
     return poll.data?.kind ?? 'loading'
-  }, [isQueryEnabled, poll.data, poll.error, poll.isError, poll.isForbidden, poll.isLoading, poll.isNetworkCutoff])
+  }, [
+    isQueryEnabled,
+    poll.data,
+    poll.error,
+    poll.isError,
+    poll.isForbidden,
+    poll.isLoading,
+    poll.isNetworkCutoff,
+  ])
 
   const errorMessage = useMemo(() => {
     if (poll.isNetworkCutoff) {

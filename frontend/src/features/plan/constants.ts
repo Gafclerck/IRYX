@@ -1,14 +1,17 @@
+import {
+  ADR0008_POLLING_DEFAULT_INTERVAL_MS,
+  ADR0008_POLLING_DEFAULT_INTERVAL_SECONDS,
+  ADR0008_POLLING_MAX_BACKOFF_MS,
+  DP05_MAX_CONSECUTIVE_NETWORK_ERRORS,
+} from '../../api/polling'
 import type { PlanStatusDisplayInfo } from './types'
 
-/**
- * Constantes de scrutation lues directement dans l'ADR-0008 (Option A) :
- * - en-tête Retry-After: 3 sur les réponses asynchrones ;
- * - cadence conseillée 3 à 5 secondes ;
- * - recul exponentiel plafonné en cas d'erreur de transport HTTP.
- */
-export const ADR0008_POLLING_DEFAULT_INTERVAL_SECONDS = 3
-export const ADR0008_POLLING_DEFAULT_INTERVAL_MS = 3000
-export const ADR0008_POLLING_MAX_BACKOFF_MS = 15000
+export {
+  ADR0008_POLLING_DEFAULT_INTERVAL_MS,
+  ADR0008_POLLING_DEFAULT_INTERVAL_SECONDS,
+  ADR0008_POLLING_MAX_BACKOFF_MS,
+  DP05_MAX_CONSECUTIVE_NETWORK_ERRORS,
+}
 
 /**
  * Décision DP-05 : arrêt de l'interrogation en cas de coupure prolongée avec bouton
@@ -17,7 +20,6 @@ export const ADR0008_POLLING_MAX_BACKOFF_MS = 15000
  * présentée à l'utilisateur comme une décision validée.
  */
 export const DP05_CUTOFF_NOTE = 'Seuil de coupure réseau prolongée : à décider (DP-05)'
-export const DP05_MAX_CONSECUTIVE_NETWORK_ERRORS = 3
 
 export const PLAN_NOT_FOUND_CODE = 'PLAN_NOT_FOUND'
 

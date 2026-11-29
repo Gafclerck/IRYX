@@ -104,7 +104,7 @@ export function RunPage() {
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
             <span className="inline-block text-small font-semibold uppercase tracking-wider text-secondary">
-              Étape 3 — Exécution orchestrée
+              Étape 4 — Exécution orchestrée
             </span>
             <h1 className="font-display text-h1 text-primary">Console d’exécution des agents</h1>
           </div>
@@ -112,7 +112,9 @@ export function RunPage() {
             <AgentBadge label="Orchestration IA" />
             {statusLabel && (
               <Badge
-                variant={state === 'completed' ? 'success' : state === 'failed' ? 'critical' : 'outline'}
+                variant={
+                  state === 'completed' ? 'success' : state === 'failed' ? 'critical' : 'outline'
+                }
                 data-testid="run-status-badge"
               >
                 {statusLabel}
@@ -120,14 +122,18 @@ export function RunPage() {
             )}
             {isFetching && !isForbidden && (
               <Badge variant="agent" role="status" data-testid="run-fetching-badge">
-                <LoaderCircle className="h-3.5 w-3.5 animate-spin text-agent" strokeWidth={1.5} aria-hidden="true" />
+                <LoaderCircle
+                  className="h-3.5 w-3.5 animate-spin text-agent"
+                  strokeWidth={1.5}
+                  aria-hidden="true"
+                />
                 <span>SCRUTATION EN COURS</span>
               </Badge>
             )}
           </div>
         </div>
         <p className="mt-2 text-body text-secondary">
-          Supervision temps réel par scrutation ADR-0008 des phases et agents spécialisés.
+          Supervision temps réel par scrutation des phases et agents spécialisés.
         </p>
       </div>
 
@@ -215,7 +221,11 @@ export function RunPage() {
             </div>
           </div>
           {outcome.kind !== 'idle' && (
-            <p className="text-small text-primary-text" role="status" data-testid="run-control-outcome">
+            <p
+              className="text-small text-primary-text"
+              role="status"
+              data-testid="run-control-outcome"
+            >
               {outcome.message}
             </p>
           )}

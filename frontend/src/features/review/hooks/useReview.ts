@@ -1,7 +1,7 @@
-﻿import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { DP05_MAX_CONSECUTIVE_NETWORK_ERRORS } from '../../../api/polling'
 import { queryKeys } from '../../../app/queryKeys'
-import { DP05_MAX_CONSECUTIVE_NETWORK_ERRORS } from '../../plan/constants'
 import { getInvestigationRuns } from '../../plan/services/planService'
 import {
   arbitrateGateH2,
@@ -138,7 +138,10 @@ export function useReview({ caseId, enabled = true }: UseReviewOptions): UseRevi
   const h2Mutation = useMutation({
     mutationFn: async (payload: H2DecisionRequest) => {
       if (!runId) {
-        throw new ReviewApiError("Aucune session d'investigation active pour clôturer la porte H2.", 400)
+        throw new ReviewApiError(
+          "Aucune session d'investigation active pour clôturer la porte H2.",
+          400,
+        )
       }
       return arbitrateGateH2(caseId, runId, payload)
     },
@@ -154,7 +157,10 @@ export function useReview({ caseId, enabled = true }: UseReviewOptions): UseRevi
   const h3Mutation = useMutation({
     mutationFn: async (payload: H3DecisionRequest) => {
       if (!runId) {
-        throw new ReviewApiError("Aucune session d'investigation active pour arbitrer la porte H3.", 400)
+        throw new ReviewApiError(
+          "Aucune session d'investigation active pour arbitrer la porte H3.",
+          400,
+        )
       }
       return arbitrateGateH3(caseId, runId, payload)
     },
@@ -212,7 +218,13 @@ export function useReview({ caseId, enabled = true }: UseReviewOptions): UseRevi
     }
     if (findings.length === 0) return 'empty'
     return 'ready'
-  }, [apiError?.status, findings.length, findingsQuery.isError, findingsQuery.isPending, isQueryEnabled])
+  }, [
+    apiError?.status,
+    findings.length,
+    findingsQuery.isError,
+    findingsQuery.isPending,
+    isQueryEnabled,
+  ])
 
   const previewApiError = previewQuery.error as ReviewApiError | null
 
@@ -220,9 +232,7 @@ export function useReview({ caseId, enabled = true }: UseReviewOptions): UseRevi
     state,
     findings,
     runId,
-    errorMessage: findingsQuery.isError
-      ? (apiError?.detail ?? apiError?.message ?? null)
-      : null,
+    errorMessage: findingsQuery.isError ? (apiError?.detail ?? apiError?.message ?? null) : null,
     isFetching: findingsQuery.isFetching,
     isNetworkCutoff,
     pendingFindingId,
@@ -232,7 +242,9 @@ export function useReview({ caseId, enabled = true }: UseReviewOptions): UseRevi
     anonymizedPreview: previewQuery.data ?? null,
     isPreviewLoading: previewQuery.isLoading,
     previewError: previewQuery.isError
-      ? (previewApiError?.detail ?? previewApiError?.message ?? 'Erreur lors du chargement de l’aperçu.')
+      ? (previewApiError?.detail ??
+        previewApiError?.message ??
+        'Erreur lors du chargement de l’aperçu.')
       : null,
     isPreviewForbidden: previewQuery.isError && previewApiError?.status === 403,
     isSubmittingH3: h3Mutation.isPending,

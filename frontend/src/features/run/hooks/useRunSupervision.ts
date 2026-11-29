@@ -1,12 +1,18 @@
 import { useCallback, useMemo } from 'react'
-import { extractPollingErrorStatus, usePollingQuery } from '../../../api/polling'
-import { queryKeys } from '../../../app/queryKeys'
 import {
   ADR0008_POLLING_DEFAULT_INTERVAL_SECONDS,
   DP05_MAX_CONSECUTIVE_NETWORK_ERRORS,
-} from '../../plan/constants'
+  extractPollingErrorStatus,
+  usePollingQuery,
+} from '../../../api/polling'
+import { queryKeys } from '../../../app/queryKeys'
 import { getInvestigationRuns } from '../../plan/services/planService'
-import { deriveActivityEntries, deriveAgentCards, formatRunStatus, resolveRunViewState } from '../constants'
+import {
+  deriveActivityEntries,
+  deriveAgentCards,
+  formatRunStatus,
+  resolveRunViewState,
+} from '../constants'
 import { getInvestigationRun, RunApiError } from '../services/runService'
 import type { ActivityEntry, AgentCardData, InvestigationRunOut, RunViewState } from '../types'
 
@@ -99,7 +105,15 @@ export function useRunSupervision({
     if (poll.isNetworkCutoff) return 'networkCutoff'
     if (poll.isError) return 'error'
     return poll.data?.viewState ?? 'loading'
-  }, [isQueryEnabled, poll.data, poll.error, poll.isError, poll.isForbidden, poll.isLoading, poll.isNetworkCutoff])
+  }, [
+    isQueryEnabled,
+    poll.data,
+    poll.error,
+    poll.isError,
+    poll.isForbidden,
+    poll.isLoading,
+    poll.isNetworkCutoff,
+  ])
 
   const errorMessage = useMemo(() => {
     if (poll.isNetworkCutoff) {

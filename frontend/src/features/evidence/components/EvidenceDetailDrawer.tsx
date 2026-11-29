@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import {
   X,
   CheckCircle2,
@@ -52,6 +52,20 @@ export function EvidenceDetailDrawer({
       enabled: isOpen && Boolean(evidenceId),
     })
 
+  const closingRef = useRef(false)
+
+  useEffect(() => {
+    if (isOpen) {
+      closingRef.current = false
+    }
+  }, [isOpen, evidenceId])
+
+  const triggerClose = () => {
+    if (closingRef.current) return
+    closingRef.current = true
+    onClose()
+  }
+
   useEffect(() => {
     if (isForbidden && onForbidden) {
       onForbidden()
@@ -65,13 +79,13 @@ export function EvidenceDetailDrawer({
     const handleWindowKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         event.preventDefault()
-        onClose()
+        triggerClose()
       }
     }
 
     window.addEventListener('keydown', handleWindowKeyDown)
     return () => window.removeEventListener('keydown', handleWindowKeyDown)
-  }, [isOpen, onClose])
+  })
 
   if (!evidenceId) {
     return null
@@ -92,7 +106,7 @@ export function EvidenceDetailDrawer({
     <Sheet
       open={isOpen && Boolean(evidenceId)}
       onOpenChange={(open) => {
-        if (!open) onClose()
+        if (!open) triggerClose()
       }}
     >
       <SheetContent
@@ -137,7 +151,11 @@ export function EvidenceDetailDrawer({
           ) : isNotFound ? (
             <div className="space-y-4 p-8 text-center" data-testid="evidence-drawer-not-found">
               <div className="flex justify-center">
-                <FolderX className="h-10 w-10 text-secondary" strokeWidth={1.5} aria-hidden="true" />
+                <FolderX
+                  className="h-10 w-10 text-secondary"
+                  strokeWidth={1.5}
+                  aria-hidden="true"
+                />
               </div>
               <h3 className="font-display text-h3 text-primary">Preuve introuvable</h3>
               <p className="mx-auto max-w-sm text-small text-secondary">
@@ -160,8 +178,7 @@ export function EvidenceDetailDrawer({
               data-testid="evidence-drawer-error"
               title="Erreur de chargement des détails de la preuve"
               message={
-                error?.message ||
-                'Impossible de récupérer les détails forensiques de la preuve.'
+                error?.message || 'Impossible de récupérer les détails forensiques de la preuve.'
               }
               onRetry={() => refetch()}
               retryTestId="retry-evidence-detail-btn"
@@ -270,7 +287,11 @@ export function EvidenceDetailDrawer({
                     id="section-ingestion-history-title"
                     className="flex items-center gap-1.5 text-small font-semibold uppercase tracking-wider text-secondary"
                   >
-                    <Activity className="h-3.5 w-3.5 text-primary-text" strokeWidth={1.5} aria-hidden="true" />
+                    <Activity
+                      className="h-3.5 w-3.5 text-primary-text"
+                      strokeWidth={1.5}
+                      aria-hidden="true"
+                    />
                     <span>Historique d’ingestion</span>
                   </h3>
                 </div>
@@ -300,11 +321,23 @@ export function EvidenceDetailDrawer({
                               data-testid={`drawer-ingestion-badge-${run.id || index}`}
                             >
                               {runStatus.isIntegrity ? (
-                                <CheckCircle2 className="h-3 w-3 text-success" strokeWidth={1.5} aria-hidden="true" />
+                                <CheckCircle2
+                                  className="h-3 w-3 text-success"
+                                  strokeWidth={1.5}
+                                  aria-hidden="true"
+                                />
                               ) : runStatus.isFailed ? (
-                                <AlertTriangle className="h-3 w-3 text-critical" strokeWidth={1.5} aria-hidden="true" />
+                                <AlertTriangle
+                                  className="h-3 w-3 text-critical"
+                                  strokeWidth={1.5}
+                                  aria-hidden="true"
+                                />
                               ) : (
-                                <Clock className="h-3 w-3 text-primary-text" strokeWidth={1.5} aria-hidden="true" />
+                                <Clock
+                                  className="h-3 w-3 text-primary-text"
+                                  strokeWidth={1.5}
+                                  aria-hidden="true"
+                                />
                               )}
                               <span>{runStatus.label}</span>
                             </Badge>
@@ -379,7 +412,11 @@ export function EvidenceDetailDrawer({
                     id="section-observations-title"
                     className="flex items-center gap-1.5 text-small font-semibold uppercase tracking-wider text-secondary"
                   >
-                    <FileText className="h-3.5 w-3.5 text-primary-text" strokeWidth={1.5} aria-hidden="true" />
+                    <FileText
+                      className="h-3.5 w-3.5 text-primary-text"
+                      strokeWidth={1.5}
+                      aria-hidden="true"
+                    />
                     <span>Observations produites</span>
                   </h3>
                   <Badge variant="primary" data-testid="evidence-drawer-observation-count">
@@ -453,7 +490,7 @@ export function EvidenceDetailDrawer({
                                     ? '64 Ko'
                                     : '500 lignes et 64 Ko'}{' '}
                                 ({truncationResult.totalLines} lignes,{' '}
-                                {formatFileSize(truncationResult.totalBytes)}) — décision DP-04.
+                                {formatFileSize(truncationResult.totalBytes)}).
                               </div>
                               <Button
                                 type="button"
@@ -466,7 +503,11 @@ export function EvidenceDetailDrawer({
                                 title="Télécharger l’observation brute intégrale"
                                 className="shrink-0"
                               >
-                                <Download className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
+                                <Download
+                                  className="h-3.5 w-3.5"
+                                  strokeWidth={1.5}
+                                  aria-hidden="true"
+                                />
                                 <span>Télécharger l’observation intégrale</span>
                               </Button>
                             </div>

@@ -5,11 +5,7 @@ import { ErrorState, ForbiddenState, LoadingSkeleton } from '../../../components
 import { Badge } from '../../../components/ui/Badge'
 import { Button } from '../../../components/ui/Button'
 import { Card, CardContent, CardHeader, CardTitle } from '../../../components/ui/Card'
-import {
-  H3_APPROVE_LABEL,
-  H3_CONSENT_CHECKBOX_LABEL,
-  H3_REJECT_LOCAL_LABEL,
-} from '../constants'
+import { H3_APPROVE_LABEL, H3_CONSENT_CHECKBOX_LABEL, H3_REJECT_LOCAL_LABEL } from '../constants'
 import type { AnonymizedPreviewOut, H3DecisionRequest, H3DecisionResponse } from '../types'
 
 export interface GateH3SectionProps {
@@ -49,7 +45,9 @@ export function GateH3Section({
   const [consentChecked, setConsentChecked] = useState(false)
   const [localError, setLocalError] = useState<string | null>(null)
 
-  const canActLocal = hasValidatedFinding && !isReadOnly && Boolean(runId) && !isSubmitting
+  const isH3Decided = Boolean(decision)
+  const canActLocal =
+    hasValidatedFinding && !isReadOnly && !isH3Decided && Boolean(runId) && !isSubmitting
   const canApproveExternal = canActLocal && consentChecked
 
   const handleDecision = async (choice: 'approve' | 'reject') => {
@@ -66,11 +64,7 @@ export function GateH3Section({
   }
 
   return (
-    <section
-      aria-labelledby="gate-h3-heading"
-      className="space-y-4"
-      data-testid="gate-h3-section"
-    >
+    <section aria-labelledby="gate-h3-heading" className="space-y-4" data-testid="gate-h3-section">
       <HumanGateBanner
         gate="H3"
         title="Porte de confidentialité & pseudonymisation Presidio"
@@ -107,8 +101,8 @@ export function GateH3Section({
         <CardContent className="space-y-4">
           {!hasValidatedFinding && (
             <p className="text-body text-secondary" data-testid="h3-blocked-note">
-              Validez au moins un constat en porte H2 pour générer l’aperçu pseudonymisé et
-              arbitrer la porte H3.
+              Validez au moins un constat en porte H2 pour générer l’aperçu pseudonymisé et arbitrer
+              la porte H3.
             </p>
           )}
 
@@ -138,25 +132,29 @@ export function GateH3Section({
             />
           )}
 
-          {hasValidatedFinding && !isPreviewLoading && !isPreviewForbidden && !previewError && preview && (
-            <div className="space-y-3">
-              {preview.anonymized_text ? (
-                <pre
-                  className="max-h-64 overflow-auto whitespace-pre-wrap rounded-md border border-subtle bg-canvas p-4 font-mono text-mono text-primary"
-                  data-testid="h3-anonymized-text"
-                >
-                  {preview.anonymized_text}
-                </pre>
-              ) : (
-                <p
-                  className="rounded-md border border-subtle bg-canvas p-4 text-body text-secondary"
-                  data-testid="h3-preview-empty"
-                >
-                  Aucun contenu textuel pseudonymisé disponible pour cette session.
-                </p>
-              )}
-            </div>
-          )}
+          {hasValidatedFinding &&
+            !isPreviewLoading &&
+            !isPreviewForbidden &&
+            !previewError &&
+            preview && (
+              <div className="space-y-3">
+                {preview.anonymized_text ? (
+                  <pre
+                    className="max-h-64 overflow-auto whitespace-pre-wrap rounded-md border border-subtle bg-canvas p-4 font-mono text-mono text-primary"
+                    data-testid="h3-anonymized-text"
+                  >
+                    {preview.anonymized_text}
+                  </pre>
+                ) : (
+                  <p
+                    className="rounded-md border border-subtle bg-canvas p-4 text-body text-secondary"
+                    data-testid="h3-preview-empty"
+                  >
+                    Aucun contenu textuel pseudonymisé disponible pour cette session.
+                  </p>
+                )}
+              </div>
+            )}
 
           <div className="space-y-3 border-t border-subtle pt-4">
             <label className="flex cursor-pointer items-start gap-2.5 text-body text-primary">

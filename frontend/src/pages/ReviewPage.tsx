@@ -1,4 +1,4 @@
-﻿import { useState } from 'react'
+import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { AlertTriangle, CheckCircle2, UserCheck, XCircle } from 'lucide-react'
 import { HumanGateBanner } from '../components/common/HumanGateBanner'
@@ -48,8 +48,10 @@ export function ReviewPage() {
   const pendingCount = findings.filter((f) => f.status === 'proposed').length
   const unknownCount = findings.filter((f) => !isKnownFindingStatus(f.status)).length
   const hasValidatedFinding = validatedCount > 0
+  const isH2Closed = Boolean(review.h2Decision)
   const canProceedH2 =
     !isReadOnly &&
+    !isH2Closed &&
     Boolean(review.runId) &&
     findings.length > 0 &&
     pendingCount === 0 &&
@@ -134,11 +136,15 @@ export function ReviewPage() {
                 type="button"
                 variant="danger"
                 size="sm"
-                disabled={isReadOnly || !review.runId || review.isSubmittingH2}
+                disabled={isReadOnly || isH2Closed || !review.runId || review.isSubmittingH2}
                 onClick={() => void handleGateH2Decision('reject')}
                 data-testid="h2-reject-btn"
               >
-                <XCircle className="h-3.5 w-3.5 text-critical" strokeWidth={1.5} aria-hidden="true" />
+                <XCircle
+                  className="h-3.5 w-3.5 text-critical"
+                  strokeWidth={1.5}
+                  aria-hidden="true"
+                />
                 <span>Rejeter H2</span>
               </Button>
             </div>

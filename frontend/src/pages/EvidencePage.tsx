@@ -78,8 +78,16 @@ export function EvidencePage() {
     }
   }
 
+  const prevCaseIdRef = useRef(safeCaseId)
   const prevSuccessCountRef = useRef(0)
   const currentSuccessCount = uploadItems.filter((item) => item.status === 'success').length
+
+  useEffect(() => {
+    if (prevCaseIdRef.current !== safeCaseId) {
+      prevCaseIdRef.current = safeCaseId
+      prevSuccessCountRef.current = 0
+    }
+  }, [safeCaseId])
 
   useEffect(() => {
     if (currentSuccessCount > prevSuccessCountRef.current) {
@@ -93,12 +101,12 @@ export function EvidencePage() {
     (sessionUser?.role === 'viewer' ||
       Boolean(
         caseData?.members &&
-          sessionUser?.userName &&
-          caseData.members.some(
-            (m) =>
-              (m.email === sessionUser.userName || m.name === sessionUser.userName) &&
-              m.role === 'viewer',
-          ),
+        sessionUser?.userName &&
+        caseData.members.some(
+          (m) =>
+            (m.email === sessionUser.userName || m.name === sessionUser.userName) &&
+            m.role === 'viewer',
+        ),
       ))
 
   // Identifiant de la ligne à re-focaliser après fermeture du tiroir d'inspection (Story F3.3)
@@ -175,7 +183,11 @@ export function EvidencePage() {
           >
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <AlertTriangle className="h-4 w-4 text-warning" strokeWidth={1.5} aria-hidden="true" />
+                <AlertTriangle
+                  className="h-4 w-4 text-warning"
+                  strokeWidth={1.5}
+                  aria-hidden="true"
+                />
                 <h4 className="text-small font-bold uppercase tracking-wider text-primary">
                   Fichier(s) refusé(s) à l’ingestion ({rejectedFiles.length})
                 </h4>
@@ -191,10 +203,7 @@ export function EvidencePage() {
             </div>
             <ul className="list-inside list-disc space-y-1 text-small text-secondary">
               {rejectedFiles.map((rf, idx) => (
-                <li
-                  key={`${rf.name}-${idx}`}
-                  className="flex items-start justify-between gap-2"
-                >
+                <li key={`${rf.name}-${idx}`} className="flex items-start justify-between gap-2">
                   <span>{rf.reason}</span>
                   <button
                     type="button"
@@ -227,11 +236,7 @@ export function EvidencePage() {
           <h2 id="upload-list-heading" className="sr-only">
             Suivi des preuves téléversées
           </h2>
-          <EvidenceUploadList
-            items={uploadItems}
-            onCancel={cancelUpload}
-            onRetry={retryUpload}
-          />
+          <EvidenceUploadList items={uploadItems} onCancel={cancelUpload} onRetry={retryUpload} />
         </section>
 
         {/* Inventaire des preuves et suivi d'ingestion */}
@@ -251,7 +256,9 @@ export function EvidencePage() {
             isNetworkCutoff={isNetworkCutoff}
             hasIntegrityEvidence={hasIntegrityEvidence}
             isLaunchingAnalysis={isLaunchingAnalysis}
-            launchAnalysisError={isLaunchError ? launchError?.message ?? "Échec du lancement de l'analyse." : null}
+            launchAnalysisError={
+              isLaunchError ? (launchError?.message ?? "Échec du lancement de l'analyse.") : null
+            }
             onRefetch={refetchEvidences}
             onRetryConnection={retryConnection}
             onLaunchAnalysis={() => {
@@ -270,7 +277,11 @@ export function EvidencePage() {
           className="fixed bottom-4 right-4 z-50 flex max-w-sm items-start gap-3 rounded-lg border border-critical bg-surface px-4 py-3 text-primary"
           data-testid="evidence-access-denied-toast"
         >
-          <Ban className="mt-0.5 h-4 w-4 shrink-0 text-critical" strokeWidth={1.5} aria-hidden="true" />
+          <Ban
+            className="mt-0.5 h-4 w-4 shrink-0 text-critical"
+            strokeWidth={1.5}
+            aria-hidden="true"
+          />
           <p className="text-small text-primary">{accessDeniedToast}</p>
           <button
             type="button"

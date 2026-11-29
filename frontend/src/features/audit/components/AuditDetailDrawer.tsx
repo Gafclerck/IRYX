@@ -1,4 +1,3 @@
-import { useEffect, useRef } from 'react'
 import { ScrollText } from 'lucide-react'
 import { Sha256Hash } from '../../../components/common/Sha256Hash'
 import { UtcTimestamp } from '../../../components/common/UtcTimestamp'
@@ -29,15 +28,6 @@ export function AuditDetailDrawer({
   onClose,
   onRestoreFocus,
 }: AuditDetailDrawerProps) {
-  const wasOpenRef = useRef(false)
-
-  useEffect(() => {
-    if (wasOpenRef.current && !isOpen) {
-      onRestoreFocus?.()
-    }
-    wasOpenRef.current = isOpen
-  }, [isOpen, onRestoreFocus])
-
   const formattedDetails = JSON.stringify(event?.details ?? {}, null, 2)
 
   return (
@@ -99,7 +89,9 @@ export function AuditDetailDrawer({
               </div>
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <dt className="text-small font-semibold text-secondary">Acteur</dt>
-                <dd className="break-all text-primary">{event.actor_id ?? 'Système'}</dd>
+                <dd className="break-all font-mono text-mono text-primary">
+                  {event.actor_id ?? 'Système'}
+                </dd>
               </div>
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <dt className="text-small font-semibold text-secondary">Cible</dt>

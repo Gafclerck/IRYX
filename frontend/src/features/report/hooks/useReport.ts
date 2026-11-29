@@ -1,5 +1,4 @@
 import { useCallback, useMemo, useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
 import {
   ADR0008_POLLING_DEFAULT_INTERVAL_SECONDS,
   DP05_MAX_CONSECUTIVE_NETWORK_ERRORS,
@@ -37,6 +36,7 @@ interface ReportsPollData {
   readonly list: ReportListResponse
   readonly retryAfterSeconds: number
   readonly hasDraft: boolean
+  readonly isRunReporting: boolean
 }
 
 function sortReportsNewestFirst(items: readonly ReportOut[]): readonly ReportOut[] {
@@ -59,40 +59,35 @@ export function useReport({
   const [selectedReportId, setSelectedReportId] = useState<string | null>(null)
   const isQueryEnabled = Boolean(caseId && enabled)
 
-  const runsQuery = useQuery({
-    queryKey: queryKeys.run.list(caseId),
-    queryFn: () => getInvestigationRuns(caseId),
-    enabled: isQueryEnabled,
-    retry: false,
-    staleTime: 0,
-  })
-
-  const isRunReporting = useMemo(() => {
-    const runs = runsQuery.data?.data ?? []
-    const latest = [...runs].sort((a, b) =>
-      String(b.started_at).localeCompare(String(a.started_at)),
-    )[0]
-    return Boolean(latest && latest.status === 'running' && latest.current_phase === 'reporting')
-  }, [runsQuery.data])
-
   const poll = usePollingQuery<ReportsPollData, ReportApiError | Error>({
-    queryKey: [...queryKeys.report.list(caseId), { format: formatFilter }],
+    queryKey: queryKeys.report.filteredList(caseId, formatFilter),
     enabled: isQueryEnabled,
     queryFn: async () => {
-      const { data, retryAfterSeconds } = await getReports(caseId, {
-        format: formatFilter === 'all' ? undefined : formatFilter,
-        limit: 50,
-        offset: 0,
-      })
+      const [{ data, retryAfterSeconds }, runsRes] = await Promise.all([
+        getReports(caseId, {
+          format: formatFilter === 'all' ? undefined : formatFilter,
+          limit: 50,
+          offset: 0,
+        }),
+        getInvestigationRuns(caseId).catch(() => null),
+      ])
+      const runs = runsRes?.data ?? []
+      const latestRun = [...runs].sort((a, b) =>
+        String(b.started_at).localeCompare(String(a.started_at)),
+      )[0]
+      const isRunReporting = Boolean(
+        latestRun && latestRun.status === 'running' && latestRun.current_phase === 'reporting',
+      )
       const hasDraft = data.items.some((item) => item.status === 'draft')
       return {
         list: data,
         retryAfterSeconds: retryAfterSeconds ?? ADR0008_POLLING_DEFAULT_INTERVAL_SECONDS,
         hasDraft,
+        isRunReporting,
       }
     },
     isTerminal: (data) => {
-      if (data.hasDraft || isRunReporting) return false
+      if (data.hasDraft || data.isRunReporting) return false
       return true
     },
     getRetryAfterSeconds: (data) => data?.retryAfterSeconds,
@@ -100,10 +95,9 @@ export function useReport({
     maxConsecutiveNetworkErrors: DP05_MAX_CONSECUTIVE_NETWORK_ERRORS,
   })
 
-  const reports = useMemo(
-    () => sortReportsNewestFirst(poll.data?.list.items ?? []),
-    [poll.data],
-  )
+  const isRunReporting = poll.data?.isRunReporting ?? false
+
+  const reports = useMemo(() => sortReportsNewestFirst(poll.data?.list.items ?? []), [poll.data])
 
   const selectedReport = useMemo(() => {
     if (reports.length === 0) return null

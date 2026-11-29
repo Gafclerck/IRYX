@@ -32,6 +32,19 @@ export function useEvidenceUpload({ caseId }: UseEvidenceUploadOptions): UseEvid
 
   // Référence sur les requêtes actives pour permettre l'annulation et le nettoyage
   const activeHandlesRef = useRef<Map<string, UploadXHRHandle>>(new Map())
+  const prevCaseIdRef = useRef(caseId)
+
+  useEffect(() => {
+    if (prevCaseIdRef.current !== caseId) {
+      prevCaseIdRef.current = caseId
+      activeHandlesRef.current.forEach((handle) => {
+        handle.abort()
+      })
+      activeHandlesRef.current.clear()
+      setUploadItems([])
+      setRejectedFiles([])
+    }
+  }, [caseId])
 
   // Nettoyage au démontage
   useEffect(() => {

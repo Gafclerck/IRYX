@@ -58,6 +58,7 @@ export function TimelineFiltersBar({
             onChange={(event) => setDraft({ ...draft, sourceId: event.target.value })}
             disabled={disabled}
             placeholder="ex. evi-001"
+            className="font-mono text-mono"
             data-testid="timeline-source-filter"
           />
         </label>

@@ -2,6 +2,8 @@ import { useCallback, useMemo } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { queryKeys } from '../../../app/queryKeys'
 import {
+  ADR0008_POLLING_DEFAULT_INTERVAL_SECONDS,
+  DP05_MAX_CONSECUTIVE_NETWORK_ERRORS,
   extractPollingErrorStatus,
   usePollingQuery,
 } from '../../../api/polling'
@@ -16,11 +18,7 @@ import {
   getEvidenceIngestionStatus,
   EvidenceApiError,
 } from '../services/evidenceService'
-import {
-  ADR0008_POLLING_DEFAULT_INTERVAL_SECONDS,
-  DP05_MAX_CONSECUTIVE_NETWORK_ERRORS,
-  formatIngestionStatus,
-} from '../constants'
+import { formatIngestionStatus } from '../constants'
 
 export interface UseEvidenceOptions {
   readonly caseId: string
@@ -49,7 +47,7 @@ interface IngestionPollResult {
 
 function isEvidenceTransportError(error: unknown): boolean {
   const status = extractPollingErrorStatus(error)
-  return status === 0 || status >= 500
+  return status === 0
 }
 
 /**
@@ -76,8 +74,10 @@ export function useEvidence({ caseId, enabled = true }: UseEvidenceOptions): Use
   }, [listQuery.data])
 
   const statusPoll = usePollingQuery<IngestionPollResult, EvidenceApiError | Error>({
-    queryKey: [...queryKeys.evidence.byCase(caseId), 'ingestion-poll', pendingIds],
-    enabled: Boolean(isQueryEnabled && listQuery.isSuccess && !isListForbidden && pendingIds.length > 0),
+    queryKey: queryKeys.evidence.ingestionPoll(caseId, pendingIds),
+    enabled: Boolean(
+      isQueryEnabled && listQuery.isSuccess && !isListForbidden && pendingIds.length > 0,
+    ),
     queryFn: async () => {
       const results = await Promise.all(
         pendingIds.map(async (evidenceId) => {

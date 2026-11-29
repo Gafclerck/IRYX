@@ -53,6 +53,10 @@ export function PlanPage() {
   const caseError = shell ? null : standaloneDetail.error
   const caseForbidden = caseError?.status === 403
 
+  const [removedStepIds, setRemovedStepIds] = useState<readonly number[]>([])
+  const [pendingDecision, setPendingDecision] = useState<PendingDecision | null>(null)
+  const [isReplanning, setIsReplanning] = useState(false)
+
   const {
     state,
     plan,
@@ -66,13 +70,11 @@ export function PlanPage() {
   } = usePlan({
     caseId: safeCaseId,
     enabled: Boolean(safeCaseId && !isCaseLoading && !caseForbidden),
+    forcePolling: isReplanning,
   })
 
   const decision = useH1Decision({ caseId: safeCaseId, runId: run?.id ?? '' })
   const { outcome, isSubmitting, reset: resetDecision } = decision
-
-  const [removedStepIds, setRemovedStepIds] = useState<readonly number[]>([])
-  const [pendingDecision, setPendingDecision] = useState<PendingDecision | null>(null)
 
   const planFingerprint = useMemo(() => {
     if (!plan) return null
@@ -84,6 +86,10 @@ export function PlanPage() {
     fingerprint: planFingerprint,
   })
 
+  useEffect(() => {
+    setIsReplanning(outcome.kind === 'refused')
+  }, [outcome.kind])
+
   // Réinitialise l'état local uniquement au changement de dossier ou lors d'un nouveau plan serveur.
   useEffect(() => {
     if (
@@ -94,6 +100,7 @@ export function PlanPage() {
     ) {
       setRemovedStepIds([])
       setPendingDecision(null)
+      setIsReplanning(false)
       resetDecision()
     }
     prevKeyRef.current = { caseId: safeCaseId, fingerprint: planFingerprint }
@@ -220,13 +227,21 @@ export function PlanPage() {
             )}
             {isSubmitting && (
               <Badge variant="primary" role="status" data-testid="plan-submitting-badge">
-                <LoaderCircle className="h-3.5 w-3.5 animate-spin" strokeWidth={1.5} aria-hidden="true" />
+                <LoaderCircle
+                  className="h-3.5 w-3.5 animate-spin"
+                  strokeWidth={1.5}
+                  aria-hidden="true"
+                />
                 <span>VALIDATION EN COURS</span>
               </Badge>
             )}
             {isValidated && (
               <Badge variant="success" data-testid="plan-validated-badge">
-                <CheckCircle2 className="h-3.5 w-3.5 text-success" strokeWidth={1.5} aria-hidden="true" />
+                <CheckCircle2
+                  className="h-3.5 w-3.5 text-success"
+                  strokeWidth={1.5}
+                  aria-hidden="true"
+                />
                 <span>Validé</span>
               </Badge>
             )}
@@ -310,6 +325,18 @@ export function PlanPage() {
                 >
                   Refuser le plan
                 </Button>
+                {removedStepIds.length > 0 && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="md"
+                    onClick={() => setRemovedStepIds([])}
+                    disabled={isSubmitting}
+                    data-testid="plan-restore-steps-button"
+                  >
+                    Restaurer les étapes
+                  </Button>
+                )}
               </>
             }
           />

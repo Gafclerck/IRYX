@@ -41,7 +41,12 @@ function resolveNextStep(
     }
   }
   const phase = latestRun.current_phase
-  if (phase === 'gate_h1' || phase === 'waiting_h1' || phase === 'planner' || phase === 'planning') {
+  if (
+    phase === 'gate_h1' ||
+    phase === 'waiting_h1' ||
+    phase === 'planner' ||
+    phase === 'planning'
+  ) {
     return {
       label: 'Arbitrer le plan (Porte H1)',
       description: 'La séquence proposée par le Planner requiert une décision humaine.',
@@ -49,7 +54,11 @@ function resolveNextStep(
       badge: 'Étape 3 — Plan H1',
     }
   }
-  if (latestRun.status === 'running' || latestRun.status === 'pending' || latestRun.status === 'paused') {
+  if (
+    latestRun.status === 'running' ||
+    latestRun.status === 'pending' ||
+    latestRun.status === 'paused'
+  ) {
     return {
       label: 'Superviser les agents',
       description: 'Une session d’orchestration est active sur ce dossier.',
@@ -57,7 +66,12 @@ function resolveNextStep(
       badge: 'Étape 4 — Agents',
     }
   }
-  if (phase === 'gate_h2' || phase === 'waiting_h2' || phase === 'gate_h3' || phase === 'waiting_h3') {
+  if (
+    phase === 'gate_h2' ||
+    phase === 'waiting_h2' ||
+    phase === 'gate_h3' ||
+    phase === 'waiting_h3'
+  ) {
     return {
       label: 'Arbitrer les portes H2 / H3',
       description: 'Des constats attendent une validation humaine avant compilation du rapport.',
@@ -68,7 +82,8 @@ function resolveNextStep(
   if (latestRun.status === 'completed') {
     return {
       label: 'Consulter les résultats',
-      description: 'La session d’investigation est terminée. Explorez la chronologie et les rapports.',
+      description:
+        'La session d’investigation est terminée. Explorez la chronologie et les rapports.',
       to: `/cases/${caseData.id}/results`,
       badge: 'Étape 5 — Résultats',
     }
@@ -135,10 +150,7 @@ export function CaseContextView({
       </div>
 
       {/* Carte synthèse : État de l'investigation & Prochaine action */}
-      <Card
-        className="border-primary-text/40 bg-surface"
-        data-testid="case-next-action-card"
-      >
+      <Card className="border-primary-text/40 bg-surface" data-testid="case-next-action-card">
         <CardContent className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between">
           <div className="space-y-1.5">
             <div className="flex flex-wrap items-center gap-2">
@@ -149,7 +161,14 @@ export function CaseContextView({
               </span>
               {latestRun && (
                 <span className="font-mono text-small text-secondary">
-                  Session : {latestRun.status}
+                  Session :{' '}
+                  {{
+                    pending: 'En attente',
+                    running: 'En cours',
+                    paused: 'En pause',
+                    completed: 'Terminée',
+                    failed: 'Échouée',
+                  }[latestRun.status] ?? latestRun.status}
                 </span>
               )}
             </div>
@@ -210,7 +229,11 @@ export function CaseContextView({
             <div className="space-y-1">
               <div className="flex items-center justify-between text-small">
                 <span className="flex items-center gap-1.5 font-semibold text-primary">
-                  <Calendar className="h-3.5 w-3.5 text-primary-text" strokeWidth={1.5} aria-hidden="true" />
+                  <Calendar
+                    className="h-3.5 w-3.5 text-primary-text"
+                    strokeWidth={1.5}
+                    aria-hidden="true"
+                  />
                   Date de l'incident (UTC)
                 </span>
                 <Badge variant="outline">Lecture seule</Badge>
@@ -230,7 +253,11 @@ export function CaseContextView({
             <div className="space-y-1">
               <div className="flex items-center justify-between text-small">
                 <span className="flex items-center gap-1.5 font-semibold text-primary">
-                  <Server className="h-3.5 w-3.5 text-primary-text" strokeWidth={1.5} aria-hidden="true" />
+                  <Server
+                    className="h-3.5 w-3.5 text-primary-text"
+                    strokeWidth={1.5}
+                    aria-hidden="true"
+                  />
                   Systèmes concernés
                 </span>
                 <Badge variant="outline">Lecture seule</Badge>
@@ -248,7 +275,11 @@ export function CaseContextView({
             <div className="grid grid-cols-1 gap-3 border-t border-subtle pt-3 sm:grid-cols-2">
               <div className="space-y-1">
                 <div className="flex items-center gap-1 text-small text-secondary">
-                  <Clock className="h-3 w-3 text-primary-text" strokeWidth={1.5} aria-hidden="true" />
+                  <Clock
+                    className="h-3 w-3 text-primary-text"
+                    strokeWidth={1.5}
+                    aria-hidden="true"
+                  />
                   <span>Dernière activité (UTC)</span>
                 </div>
                 <div data-testid="case-view-updated-at">
@@ -258,7 +289,11 @@ export function CaseContextView({
 
               <div className="space-y-1">
                 <div className="flex items-center gap-1 text-small text-secondary">
-                  <Clock className="h-3 w-3 text-primary-text" strokeWidth={1.5} aria-hidden="true" />
+                  <Clock
+                    className="h-3 w-3 text-primary-text"
+                    strokeWidth={1.5}
+                    aria-hidden="true"
+                  />
                   <span>Date de création (UTC)</span>
                 </div>
                 <div data-testid="case-view-created-at">

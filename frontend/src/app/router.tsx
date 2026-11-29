@@ -1,19 +1,51 @@
-﻿import { createBrowserRouter } from 'react-router-dom'
-import { LoginPage } from '../pages/LoginPage'
-import { NotFoundPage } from '../pages/NotFoundPage'
-import { CasesPage } from '../pages/CasesPage'
-import { CaseContextPage } from '../pages/CaseContextPage'
-import { EvidencePage } from '../pages/EvidencePage'
-import { PlanPage } from '../pages/PlanPage'
-import { RunPage } from '../pages/RunPage'
-import { ResultsPage } from '../pages/ResultsPage'
-import { ReportPage } from '../pages/ReportPage'
-import { ReviewPage } from '../pages/ReviewPage'
-import { AuditPage } from '../pages/AuditPage'
+import { lazy, Suspense, type ReactNode } from 'react'
+import { createBrowserRouter } from 'react-router-dom'
 import { AuthGuard } from '../features/auth/components/AuthGuard'
 import { RootRedirect } from '../features/auth/components/RootRedirect'
 import { AppShellLayout } from '../components/layout/AppShellLayout'
 import { CaseShellLayout } from '../components/layout/CaseShellLayout'
+
+const LoginPage = lazy(() => import('../pages/LoginPage').then((m) => ({ default: m.LoginPage })))
+const NotFoundPage = lazy(() =>
+  import('../pages/NotFoundPage').then((m) => ({ default: m.NotFoundPage })),
+)
+const CasesPage = lazy(() => import('../pages/CasesPage').then((m) => ({ default: m.CasesPage })))
+const CaseContextPage = lazy(() =>
+  import('../pages/CaseContextPage').then((m) => ({ default: m.CaseContextPage })),
+)
+const EvidencePage = lazy(() =>
+  import('../pages/EvidencePage').then((m) => ({ default: m.EvidencePage })),
+)
+const PlanPage = lazy(() => import('../pages/PlanPage').then((m) => ({ default: m.PlanPage })))
+const RunPage = lazy(() => import('../pages/RunPage').then((m) => ({ default: m.RunPage })))
+const ResultsPage = lazy(() =>
+  import('../pages/ResultsPage').then((m) => ({ default: m.ResultsPage })),
+)
+const ReportPage = lazy(() =>
+  import('../pages/ReportPage').then((m) => ({ default: m.ReportPage })),
+)
+const ReviewPage = lazy(() =>
+  import('../pages/ReviewPage').then((m) => ({ default: m.ReviewPage })),
+)
+const AuditPage = lazy(() => import('../pages/AuditPage').then((m) => ({ default: m.AuditPage })))
+
+function withRouteSuspense(node: ReactNode) {
+  return (
+    <Suspense
+      fallback={
+        <div
+          className="flex min-h-[240px] items-center justify-center p-6 text-body text-secondary"
+          role="status"
+          aria-live="polite"
+        >
+          Chargement de la vue…
+        </div>
+      }
+    >
+      {node}
+    </Suspense>
+  )
+}
 
 export const router = createBrowserRouter([
   {
@@ -22,7 +54,7 @@ export const router = createBrowserRouter([
   },
   {
     path: '/login',
-    element: <LoginPage />,
+    element: withRouteSuspense(<LoginPage />),
   },
   {
     element: (
@@ -33,7 +65,7 @@ export const router = createBrowserRouter([
     children: [
       {
         path: '/cases',
-        element: <CasesPage />,
+        element: withRouteSuspense(<CasesPage />),
       },
       {
         path: '/cases/:caseId',
@@ -41,39 +73,39 @@ export const router = createBrowserRouter([
         children: [
           {
             index: true,
-            element: <CaseContextPage />,
+            element: withRouteSuspense(<CaseContextPage />),
           },
           {
             path: 'evidence',
-            element: <EvidencePage />,
+            element: withRouteSuspense(<EvidencePage />),
           },
           {
             path: 'evidence/:evidenceId',
-            element: <EvidencePage />,
+            element: withRouteSuspense(<EvidencePage />),
           },
           {
             path: 'plan',
-            element: <PlanPage />,
+            element: withRouteSuspense(<PlanPage />),
           },
           {
             path: 'run',
-            element: <RunPage />,
+            element: withRouteSuspense(<RunPage />),
           },
           {
             path: 'results',
-            element: <ResultsPage />,
+            element: withRouteSuspense(<ResultsPage />),
           },
           {
             path: 'review',
-            element: <ReviewPage />,
+            element: withRouteSuspense(<ReviewPage />),
           },
           {
             path: 'report',
-            element: <ReportPage />,
+            element: withRouteSuspense(<ReportPage />),
           },
           {
             path: 'audit',
-            element: <AuditPage />,
+            element: withRouteSuspense(<AuditPage />),
           },
         ],
       },
@@ -81,6 +113,6 @@ export const router = createBrowserRouter([
   },
   {
     path: '*',
-    element: <NotFoundPage />,
+    element: withRouteSuspense(<NotFoundPage />),
   },
 ])

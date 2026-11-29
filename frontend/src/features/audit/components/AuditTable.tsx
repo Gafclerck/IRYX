@@ -60,7 +60,11 @@ export function AuditTable({
         <div className="grid flex-1 gap-3 sm:grid-cols-2">
           <label className="space-y-1.5 text-small font-semibold text-secondary">
             <span className="flex items-center gap-1.5">
-              <Search className="h-3.5 w-3.5 text-primary-text" strokeWidth={1.5} aria-hidden="true" />
+              <Search
+                className="h-3.5 w-3.5 text-primary-text"
+                strokeWidth={1.5}
+                aria-hidden="true"
+              />
               Rechercher dans le bloc courant
             </span>
             <Input
@@ -74,7 +78,11 @@ export function AuditTable({
 
           <label className="space-y-1.5 text-small font-semibold text-secondary">
             <span className="flex items-center gap-1.5">
-              <Filter className="h-3.5 w-3.5 text-primary-text" strokeWidth={1.5} aria-hidden="true" />
+              <Filter
+                className="h-3.5 w-3.5 text-primary-text"
+                strokeWidth={1.5}
+                aria-hidden="true"
+              />
               Filtrer par action
             </span>
             <select
@@ -160,7 +168,10 @@ export function AuditTable({
                     </Badge>
                   </td>
                   <td className="px-4 py-3 align-middle text-primary">
-                    <span className="break-all" data-testid={`audit-actor-${event.id}`}>
+                    <span
+                      className="break-all font-mono text-mono"
+                      data-testid={`audit-actor-${event.id}`}
+                    >
                       {event.actor_id ?? 'Système'}
                     </span>
                   </td>
@@ -169,9 +180,7 @@ export function AuditTable({
                       <span className="text-small font-semibold text-primary">
                         {event.target_type}
                       </span>
-                      <span className="font-mono text-mono text-secondary">
-                        {event.target_id}
-                      </span>
+                      <span className="font-mono text-mono text-secondary">{event.target_id}</span>
                     </div>
                   </td>
                   <td className="px-4 py-3 align-middle">

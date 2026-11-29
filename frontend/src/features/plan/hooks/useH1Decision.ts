@@ -64,6 +64,7 @@ export function useH1Decision({ caseId, runId }: UseH1DecisionOptions): UseH1Dec
             : { kind: 'validated', message: response.message ?? null },
         )
         void queryClient.invalidateQueries({ queryKey: queryKeys.run.byCase(caseId) })
+        void queryClient.invalidateQueries({ queryKey: queryKeys.plan.byCase(caseId) })
         void queryClient.invalidateQueries({ queryKey: queryKeys.cases.detail(caseId) })
         return true
       } catch (err) {
