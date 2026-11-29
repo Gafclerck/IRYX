@@ -10,9 +10,7 @@ import uuid
 from typing import Any
 
 import pytest
-from sqlalchemy import create_engine
-from sqlalchemy.orm import Session, sessionmaker
-from sqlalchemy.pool import StaticPool
+from sqlalchemy.orm import Session
 
 from iryx.analytics.models import (
     Finding,
@@ -25,30 +23,11 @@ from iryx.analytics.models import (
 from iryx.auth.models import Organization, User
 from iryx.cases.models import Case
 from iryx.core.exceptions import HallucinatedReferenceException, ValidationException
-from iryx.db.base import Base
 from iryx.gateway.models import ToolExecution, ToolExecutionStatus
 from iryx.orchestrator.verifier import (
     FindingVerifier,
     VerificationStatus,
 )
-
-
-@pytest.fixture
-def db_session() -> Session:
-    """In-memory SQLite session with all models created."""
-    engine = create_engine(
-        "sqlite:///:memory:",
-        connect_args={"check_same_thread": False},
-        poolclass=StaticPool,
-    )
-    Base.metadata.create_all(bind=engine)
-    session_factory = sessionmaker(bind=engine)
-    session = session_factory()
-    try:
-        yield session
-    finally:
-        session.close()
-        Base.metadata.drop_all(bind=engine)
 
 
 @pytest.fixture

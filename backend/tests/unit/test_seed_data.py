@@ -408,6 +408,7 @@ def test_seed_repairs_deactivated_user_altered_role_and_closed_case(
         assert case.created_by == admin.id
 
 
+@pytest.mark.slow
 def test_cli_module_runs_in_clean_subprocess_without_import_cycle(temp_dir: Path) -> None:
     db_path = temp_dir / "seed_cli.db"
     engine = create_engine(f"sqlite:///{db_path.as_posix()}")

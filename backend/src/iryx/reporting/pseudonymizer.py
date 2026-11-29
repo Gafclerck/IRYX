@@ -20,14 +20,10 @@ import re
 import threading
 import uuid
 from collections.abc import Callable
-from typing import Any
+from functools import lru_cache
+from typing import TYPE_CHECKING, Any
 
 from cryptography.fernet import Fernet, InvalidToken
-from presidio_analyzer import AnalyzerEngine, Pattern, PatternRecognizer, RecognizerRegistry
-from presidio_analyzer.nlp_engine import NlpEngineProvider
-from presidio_anonymizer import AnonymizerEngine
-from presidio_anonymizer.entities import OperatorConfig
-from presidio_anonymizer.operators import Operator, OperatorType
 
 from iryx.core.config import get_settings
 from iryx.reporting.schemas import (
@@ -35,6 +31,10 @@ from iryx.reporting.schemas import (
     PseudonymizeRequest,
     PseudonymizeResult,
 )
+
+if TYPE_CHECKING:
+    from presidio_analyzer import AnalyzerEngine, PatternRecognizer
+    from presidio_anonymizer import AnonymizerEngine
 
 __all__ = [
     "CasePseudonymStore",
@@ -48,14 +48,6 @@ SUPPORTED_ENTITY_TYPES: tuple[str, ...] = (
     "HOSTNAME",
     "USER_ACCOUNT",
     "EMAIL_ADDRESS",
-)
-
-# Presidio 2.2.35 (version plancher) n'expose ni ``add_anonymizer`` ni le paramètre
-# ``merge_entities_with_spaces``. Les détecter une fois permet de rester compatible
-# avec le plancher comme avec les versions récentes sans dupliquer le code.
-_HAS_ADD_ANONYMIZER = hasattr(AnonymizerEngine, "add_anonymizer")
-_ANONYMIZE_SUPPORTS_MERGE_SPACES = (
-    "merge_entities_with_spaces" in inspect.signature(AnonymizerEngine.anonymize).parameters
 )
 
 # --- Règles de détection déterministes ----------------------------------------------
@@ -358,28 +350,49 @@ class CasePseudonymStore:
 PseudonymResolver = Callable[[str, str], str]
 
 
-class _PseudonymizingOperator(Operator):
-    """Opérateur Presidio qui délègue chaque remplacement à un résolveur dédié."""
+@lru_cache(maxsize=1)
+def _get_anonymizer_runtime() -> tuple[type[AnonymizerEngine], type[Any], Any, bool, bool]:
+    """Charge Presidio Anonymizer à la demande et met en cache ses capacités."""
+    from presidio_anonymizer import AnonymizerEngine
+    from presidio_anonymizer.entities import OperatorConfig
+    from presidio_anonymizer.operators import Operator, OperatorType
 
-    def operate(self, text: str, params: dict[str, Any] | None = None) -> str:
-        resolver = (params or {}).get("resolver")
-        if not callable(resolver):
-            raise PseudonymStoreError("Résolveur de pseudonymisation absent.")
-        return resolver((params or {}).get("entity_type"), text)
+    class _PseudonymizingOperator(Operator):
+        """Opérateur Presidio qui délègue chaque remplacement à un résolveur dédié."""
 
-    def validate(self, params: dict[str, Any] | None = None) -> None:
-        if not callable((params or {}).get("resolver")):
-            raise PseudonymStoreError("Résolveur de pseudonymisation absent.")
+        def operate(self, text: str, params: dict[str, Any] | None = None) -> str:
+            resolver = (params or {}).get("resolver")
+            if not callable(resolver):
+                raise PseudonymStoreError("Résolveur de pseudonymisation absent.")
+            return resolver((params or {}).get("entity_type"), text)
 
-    def operator_name(self) -> str:
-        return "pseudonymize"
+        def validate(self, params: dict[str, Any] | None = None) -> None:
+            if not callable((params or {}).get("resolver")):
+                raise PseudonymStoreError("Résolveur de pseudonymisation absent.")
 
-    def operator_type(self) -> OperatorType:
-        return OperatorType.Anonymize
+        def operator_name(self) -> str:
+            return "pseudonymize"
+
+        def operator_type(self) -> OperatorType:
+            return OperatorType.Anonymize
+
+    has_add_anonymizer = hasattr(AnonymizerEngine, "add_anonymizer")
+    supports_merge_spaces = (
+        "merge_entities_with_spaces" in inspect.signature(AnonymizerEngine.anonymize).parameters
+    )
+    return (
+        AnonymizerEngine,
+        OperatorConfig,
+        _PseudonymizingOperator,
+        has_add_anonymizer,
+        supports_merge_spaces,
+    )
 
 
 def _build_recognizers() -> list[PatternRecognizer]:
     """Crée les quatre reconnaisseurs de motifs Presidio déterministes."""
+    from presidio_analyzer import Pattern, PatternRecognizer
+
     return [
         PatternRecognizer(
             supported_entity="IP_ADDRESS",
@@ -404,8 +417,12 @@ def _build_recognizers() -> list[PatternRecognizer]:
     ]
 
 
+@lru_cache(maxsize=1)
 def _build_analyzer() -> AnalyzerEngine:
-    """Construit un analyseur hors ligne avec le moteur NLP ``no_op`` de Presidio."""
+    """Construit et met en cache un analyseur hors ligne avec le moteur NLP ``no_op``."""
+    from presidio_analyzer import AnalyzerEngine, RecognizerRegistry
+    from presidio_analyzer.nlp_engine import NlpEngineProvider
+
     nlp_engine = NlpEngineProvider(
         nlp_configuration={
             "nlp_engine_name": "no_op",
@@ -441,9 +458,18 @@ class DeterministicPseudonymizer:
         self._secret_key = resolved_key
         self._stores: dict[str, CasePseudonymStore] = {}
         self._analyzer = _build_analyzer()
-        self._anonymizer = AnonymizerEngine()
-        if _HAS_ADD_ANONYMIZER:
-            self._anonymizer.add_anonymizer(_PseudonymizingOperator)
+        (
+            anonymizer_cls,
+            operator_config_cls,
+            operator_cls,
+            has_add_anonymizer,
+            supports_merge_spaces,
+        ) = _get_anonymizer_runtime()
+        self._operator_config_cls = operator_config_cls
+        self._supports_merge_spaces = supports_merge_spaces
+        self._anonymizer = anonymizer_cls()
+        if has_add_anonymizer:
+            self._anonymizer.add_anonymizer(operator_cls)
 
     def get_store(self, case_id: str | uuid.UUID) -> CasePseudonymStore:
         """Retourne (ou crée paresseusement) le magasin chiffré dédié à un dossier."""
@@ -558,7 +584,7 @@ class DeterministicPseudonymizer:
             return assigned[key]
 
         operators = {
-            entity_type: OperatorConfig("pseudonymize", {"resolver": resolver})
+            entity_type: self._operator_config_cls("pseudonymize", {"resolver": resolver})
             for entity_type in SUPPORTED_ENTITY_TYPES
         }
         anonymize_kwargs: dict[str, Any] = {
@@ -566,7 +592,7 @@ class DeterministicPseudonymizer:
             "analyzer_results": selected,
             "operators": operators,
         }
-        if _ANONYMIZE_SUPPORTS_MERGE_SPACES:
+        if self._supports_merge_spaces:
             anonymize_kwargs["merge_entities_with_spaces"] = False
         anonymized = self._anonymizer.anonymize(**anonymize_kwargs)
 

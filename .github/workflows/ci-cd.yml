@@ -54,7 +54,7 @@ jobs:
         run: bash -n backend/docker/entrypoint-api.sh
 
       - name: Run backend test suite (pytest)
-        run: uv run --directory backend pytest -q
+        run: uv run --directory backend pytest -n auto -q
 
   frontend-ci:
     name: Frontend CI (Typecheck, Lint, Build & Tests)

@@ -2,16 +2,13 @@
 
 import json
 import uuid
-from collections.abc import Generator
 from datetime import UTC, datetime
 from pathlib import Path
 from unittest.mock import AsyncMock, patch
 
 import pytest
 from pydantic import ValidationError
-from sqlalchemy import create_engine, event
-from sqlalchemy.orm import Session, sessionmaker
-from sqlalchemy.pool import StaticPool
+from sqlalchemy.orm import Session
 
 from iryx.analytics.models import Observation
 from iryx.auth.models import Organization
@@ -23,7 +20,6 @@ from iryx.core.exceptions import (
     ToolExecutionTimeoutException,
     ValidationException,
 )
-from iryx.db.base import Base
 from iryx.evidence.models import Evidence
 from iryx.gateway.base import ToolExecutionContext
 from iryx.gateway.models import ToolExecution, ToolExecutionStatus
@@ -47,28 +43,9 @@ def _confine_evidence_to_tmp_path(tmp_path: Path, monkeypatch: pytest.MonkeyPatc
 
 
 @pytest.fixture
-def db_session() -> Generator[Session, None, None]:
-    """Provide an in-memory SQLite session with foreign key enforcement."""
-    engine = create_engine(
-        "sqlite:///:memory:",
-        connect_args={"check_same_thread": False},
-        poolclass=StaticPool,
-    )
-
-    @event.listens_for(engine, "connect")
-    def set_sqlite_pragma(dbapi_connection, connection_record):
-        cursor = dbapi_connection.cursor()
-        cursor.execute("PRAGMA foreign_keys=ON")
-        cursor.close()
-
-    Base.metadata.create_all(bind=engine)
-    TestingSessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False)
-    session = TestingSessionLocal()
-    try:
-        yield session
-    finally:
-        session.close()
-        Base.metadata.drop_all(bind=engine)
+def db_session(fk_db_session: Session) -> Session:
+    """Use shared FK-enforced SQLite session."""
+    return fk_db_session
 
 
 @pytest.fixture

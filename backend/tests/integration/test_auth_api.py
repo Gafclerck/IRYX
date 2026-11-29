@@ -1,51 +1,20 @@
 """Integration tests for Authentication API endpoints."""
 
 import uuid
-from collections.abc import Generator
 from datetime import UTC, datetime, timedelta
 
 import jwt
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine, select
-from sqlalchemy.orm import Session, sessionmaker
-from sqlalchemy.pool import StaticPool
+from sqlalchemy import select
+from sqlalchemy.orm import Session
 
-from iryx.api.dependencies import get_db
 from iryx.audit.models import AuditEvent
 from iryx.auth.models import MembershipRole, RefreshToken, User
 from iryx.auth.schemas import UserCreate
 from iryx.auth.services import UserService
 from iryx.core.config import get_settings
 from iryx.core.security import create_access_token, decode_access_token, hash_refresh_token
-from iryx.db.base import Base
-from iryx.main import app
-
-
-@pytest.fixture
-def db_session() -> Generator[Session, None, None]:
-    """Provide an in-memory SQLite database session isolated for integration testing."""
-    engine = create_engine(
-        "sqlite:///:memory:",
-        connect_args={"check_same_thread": False},
-        poolclass=StaticPool,
-    )
-    Base.metadata.create_all(bind=engine)
-    TestingSessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False)
-    session = TestingSessionLocal()
-
-    # Override the database dependency in FastAPI application
-    def override_get_db() -> Generator[Session, None, None]:
-        yield session
-
-    app.dependency_overrides[get_db] = override_get_db
-
-    try:
-        yield session
-    finally:
-        app.dependency_overrides.pop(get_db, None)
-        session.close()
-        Base.metadata.drop_all(bind=engine)
 
 
 @pytest.fixture

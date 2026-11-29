@@ -1,41 +1,18 @@
 """Unit tests for Organization and Membership ORM models, constraints, and cascades."""
 
 import uuid
-from collections.abc import Generator
 
 import pytest
-from sqlalchemy import create_engine, event
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session, sessionmaker
-from sqlalchemy.pool import StaticPool
+from sqlalchemy.orm import Session
 
 from iryx.auth.models import Membership, MembershipRole, Organization, User
-from iryx.db.base import Base
 
 
 @pytest.fixture
-def db_session() -> Generator[Session, None, None]:
-    """Provide an in-memory SQLite session with foreign key enforcement."""
-    engine = create_engine(
-        "sqlite:///:memory:",
-        connect_args={"check_same_thread": False},
-        poolclass=StaticPool,
-    )
-
-    @event.listens_for(engine, "connect")
-    def set_sqlite_pragma(dbapi_connection, connection_record):
-        cursor = dbapi_connection.cursor()
-        cursor.execute("PRAGMA foreign_keys=ON")
-        cursor.close()
-
-    Base.metadata.create_all(bind=engine)
-    TestingSessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False)
-    session = TestingSessionLocal()
-    try:
-        yield session
-    finally:
-        session.close()
-        Base.metadata.drop_all(bind=engine)
+def db_session(fk_db_session: Session) -> Session:
+    """Use shared FK-enforced SQLite session."""
+    return fk_db_session
 
 
 def test_organization_model_nominal(db_session: Session) -> None:
