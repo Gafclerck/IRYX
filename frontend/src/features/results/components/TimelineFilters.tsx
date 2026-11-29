@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Filter, RotateCcw } from 'lucide-react'
-import { FILTER_REALIGNMENT_NOTE } from '../constants'
+import { Button } from '../../../components/ui/Button'
+import { Input } from '../../../components/ui/Input'
 import type { TimelineFilters } from '../types'
 
 export interface TimelineFiltersBarProps {
@@ -11,7 +12,7 @@ export interface TimelineFiltersBarProps {
   readonly onReset: () => void
 }
 
-/** Filtres transmis au serveur : source (source_id) et plage UTC (start_date/end_date). */
+/** Filtres transmis au serveur : source (evidence_id) et plage UTC (start_time/end_time). */
 export function TimelineFiltersBar({
   value,
   disabled = false,
@@ -33,76 +34,78 @@ export function TimelineFiltersBar({
   return (
     <form
       onSubmit={handleSubmit}
-      className="space-y-3 rounded-lg border border-deep bg-deep/10 p-4"
+      className="space-y-4 rounded-lg border border-subtle bg-surface p-4"
       aria-labelledby="timeline-filters-heading"
       data-testid="timeline-filters"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2
           id="timeline-filters-heading"
-          className="flex items-center gap-2 text-sm font-bold uppercase tracking-wide text-mist"
+          className="flex items-center gap-2 font-display text-h3 text-primary"
         >
-          <Filter className="h-4 w-4 text-cyan" aria-hidden="true" />
-          Filtres de la chronologie
+          <Filter className="h-4 w-4 text-primary-text" strokeWidth={1.5} aria-hidden="true" />
+          <span>Filtres de la chronologie</span>
         </h2>
-        <p className="text-xs text-teal">{FILTER_REALIGNMENT_NOTE}</p>
+        <span className="text-small text-secondary">Filtrage serveur en temps universel (UTC)</span>
       </div>
 
       <div className="grid gap-3 md:grid-cols-3">
-        <label className="space-y-1 text-xs text-teal">
+        <label className="space-y-1.5 text-small font-semibold text-secondary">
           <span>Source (identifiant)</span>
-          <input
+          <Input
             type="text"
             value={draft.sourceId}
             onChange={(event) => setDraft({ ...draft, sourceId: event.target.value })}
             disabled={disabled}
-            className="w-full rounded border border-deep bg-ink px-3 py-2 text-sm text-mist focus:outline-none focus:ring-2 focus:ring-cyan disabled:opacity-60"
+            placeholder="ex. evi-001"
             data-testid="timeline-source-filter"
           />
         </label>
-        <label className="space-y-1 text-xs text-teal">
+        <label className="space-y-1.5 text-small font-semibold text-secondary">
           <span>Début UTC</span>
-          <input
+          <Input
             type="datetime-local"
             value={draft.startDate}
             onChange={(event) => setDraft({ ...draft, startDate: event.target.value })}
             disabled={disabled}
-            className="w-full rounded border border-deep bg-ink px-3 py-2 font-mono text-sm text-mist focus:outline-none focus:ring-2 focus:ring-cyan disabled:opacity-60"
+            className="font-mono text-mono"
             data-testid="timeline-start-filter"
           />
         </label>
-        <label className="space-y-1 text-xs text-teal">
+        <label className="space-y-1.5 text-small font-semibold text-secondary">
           <span>Fin UTC</span>
-          <input
+          <Input
             type="datetime-local"
             value={draft.endDate}
             onChange={(event) => setDraft({ ...draft, endDate: event.target.value })}
             disabled={disabled}
-            className="w-full rounded border border-deep bg-ink px-3 py-2 font-mono text-sm text-mist focus:outline-none focus:ring-2 focus:ring-cyan disabled:opacity-60"
+            className="font-mono text-mono"
             data-testid="timeline-end-filter"
           />
         </label>
       </div>
 
       <div className="flex flex-wrap gap-3">
-        <button
+        <Button
           type="submit"
+          variant="primary"
+          size="sm"
           disabled={disabled || isFetching}
-          className="rounded border border-cyan bg-cyan px-4 py-2 text-sm font-bold text-ink hover:bg-cyan/80 focus:outline-none focus:ring-2 focus:ring-cyan disabled:cursor-not-allowed disabled:opacity-60"
           data-testid="timeline-apply-filters"
         >
           Appliquer les filtres
-        </button>
-        <button
+        </Button>
+        <Button
           type="button"
+          variant="outline"
+          size="sm"
           onClick={onReset}
           disabled={disabled || isFetching}
-          className="inline-flex items-center gap-1.5 rounded border border-teal bg-deep px-4 py-2 text-sm font-semibold text-mist hover:bg-deep/80 focus:outline-none focus:ring-2 focus:ring-cyan disabled:cursor-not-allowed disabled:opacity-60"
           data-testid="timeline-reset-filters"
         >
-          <RotateCcw className="h-4 w-4 text-cyan" aria-hidden="true" />
-          Réinitialiser les filtres
-        </button>
+          <RotateCcw className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
+          <span>Réinitialiser les filtres</span>
+        </Button>
       </div>
     </form>
   )

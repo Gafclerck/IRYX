@@ -9,13 +9,16 @@ import { RunPage } from '../pages/RunPage'
 import { ResultsPage } from '../pages/ResultsPage'
 import { ReportPage } from '../pages/ReportPage'
 import { ReviewPage } from '../pages/ReviewPage'
+import { AuditPage } from '../pages/AuditPage'
 import { AuthGuard } from '../features/auth/components/AuthGuard'
-import { AuthenticatedLayout } from '../components/layout/AuthenticatedLayout'
+import { RootRedirect } from '../features/auth/components/RootRedirect'
+import { AppShellLayout } from '../components/layout/AppShellLayout'
+import { CaseShellLayout } from '../components/layout/CaseShellLayout'
 
 export const router = createBrowserRouter([
   {
     path: '/',
-    element: <LoginPage />,
+    element: <RootRedirect />,
   },
   {
     path: '/login',
@@ -24,7 +27,7 @@ export const router = createBrowserRouter([
   {
     element: (
       <AuthGuard>
-        <AuthenticatedLayout />
+        <AppShellLayout />
       </AuthGuard>
     ),
     children: [
@@ -34,35 +37,45 @@ export const router = createBrowserRouter([
       },
       {
         path: '/cases/:caseId',
-        element: <CaseContextPage />,
-      },
-      {
-        path: '/cases/:caseId/evidence',
-        element: <EvidencePage />,
-      },
-      {
-        path: '/cases/:caseId/evidence/:evidenceId',
-        element: <EvidencePage />,
-      },
-      {
-        path: '/cases/:caseId/plan',
-        element: <PlanPage />,
-      },
-      {
-        path: '/cases/:caseId/run',
-        element: <RunPage />,
-      },
-      {
-        path: '/cases/:caseId/results',
-        element: <ResultsPage />,
-      },
-      {
-        path: '/cases/:caseId/review',
-        element: <ReviewPage />,
-      },
-      {
-        path: '/cases/:caseId/report',
-        element: <ReportPage />,
+        element: <CaseShellLayout />,
+        children: [
+          {
+            index: true,
+            element: <CaseContextPage />,
+          },
+          {
+            path: 'evidence',
+            element: <EvidencePage />,
+          },
+          {
+            path: 'evidence/:evidenceId',
+            element: <EvidencePage />,
+          },
+          {
+            path: 'plan',
+            element: <PlanPage />,
+          },
+          {
+            path: 'run',
+            element: <RunPage />,
+          },
+          {
+            path: 'results',
+            element: <ResultsPage />,
+          },
+          {
+            path: 'review',
+            element: <ReviewPage />,
+          },
+          {
+            path: 'report',
+            element: <ReportPage />,
+          },
+          {
+            path: 'audit',
+            element: <AuditPage />,
+          },
+        ],
       },
     ],
   },

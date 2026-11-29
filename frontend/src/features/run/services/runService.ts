@@ -1,6 +1,6 @@
 import { apiClient } from '../../../api/client'
 import { ADR0008_POLLING_DEFAULT_INTERVAL_SECONDS } from '../../plan/constants'
-import { CANCEL_REALIGNMENT_NOTE } from '../constants'
+import { CANCEL_UNAVAILABLE_NOTE } from '../constants'
 import type { InvestigationRunOut } from '../types'
 
 /**
@@ -123,9 +123,8 @@ export async function resumeInvestigation(
 }
 
 /**
- * Aucune route d'annulation n'est déclarée dans `openapi.json` (seule la reprise
- * existe). Aucune requête n'est donc émise : la demande reste « à réaligner ».
+ * Aucune route d'annulation n'est déclarée dans le contrat OpenAPI (seule la reprise existe).
  */
 export async function cancelInvestigation(): Promise<never> {
-  throw new RunApiError(CANCEL_REALIGNMENT_NOTE, 0)
+  throw new RunApiError(CANCEL_UNAVAILABLE_NOTE, 0)
 }

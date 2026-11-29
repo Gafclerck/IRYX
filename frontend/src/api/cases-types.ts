@@ -37,6 +37,13 @@ export interface CaseListResponse {
   has_more: boolean
 }
 
+export type CaseSortOption =
+  | 'updated_desc'
+  | 'created_desc'
+  | 'created_asc'
+  | 'title_asc'
+  | 'evidence_desc'
+
 /**
  * Paramètres de requête transmis pour la pagination et la recherche côté serveur.
  */
@@ -45,6 +52,8 @@ export interface GetCasesParams {
   limit?: number
   offset?: number
   search?: string
+  status?: CaseStatus | 'all'
+  sort?: CaseSortOption
 }
 
 /**

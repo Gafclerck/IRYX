@@ -34,9 +34,9 @@ function renderResultsPage(caseId = 'case-001') {
   )
 }
 
-describe('Story F4.6 - Chronologie unifiée des faits techniques', () => {
+describe('Story F4.6 / 14.1 - Chronologie unifiée des faits techniques', () => {
   let originalFetch: typeof globalThis.fetch
-  let observationRequests: URL[]
+  let timelineRequests: URL[]
   let timelineSimulation: string | null
 
   beforeEach(() => {
@@ -46,15 +46,15 @@ describe('Story F4.6 - Chronologie unifiée des faits techniques', () => {
     resetMockH1Decisions()
     resetMockRunSupervision()
 
-    observationRequests = []
+    timelineRequests = []
     timelineSimulation = null
     originalFetch = globalThis.fetch
     globalThis.fetch = ((input: RequestInfo | URL, init?: RequestInit) => {
       const captured = input instanceof Request ? input.clone() : new Request(input, init)
       const url = new URL(captured.url)
-      if (url.pathname.includes('/observations')) observationRequests.push(url)
+      if (/\/timeline$/.test(url.pathname)) timelineRequests.push(url)
 
-      if (timelineSimulation && url.pathname.includes('/observations')) {
+      if (timelineSimulation && /\/timeline$/.test(url.pathname)) {
         const headers = new Headers(captured.headers)
         headers.set('X-Simulation-Timeline', timelineSimulation)
         return originalFetch(new Request(captured, { headers }))
@@ -69,13 +69,13 @@ describe('Story F4.6 - Chronologie unifiée des faits techniques', () => {
     clearAccessToken()
   })
 
-  it('affiche un seul bloc de 100 événements UTC avec source désactivée et aucun stockage local', async () => {
+  it('affiche un seul bloc de 100 événements UTC avec 3 onglets et aucun stockage local', async () => {
     renderResultsPage()
 
     expect(await screen.findByTestId('timeline-list')).toBeInTheDocument()
     expect(screen.getAllByTestId('timeline-event-row')).toHaveLength(TIMELINE_PAGE_SIZE)
-    expect(screen.getAllByRole('tab')).toHaveLength(1)
-    expect(screen.getByRole('tab')).toHaveTextContent('Chronologie')
+    expect(screen.getAllByRole('tab')).toHaveLength(3)
+    expect(screen.getByTestId('results-tab-timeline')).toHaveTextContent('Chronologie')
 
     const firstDate = screen.getAllByTestId('timeline-event-date')[0]!
     expect(firstDate).toHaveClass('font-mono')
@@ -86,13 +86,13 @@ describe('Story F4.6 - Chronologie unifiée des faits techniques', () => {
     expect(screen.getAllByTestId('timeline-source-chip')[0]).toBeEnabled()
     expect(screen.getAllByTestId('timeline-event-open')[0]).toBeEnabled()
     expect(screen.getByTestId('source-panel-placeholder')).toHaveTextContent(
-      'Panneau « Source » actif',
+      'inspecter l’extrait brut dans le tiroir latéral',
     )
     expect(screen.queryByTestId('source-detail-drawer')).not.toBeInTheDocument()
 
-    expect(observationRequests).toHaveLength(1)
-    expect(observationRequests[0]!.searchParams.get('limit')).toBe('100')
-    expect(observationRequests[0]!.searchParams.get('offset')).toBe('0')
+    expect(timelineRequests).toHaveLength(1)
+    expect(timelineRequests[0]!.searchParams.get('limit')).toBe('100')
+    expect(timelineRequests[0]!.searchParams.get('offset')).toBe('0')
     expect(window.localStorage.length).toBe(0)
     expect(window.sessionStorage.length).toBe(0)
   })
@@ -110,17 +110,17 @@ describe('Story F4.6 - Chronologie unifiée des faits techniques', () => {
       expect(screen.getByTestId('timeline-page-label')).toHaveTextContent('Bloc 2'),
     )
     expect(screen.getAllByTestId('timeline-event-row')).toHaveLength(TIMELINE_PAGE_SIZE)
-    expect(observationRequests).toHaveLength(2)
-    expect(observationRequests[1]!.searchParams.get('limit')).toBe('100')
-    expect(observationRequests[1]!.searchParams.get('offset')).toBe('100')
-    expect(observationRequests.every((url) => url.searchParams.get('limit') === '100')).toBe(true)
+    expect(timelineRequests).toHaveLength(2)
+    expect(timelineRequests[1]!.searchParams.get('limit')).toBe('100')
+    expect(timelineRequests[1]!.searchParams.get('offset')).toBe('100')
+    expect(timelineRequests.every((url) => url.searchParams.get('limit') === '100')).toBe(true)
 
     await user.click(screen.getByTestId('timeline-previous-block'))
     await waitFor(() =>
       expect(screen.getByTestId('timeline-page-label')).toHaveTextContent('Bloc 1'),
     )
-    expect(observationRequests).toHaveLength(3)
-    expect(observationRequests[2]!.searchParams.get('offset')).toBe('0')
+    expect(timelineRequests).toHaveLength(3)
+    expect(timelineRequests[2]!.searchParams.get('offset')).toBe('0')
     expect(screen.getAllByTestId('timeline-event-row')).toHaveLength(TIMELINE_PAGE_SIZE)
   })
 
@@ -141,20 +141,19 @@ describe('Story F4.6 - Chronologie unifiée des faits techniques', () => {
     })
     await user.click(screen.getByTestId('timeline-apply-filters'))
 
-    await waitFor(() => expect(observationRequests).toHaveLength(2))
-    expect(observationRequests[1]!.searchParams.get('source_id')).toBe('evi-001')
-    expect(observationRequests[1]!.searchParams.get('start_date')).toBe('2026-11-20T09:00:00Z')
-    expect(observationRequests[1]!.searchParams.get('end_date')).toBe('2026-11-20T09:30:00Z')
-    expect(observationRequests[1]!.searchParams.get('offset')).toBe('0')
+    await waitFor(() => expect(timelineRequests).toHaveLength(2))
+    expect(timelineRequests[1]!.searchParams.get('evidence_id')).toBe('evi-001')
+    expect(timelineRequests[1]!.searchParams.get('start_time')).toBe('2026-11-20T09:00:00Z')
+    expect(timelineRequests[1]!.searchParams.get('end_time')).toBe('2026-11-20T09:30:00Z')
+    expect(timelineRequests[1]!.searchParams.get('offset')).toBe('0')
 
-    // La liste filtrée est revenue après la transition avant de changer de bloc.
     await waitFor(() => expect(screen.getByTestId('timeline-next-block')).toBeEnabled())
     await user.click(screen.getByTestId('timeline-next-block'))
-    await waitFor(() => expect(observationRequests).toHaveLength(3))
-    expect(observationRequests[2]!.searchParams.get('source_id')).toBe('evi-001')
-    expect(observationRequests[2]!.searchParams.get('start_date')).toBe('2026-11-20T09:00:00Z')
-    expect(observationRequests[2]!.searchParams.get('end_date')).toBe('2026-11-20T09:30:00Z')
-    expect(observationRequests[2]!.searchParams.get('offset')).toBe('100')
+    await waitFor(() => expect(timelineRequests).toHaveLength(3))
+    expect(timelineRequests[2]!.searchParams.get('evidence_id')).toBe('evi-001')
+    expect(timelineRequests[2]!.searchParams.get('start_time')).toBe('2026-11-20T09:00:00Z')
+    expect(timelineRequests[2]!.searchParams.get('end_time')).toBe('2026-11-20T09:30:00Z')
+    expect(timelineRequests[2]!.searchParams.get('offset')).toBe('100')
     expect(screen.getAllByTestId('timeline-event-row').length).toBeLessThanOrEqual(
       TIMELINE_PAGE_SIZE,
     )
@@ -182,8 +181,8 @@ describe('Story F4.6 - Chronologie unifiée des faits techniques', () => {
 
     await user.click(screen.getByTestId('timeline-retry-button'))
 
-    await waitFor(() => expect(observationRequests).toHaveLength(2))
-    expect(observationRequests[1]!.searchParams.get('offset')).toBe('0')
+    await waitFor(() => expect(timelineRequests).toHaveLength(2))
+    expect(timelineRequests[1]!.searchParams.get('offset')).toBe('0')
   })
 
   it('masque la chronologie en cas d’accès refusé (403)', async () => {
@@ -211,7 +210,7 @@ describe('Story F4.6 - Chronologie unifiée des faits techniques', () => {
     expect(await screen.findByTestId('timeline-list')).toBeInTheDocument()
   })
 
-  it('simule la route de détail d’observation pour le futur panneau Source (F4.7)', async () => {
+  it('simule la route de détail d’observation pour le panneau Source (F4.7)', async () => {
     const { data, response } = await apiClient.GET(
       '/api/v1/cases/{case_id}/observations/{observation_id}',
       {
@@ -240,6 +239,7 @@ describe('Story F4.6 - Chronologie unifiée des faits techniques', () => {
     const emptyResponse = () =>
       HttpResponse.json({
         items: [],
+        events: [],
         total: 0,
         total_items: 0,
         limit: TIMELINE_PAGE_SIZE,
@@ -248,7 +248,7 @@ describe('Story F4.6 - Chronologie unifiée des faits techniques', () => {
       })
 
     server.use(
-      http.get('*/api/v1/cases/:caseId/observations', () =>
+      http.get('*/api/v1/cases/:caseId/timeline', () =>
         deferResponse
           ? new Promise((resolve) => {
               deferred.release = () => resolve(emptyResponse())
@@ -260,7 +260,6 @@ describe('Story F4.6 - Chronologie unifiée des faits techniques', () => {
     renderResultsPage('case-timeline-empty')
     expect(await screen.findByTestId('timeline-empty-state')).toBeInTheDocument()
 
-    // La transition est pilotée par l'état de la requête, sans délai arbitraire.
     deferResponse = true
     await user.click(screen.getByTestId('timeline-empty-reset'))
     expect(await screen.findByTestId('timeline-loading')).toBeInTheDocument()

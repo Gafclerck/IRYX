@@ -1,21 +1,14 @@
 import { useNavigate } from 'react-router-dom'
+import { ArrowUpRight } from 'lucide-react'
 import type { CaseItem } from '../../../api/cases-types'
-import { formatUtcDateTime } from '../../../lib/date'
+import { UtcTimestamp } from '../../../components/common'
+import { Button } from '../../../components/ui'
 import { CasesStatusBadge } from './CasesStatusBadge'
 
 export interface CasesTableProps {
   readonly items: CaseItem[]
 }
 
-/**
- * Tableau récapitulatif paginé des dossiers d'investigation (Story F1.6).
- *
- * RÈGLES DE CONCEPTION :
- * 1. Affiche exclusivement les dossiers de la page courante (pagination serveur).
- * 2. Colonnes requises : Titre, Statut, Date de détection UTC, Nombre de preuves scellées.
- * 3. Navigation : le clic ou l'activation clavier sur une ligne oriente vers /cases/:caseId.
- * 4. Respect strict de la palette : texte principal mist, texte secondaire teal, bordures deep.
- */
 export function CasesTable({ items }: CasesTableProps) {
   const navigate = useNavigate()
 
@@ -31,9 +24,9 @@ export function CasesTable({ items }: CasesTableProps) {
   }
 
   return (
-    <div className="w-full overflow-x-auto rounded border border-deep bg-ink">
-      <table className="w-full text-left text-sm text-mist border-collapse" role="table">
-        <thead className="border-b border-deep bg-ink text-xs font-semibold uppercase text-teal">
+    <div className="w-full overflow-x-auto rounded-lg border border-subtle bg-surface">
+      <table className="w-full border-collapse text-left text-body text-primary" role="table">
+        <thead className="border-b border-subtle bg-canvas text-small font-semibold uppercase tracking-wider text-secondary">
           <tr>
             <th scope="col" className="px-4 py-3">
               Titre du dossier
@@ -47,9 +40,12 @@ export function CasesTable({ items }: CasesTableProps) {
             <th scope="col" className="px-4 py-3 text-right">
               Preuves scellées
             </th>
+            <th scope="col" className="px-4 py-3 text-right">
+              Action
+            </th>
           </tr>
         </thead>
-        <tbody className="divide-y divide-deep bg-ink" data-testid="cases-table-body">
+        <tbody className="divide-y divide-subtle bg-surface" data-testid="cases-table-body">
           {items.map((c) => (
             <tr
               key={c.id}
@@ -58,25 +54,42 @@ export function CasesTable({ items }: CasesTableProps) {
               tabIndex={0}
               role="row"
               aria-label={`Dossier ${c.title}`}
-              className="cursor-pointer transition-colors hover:bg-deep/20 focus:bg-deep/20 focus:outline-none focus:ring-1 focus:ring-cyan"
+              className="cursor-pointer transition-colors duration-fast hover:bg-raised focus-visible:bg-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-text"
               data-testid={`case-row-${c.id}`}
             >
-              <td className="px-4 py-3 font-medium text-mist">
-                <div className="flex flex-col">
+              <td className="px-4 py-3 font-semibold text-primary">
+                <div className="flex flex-col gap-0.5">
                   <span>{c.title}</span>
                   {c.description && (
-                    <span className="text-xs text-teal line-clamp-1">{c.description}</span>
+                    <span className="line-clamp-1 text-small font-normal text-secondary">
+                      {c.description}
+                    </span>
                   )}
                 </div>
               </td>
-              <td className="px-4 py-3 whitespace-nowrap">
-                <CasesStatusBadge status={c.status} />
+              <td className="whitespace-nowrap px-4 py-3">
+                <CasesStatusBadge status={c.status} uppercase />
               </td>
-              <td className="px-4 py-3 whitespace-nowrap text-xs text-teal font-mono">
-                {formatUtcDateTime(c.created_at)}
+              <td className="whitespace-nowrap px-4 py-3">
+                <UtcTimestamp value={c.created_at} />
               </td>
-              <td className="px-4 py-3 whitespace-nowrap text-right text-xs font-mono text-mist">
+              <td className="whitespace-nowrap px-4 py-3 text-right font-mono text-mono text-primary">
                 <span data-testid={`case-evidence-count-${c.id}`}>{c.evidence_count}</span>
+              </td>
+              <td className="whitespace-nowrap px-4 py-3 text-right">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    navigate(`/cases/${c.id}`)
+                  }}
+                  aria-label={`Ouvrir ${c.title}`}
+                  data-testid={`open-case-${c.id}`}
+                >
+                  <span>Ouvrir</span>
+                  <ArrowUpRight className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
+                </Button>
               </td>
             </tr>
           ))}

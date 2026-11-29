@@ -1,11 +1,23 @@
 import { useEffect, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { AlertCircle, FolderPlus, Loader2, RefreshCw, X } from 'lucide-react'
+import { AlertCircle, AlertOctagon, FolderPlus, Loader2, RefreshCw } from 'lucide-react'
 import { createCaseSchema, type CreateCaseFormValues } from '../schemas/createCaseSchema'
 import { useCreateCase } from '../hooks/useCreateCase'
 import { INCIDENT_TYPE_OPTIONS, type CreateCaseResponse } from '../../../api/cases-types'
 import { CaseCreationError } from '../../../api/cases'
+import { useActiveOrganization } from '../../../components/layout/organization-context'
+import {
+  Button,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  Input,
+  Textarea,
+} from '../../../components/ui'
 
 export interface CreateCaseModalProps {
   readonly isOpen: boolean
@@ -13,19 +25,8 @@ export interface CreateCaseModalProps {
   readonly onSuccess: (createdCase: CreateCaseResponse) => void
 }
 
-/**
- * Modale de création d'un nouveau dossier d'investigation (Story F1.7).
- *
- * RÈGLES DE CONCEPTION :
- * 1. Validation Zod avant envoi, tous les messages formulés en français.
- * 2. Focus placé sur le champ titre à l'ouverture, date courante UTC pré-remplie.
- * 3. En cas d'erreur serveur (400, 403, 5xx ou réseau) : modale maintenue ouverte,
- *    textes saisis strictement conservés en mémoire vive (NFR-ERR-02).
- * 4. Erreur 5xx ou réseau : affichage explicite avec bouton « Réessayer ».
- * 5. Respect absolu de la palette stricte à cinq couleurs, aucune couleur en dur.
- * 6. Aucune écriture dans localStorage ni sessionStorage.
- */
 export function CreateCaseModal({ isOpen, onClose, onSuccess }: CreateCaseModalProps) {
+  const { activeOrgId } = useActiveOrganization()
   const [serverError, setServerError] = useState<{
     message: string
     isRetryable: boolean
@@ -50,7 +51,6 @@ export function CreateCaseModal({ isOpen, onClose, onSuccess }: CreateCaseModalP
     },
   })
 
-  // Réinitialisation et positionnement du focus à l'ouverture de la modale
   useEffect(() => {
     if (isOpen) {
       setServerError(null)
@@ -69,12 +69,8 @@ export function CreateCaseModal({ isOpen, onClose, onSuccess }: CreateCaseModalP
     }
   }, [isOpen, reset, setFocus])
 
-  const createCaseMutation = useCreateCase()
+  const createCaseMutation = useCreateCase({ orgId: activeOrgId })
   const isPending = isSubmitting || createCaseMutation.isPending
-
-  if (!isOpen) {
-    return null
-  }
 
   const onSubmit = async (values: CreateCaseFormValues) => {
     setServerError(null)
@@ -113,138 +109,144 @@ export function CreateCaseModal({ isOpen, onClose, onSuccess }: CreateCaseModalP
   }
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="create-case-modal-title"
-      data-testid="create-case-modal"
+    <Dialog
+      open={isOpen}
+      onOpenChange={(open) => {
+        if (!open && !isPending) {
+          onClose()
+        }
+      }}
     >
-      <div className="relative w-full max-w-2xl rounded border border-deep bg-ink p-6 shadow-2xl space-y-5 text-mist">
-        {/* En-tête de la modale */}
-        <div className="flex items-center justify-between border-b border-deep pb-4">
-          <div className="flex items-center gap-2">
-            <FolderPlus className="w-5 h-5 text-cyan" aria-hidden="true" />
-            <h2
-              id="create-case-modal-title"
-              className="text-lg font-bold text-mist"
-              data-testid="create-case-modal-title"
+      <DialogContent
+        className="max-w-2xl border-subtle bg-surface"
+        data-testid="create-case-modal"
+        hideCloseButton
+      >
+        <DialogHeader className="border-b border-subtle pb-4">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5">
+              <FolderPlus className="h-5 w-5 text-primary-text" strokeWidth={1.5} aria-hidden="true" />
+              <DialogTitle
+                id="create-case-modal-title"
+                data-testid="create-case-modal-title"
+              >
+                Nouveau dossier d'investigation
+              </DialogTitle>
+            </div>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={onClose}
+              disabled={isPending}
+              aria-label="Fermer la modale"
+              data-testid="create-case-close-button"
             >
-              Nouveau dossier d'investigation
-            </h2>
+              Fermer
+            </Button>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            disabled={isPending}
-            className="rounded p-1 text-teal hover:text-mist hover:bg-deep focus:outline-none focus:ring-2 focus:ring-cyan disabled:cursor-not-allowed"
-            aria-label="Fermer la modale"
-            data-testid="create-case-close-button"
-          >
-            <X className="w-5 h-5" aria-hidden="true" />
-          </button>
-        </div>
+          <DialogDescription>
+            Renseignez les éléments initiaux de cadrage de l'incident forensique.
+          </DialogDescription>
+        </DialogHeader>
 
-        {/* Bannière d'erreur serveur ou réseau */}
         {serverError && (
           <div
             role="alert"
-            className="flex items-center justify-between gap-3 p-3 rounded bg-cyan text-ink text-sm font-medium"
+            className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-critical bg-canvas p-3 text-body text-primary"
             data-testid="create-case-server-error"
           >
-            <div className="flex items-center gap-2">
-              <AlertCircle className="w-5 h-5 flex-shrink-0" aria-hidden="true" />
+            <div className="flex items-start gap-2">
+              <AlertOctagon
+                className="mt-0.5 h-5 w-5 shrink-0 text-critical"
+                strokeWidth={1.5}
+                aria-hidden="true"
+              />
               <div>
-                <span className="font-bold">ÉCHEC : </span>
+                <span className="font-bold uppercase tracking-wide">ÉCHEC : </span>
                 <span>{serverError.message}</span>
               </div>
             </div>
             {serverError.isRetryable && (
-              <button
-                type="button"
+              <Button
+                variant="outline"
+                size="sm"
                 onClick={handleSubmit(onSubmit)}
                 disabled={isPending}
-                className="inline-flex items-center gap-1 px-3 py-1 bg-ink text-cyan text-xs font-semibold rounded border border-cyan hover:bg-deep focus:outline-none focus:ring-2 focus:ring-cyan disabled:cursor-not-allowed flex-shrink-0"
                 data-testid="create-case-retry-button"
               >
-                <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
+                <RefreshCw className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
                 <span>Réessayer</span>
-              </button>
+              </Button>
             )}
           </div>
         )}
 
-        {/* Formulaire de création */}
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
-          {/* Champ : Titre du dossier */}
-          <div>
+          <div className="space-y-1.5">
             <label
               htmlFor="create-case-title"
-              className="block text-xs font-semibold uppercase tracking-wide text-mist mb-1"
+              className="block text-small font-semibold uppercase tracking-wide text-primary"
             >
               Titre du dossier *
             </label>
-            <input
+            <Input
               id="create-case-title"
               type="text"
               disabled={isPending}
               aria-invalid={errors.title ? 'true' : 'false'}
               aria-describedby={errors.title ? 'create-case-title-error' : undefined}
               placeholder="ex. Incident Ransomware sur serveurs de fichiers"
-              className="w-full px-3 py-2 bg-ink border border-deep rounded text-mist placeholder-teal focus:outline-none focus:ring-2 focus:ring-cyan focus:border-cyan disabled:bg-deep disabled:text-teal disabled:cursor-not-allowed text-sm"
               {...register('title')}
             />
             {errors.title && (
               <p
                 id="create-case-title-error"
-                className="mt-1 text-xs text-cyan flex items-center gap-1"
+                className="mt-1 flex items-center gap-1.5 rounded-sm border border-critical/60 bg-canvas px-2.5 py-1 text-small text-primary"
                 role="alert"
                 data-testid="create-case-title-error"
               >
-                <AlertCircle className="w-3.5 h-3.5 flex-shrink-0" aria-hidden="true" />
+                <AlertCircle className="h-3.5 w-3.5 shrink-0 text-critical" strokeWidth={1.5} aria-hidden="true" />
                 <span>{errors.title.message}</span>
               </p>
             )}
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {/* Champ : Date de l'incident (UTC) */}
-            <div>
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <div className="space-y-1.5">
               <label
                 htmlFor="create-case-incident-date"
-                className="block text-xs font-semibold uppercase tracking-wide text-mist mb-1"
+                className="block text-small font-semibold uppercase tracking-wide text-primary"
               >
                 Date de l'incident (UTC) *
               </label>
-              <input
+              <Input
                 id="create-case-incident-date"
                 type="datetime-local"
                 disabled={isPending}
+                className="font-mono"
                 aria-invalid={errors.incident_date ? 'true' : 'false'}
                 aria-describedby={
                   errors.incident_date ? 'create-case-incident-date-error' : undefined
                 }
-                className="w-full px-3 py-2 bg-ink border border-deep rounded text-mist focus:outline-none focus:ring-2 focus:ring-cyan focus:border-cyan disabled:bg-deep disabled:text-teal disabled:cursor-not-allowed text-sm"
                 {...register('incident_date')}
               />
               {errors.incident_date && (
                 <p
                   id="create-case-incident-date-error"
-                  className="mt-1 text-xs text-cyan flex items-center gap-1"
+                  className="mt-1 flex items-center gap-1.5 rounded-sm border border-critical/60 bg-canvas px-2.5 py-1 text-small text-primary"
                   role="alert"
                   data-testid="create-case-incident-date-error"
                 >
-                  <AlertCircle className="w-3.5 h-3.5 flex-shrink-0" aria-hidden="true" />
+                  <AlertCircle className="h-3.5 w-3.5 shrink-0 text-critical" strokeWidth={1.5} aria-hidden="true" />
                   <span>{errors.incident_date.message}</span>
                 </p>
               )}
             </div>
 
-            {/* Champ : Type d'incident (liste contrôlée) */}
-            <div>
+            <div className="space-y-1.5">
               <label
                 htmlFor="create-case-incident-type"
-                className="block text-xs font-semibold uppercase tracking-wide text-mist mb-1"
+                className="block text-small font-semibold uppercase tracking-wide text-primary"
               >
                 Type d'incident *
               </label>
@@ -255,7 +257,7 @@ export function CreateCaseModal({ isOpen, onClose, onSuccess }: CreateCaseModalP
                 aria-describedby={
                   errors.incident_type ? 'create-case-incident-type-error' : undefined
                 }
-                className="w-full px-3 py-2 bg-ink border border-deep rounded text-mist focus:outline-none focus:ring-2 focus:ring-cyan focus:border-cyan disabled:bg-deep disabled:text-teal disabled:cursor-not-allowed text-sm"
+                className="flex h-9 w-full rounded-md border border-control bg-surface px-3 py-2 text-body text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-text focus-visible:ring-offset-2 focus-visible:ring-offset-canvas disabled:cursor-not-allowed disabled:bg-raised disabled:text-secondary"
                 {...register('incident_type')}
               >
                 {INCIDENT_TYPE_OPTIONS.map((option) => (
@@ -267,26 +269,25 @@ export function CreateCaseModal({ isOpen, onClose, onSuccess }: CreateCaseModalP
               {errors.incident_type && (
                 <p
                   id="create-case-incident-type-error"
-                  className="mt-1 text-xs text-cyan flex items-center gap-1"
+                  className="mt-1 flex items-center gap-1.5 rounded-sm border border-critical/60 bg-canvas px-2.5 py-1 text-small text-primary"
                   role="alert"
                   data-testid="create-case-incident-type-error"
                 >
-                  <AlertCircle className="w-3.5 h-3.5 flex-shrink-0" aria-hidden="true" />
+                  <AlertCircle className="h-3.5 w-3.5 shrink-0 text-critical" strokeWidth={1.5} aria-hidden="true" />
                   <span>{errors.incident_type.message}</span>
                 </p>
               )}
             </div>
           </div>
 
-          {/* Champ : Systèmes concernés */}
-          <div>
+          <div className="space-y-1.5">
             <label
               htmlFor="create-case-affected-systems"
-              className="block text-xs font-semibold uppercase tracking-wide text-mist mb-1"
+              className="block text-small font-semibold uppercase tracking-wide text-primary"
             >
               Systèmes concernés *
             </label>
-            <input
+            <Input
               id="create-case-affected-systems"
               type="text"
               disabled={isPending}
@@ -295,82 +296,78 @@ export function CreateCaseModal({ isOpen, onClose, onSuccess }: CreateCaseModalP
                 errors.affected_systems ? 'create-case-affected-systems-error' : undefined
               }
               placeholder="ex. Active Directory DS, Serveurs de fichiers, Postes VIP"
-              className="w-full px-3 py-2 bg-ink border border-deep rounded text-mist placeholder-teal focus:outline-none focus:ring-2 focus:ring-cyan focus:border-cyan disabled:bg-deep disabled:text-teal disabled:cursor-not-allowed text-sm"
               {...register('affected_systems')}
             />
             {errors.affected_systems && (
               <p
                 id="create-case-affected-systems-error"
-                className="mt-1 text-xs text-cyan flex items-center gap-1"
+                className="mt-1 flex items-center gap-1.5 rounded-sm border border-critical/60 bg-canvas px-2.5 py-1 text-small text-primary"
                 role="alert"
                 data-testid="create-case-affected-systems-error"
               >
-                <AlertCircle className="w-3.5 h-3.5 flex-shrink-0" aria-hidden="true" />
+                <AlertCircle className="h-3.5 w-3.5 shrink-0 text-critical" strokeWidth={1.5} aria-hidden="true" />
                 <span>{errors.affected_systems.message}</span>
               </p>
             )}
           </div>
 
-          {/* Champ : Description factuelle */}
-          <div>
+          <div className="space-y-1.5">
             <label
               htmlFor="create-case-description"
-              className="block text-xs font-semibold uppercase tracking-wide text-mist mb-1"
+              className="block text-small font-semibold uppercase tracking-wide text-primary"
             >
               Description factuelle *
             </label>
-            <textarea
+            <Textarea
               id="create-case-description"
               rows={4}
               disabled={isPending}
               aria-invalid={errors.description ? 'true' : 'false'}
               aria-describedby={errors.description ? 'create-case-description-error' : undefined}
               placeholder="Décrivez les premiers faits constatés, l'étendue de la compromission et les actions immédiates entreprises..."
-              className="w-full px-3 py-2 bg-ink border border-deep rounded text-mist placeholder-teal focus:outline-none focus:ring-2 focus:ring-cyan focus:border-cyan disabled:bg-deep disabled:text-teal disabled:cursor-not-allowed text-sm resize-none"
+              className="resize-none"
               {...register('description')}
             />
             {errors.description && (
               <p
                 id="create-case-description-error"
-                className="mt-1 text-xs text-cyan flex items-center gap-1"
+                className="mt-1 flex items-center gap-1.5 rounded-sm border border-critical/60 bg-canvas px-2.5 py-1 text-small text-primary"
                 role="alert"
                 data-testid="create-case-description-error"
               >
-                <AlertCircle className="w-3.5 h-3.5 flex-shrink-0" aria-hidden="true" />
+                <AlertCircle className="h-3.5 w-3.5 shrink-0 text-critical" strokeWidth={1.5} aria-hidden="true" />
                 <span>{errors.description.message}</span>
               </p>
             )}
           </div>
 
-          {/* Barre d'actions */}
-          <div className="flex items-center justify-end gap-3 pt-3 border-t border-deep">
-            <button
-              type="button"
+          <DialogFooter className="border-t border-subtle pt-4">
+            <Button
+              variant="outline"
               onClick={onClose}
               disabled={isPending}
-              className="px-4 py-2 border border-deep text-mist hover:bg-deep focus:outline-none focus:ring-2 focus:ring-cyan text-sm font-medium rounded disabled:text-teal disabled:cursor-not-allowed"
               data-testid="create-case-cancel-button"
             >
               Annuler
-            </button>
-            <button
+            </Button>
+            <Button
               type="submit"
+              variant="primary"
               disabled={isPending}
-              className="inline-flex items-center gap-2 px-4 py-2 bg-cyan text-ink hover:bg-mist focus:outline-none focus:ring-2 focus:ring-cyan text-sm font-semibold rounded disabled:bg-deep disabled:text-teal disabled:cursor-not-allowed"
               data-testid="create-case-submit-button"
             >
               {isPending ? (
                 <>
-                  <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+                  <Loader2 className="h-4 w-4 animate-spin" strokeWidth={1.5} aria-hidden="true" />
                   <span>Création en cours...</span>
                 </>
               ) : (
                 <span>Créer le dossier</span>
               )}
-            </button>
-          </div>
+            </Button>
+          </DialogFooter>
         </form>
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   )
 }

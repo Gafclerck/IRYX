@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { queryKeys } from '../../../app/queryKeys'
 import { TIMELINE_PAGE_SIZE } from '../constants'
 import { getTimelineBlock, TimelineApiError } from '../services/timelineService'
 import {
   EMPTY_TIMELINE_FILTERS,
-  type ObservationListResponse,
   type TimelineEntry,
   type TimelineFilters,
+  type TimelineListResponse,
   type TimelineViewState,
 } from '../types'
 import { buildTimelineEntries } from '../utils/timelineEntry'
@@ -15,15 +17,9 @@ export interface UseTimelineOptions {
   readonly enabled?: boolean
 }
 
-interface TimelineQuery {
-  readonly caseId: string
-  readonly filters: TimelineFilters
-  readonly page: number
-}
-
 export interface UseTimelineReturn {
   readonly state: TimelineViewState
-  readonly block: ObservationListResponse | null
+  readonly block: TimelineListResponse | null
   readonly entries: readonly TimelineEntry[]
   readonly errorMessage: string | null
   readonly isFetching: boolean
@@ -38,101 +34,95 @@ export interface UseTimelineReturn {
 }
 
 /**
- * Chronologie unifiée par pagination serveur stricte (Story F4.6, DP-01).
- *
- * RÈGLES DE CONCEPTION :
- * 1. Une seule requête par bloc de 100 événements ; le bloc précédent est
- *    remplacé, jamais accumulé.
- * 2. Les filtres sont transmis au serveur et maintenus lors des changements de bloc.
- * 3. Aucune écriture dans localStorage ni sessionStorage ; aucune mutation.
- * 4. Aucune scrutation : la chronologie est une consultation ponctuelle, sans
- *    rapport avec le polling asynchrone de l'ADR-0008.
+ * Chronologie unifiée par pagination serveur stricte sous TanStack Query (Story 14.1, DP-01).
+ * Un seul bloc de 100 événements est conservé à la fois ; les filtres sont transmis au serveur
+ * et maintenus lors des changements de bloc et des changements d'onglets.
  */
 export function useTimeline({ caseId, enabled = true }: UseTimelineOptions): UseTimelineReturn {
-  const [query, setQuery] = useState<TimelineQuery>({
-    caseId,
-    filters: EMPTY_TIMELINE_FILTERS,
-    page: 1,
-  })
-  const [block, setBlock] = useState<ObservationListResponse | null>(null)
-  const [state, setState] = useState<TimelineViewState>('loading')
-  const [errorMessage, setErrorMessage] = useState<string | null>(null)
-  const [isFetching, setIsFetching] = useState(false)
-  const [reloadToken, setReloadToken] = useState(0)
-  const requestIdRef = useRef(0)
+  const [filters, setFilters] = useState<TimelineFilters>(EMPTY_TIMELINE_FILTERS)
+  const [page, setPage] = useState(1)
+  const prevCaseIdRef = useRef(caseId)
 
   useEffect(() => {
-    setQuery((current) =>
-      current.caseId === caseId ? current : { caseId, filters: EMPTY_TIMELINE_FILTERS, page: 1 },
-    )
+    if (prevCaseIdRef.current !== caseId) {
+      prevCaseIdRef.current = caseId
+      setFilters(EMPTY_TIMELINE_FILTERS)
+      setPage(1)
+    }
   }, [caseId])
 
-  useEffect(() => {
-    if (!enabled || !caseId || query.caseId !== caseId) return
+  const offset = (page - 1) * TIMELINE_PAGE_SIZE
+  const isQueryEnabled = Boolean(enabled && caseId)
 
-    const requestId = ++requestIdRef.current
-    let active = true
+  const query = useQuery<TimelineListResponse, TimelineApiError | Error>({
+    queryKey: queryKeys.results.timeline(caseId, {
+      limit: TIMELINE_PAGE_SIZE,
+      offset,
+      sourceId: filters.sourceId,
+      startDate: filters.startDate,
+      endDate: filters.endDate,
+    }),
+    queryFn: () => getTimelineBlock({ caseId, offset, filters }),
+    enabled: isQueryEnabled,
+    retry: false,
+    staleTime: 0,
+  })
 
-    setState('loading')
-    setIsFetching(true)
-    setErrorMessage(null)
+  const { refetch: queryRefetch } = query
 
-    getTimelineBlock({
-      caseId,
-      offset: (query.page - 1) * TIMELINE_PAGE_SIZE,
-      filters: query.filters,
-    })
-      .then((response) => {
-        if (!active || requestId !== requestIdRef.current) return
-        setBlock(response)
-        setState(response.items.length === 0 ? 'empty' : 'success')
-      })
-      .catch((err: unknown) => {
-        if (!active || requestId !== requestIdRef.current) return
-        const failure = err as TimelineApiError
-        setBlock(null)
-        setState(failure.status === 403 ? 'forbidden' : 'error')
-        setErrorMessage(failure.message ?? 'Échec de la récupération de la chronologie.')
-      })
-      .finally(() => {
-        if (active && requestId === requestIdRef.current) setIsFetching(false)
-      })
+  const block = query.data ?? null
+  const rawItems = useMemo(() => block?.items ?? block?.events ?? [], [block])
+  const entries = useMemo(() => buildTimelineEntries(rawItems), [rawItems])
 
-    return () => {
-      active = false
+  const apiError = query.error as TimelineApiError | null
+  const state: TimelineViewState = useMemo(() => {
+    if (!isQueryEnabled || query.isPending || query.isFetching) return 'loading'
+    if (query.isError) {
+      return apiError?.status === 403 ? 'forbidden' : 'error'
     }
-  }, [caseId, enabled, query, reloadToken])
+    if (!block || rawItems.length === 0) return 'empty'
+    return 'success'
+  }, [apiError?.status, block, isQueryEnabled, query.isError, query.isFetching, query.isPending, rawItems.length])
 
-  const entries = useMemo(() => (block ? buildTimelineEntries(block.items) : []), [block])
+  const errorMessage = query.isError
+    ? (apiError?.message ?? 'Échec de la récupération de la chronologie.')
+    : null
 
-  const applyFilters = useCallback((filters: TimelineFilters) => {
-    setQuery((current) => ({ ...current, filters, page: 1 }))
+  const applyFilters = useCallback((nextFilters: TimelineFilters) => {
+    setFilters(nextFilters)
+    setPage(1)
   }, [])
 
   const resetFilters = useCallback(() => {
-    setQuery((current) => ({ ...current, filters: EMPTY_TIMELINE_FILTERS, page: 1 }))
-  }, [])
+    const alreadyEmpty =
+      page === 1 && !filters.sourceId && !filters.startDate && !filters.endDate
+    setFilters(EMPTY_TIMELINE_FILTERS)
+    setPage(1)
+    if (alreadyEmpty) {
+      void queryRefetch()
+    }
+  }, [filters.endDate, filters.sourceId, filters.startDate, page, queryRefetch])
 
   const goToNextBlock = useCallback(() => {
-    setQuery((current) => ({ ...current, page: current.page + 1 }))
+    setPage((current) => current + 1)
   }, [])
 
   const goToPreviousBlock = useCallback(() => {
-    setQuery((current) => ({ ...current, page: Math.max(1, current.page - 1) }))
+    setPage((current) => Math.max(1, current - 1))
   }, [])
 
   const refetch = useCallback(() => {
-    setReloadToken((value) => value + 1)
-  }, [])
+    void queryRefetch()
+  }, [queryRefetch])
 
   return {
     state,
     block,
     entries,
     errorMessage,
-    isFetching,
-    filters: query.filters,
-    page: query.page,
+    isFetching: query.isFetching,
+    filters,
+    page,
     hasMore: block?.has_more ?? false,
     applyFilters,
     resetFilters,

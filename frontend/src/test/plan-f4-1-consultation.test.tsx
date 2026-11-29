@@ -66,7 +66,7 @@ describe('Story F4.1 - Consultation du plan proposé par le Planner', () => {
     expect(screen.getByTestId('plan-step-objective-1')).toHaveTextContent(
       /événements d’authentification/,
     )
-    expect(screen.getByTestId('plan-step-agent-1')).toHaveTextContent('à réaligner')
+    expect(screen.getByTestId('plan-step-agent-1')).toHaveTextContent(/Agent/)
     expect(screen.getByTestId('plan-step-tool-1')).toHaveTextContent('Analyseur EVTX')
     expect(screen.getByTestId('plan-step-evidence-1')).toHaveTextContent('evi-001')
     expect(screen.getByTestId('plan-step-number-3')).toHaveTextContent('3')

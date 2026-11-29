@@ -1,10 +1,13 @@
 import { apiClient } from '../../../api/client'
+import type { components } from '../../../api/schema'
 import type {
   EvidenceListResponse,
   EvidenceIngestionStatusResponse,
   EvidenceDetail,
 } from '../types'
 import { ADR0008_POLLING_DEFAULT_INTERVAL_SECONDS } from '../constants'
+
+export type LaunchInvestigationResponse = components['schemas']['InvestigationRunOut']
 
 /**
  * Erreur spécifique liée à l'inventaire et au suivi des preuves.
@@ -157,4 +160,37 @@ export async function getEvidenceDetail(
   }
 
   return data as EvidenceDetail
+}
+
+/**
+ * Déclenche une nouvelle session d'investigation IA sur le dossier (Story 13.1).
+ * Route cible : POST /api/v1/cases/{case_id}/investigations
+ * Contrat : openapi.json (create_investigation_api_v1_cases__case_id__investigations_post)
+ */
+export async function launchInvestigation(caseId: string): Promise<LaunchInvestigationResponse> {
+  const { data, response, error } = await apiClient.POST('/api/v1/cases/{case_id}/investigations', {
+    params: {
+      path: { case_id: caseId },
+    },
+  })
+
+  if (response.status === 401) {
+    throw new EvidenceApiError("Session expirée lors du lancement de l'analyse.", 401)
+  }
+
+  if (response.status === 403) {
+    throw new EvidenceApiError(
+      "Accès refusé. Vous n'avez pas l'autorisation de lancer une analyse sur ce dossier.",
+      403,
+    )
+  }
+
+  if (!response.ok || error || !data) {
+    const detail =
+      (error as { detail?: string })?.detail ||
+      "Échec du lancement de l'analyse forensique. Veuillez réessayer."
+    throw new EvidenceApiError(detail, response.status || 500)
+  }
+
+  return data
 }

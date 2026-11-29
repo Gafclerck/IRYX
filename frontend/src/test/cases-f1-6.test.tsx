@@ -70,7 +70,7 @@ describe('Story F1.6 : Consultation paginée et recherche des dossiers (E2, open
     it('affiche le titre de la section, la barre de recherche et le tableau avec les colonnes requises', async () => {
       renderCasesPage()
 
-      expect(screen.getByRole('heading', { name: "Dossiers d'investigation" })).toBeInTheDocument()
+      expect(screen.getByRole('heading', { name: /Tableau de bord des enquêtes/i })).toBeInTheDocument()
       expect(screen.getByPlaceholderText('Rechercher par titre...')).toBeInTheDocument()
 
       await waitFor(() => {
@@ -113,7 +113,7 @@ describe('Story F1.6 : Consultation paginée et recherche des dossiers (E2, open
       // Statut non-chromatique avec libellé en français (NFR-ACC-02)
       const openBadges = screen.getAllByTestId('case-status-open')
       expect(openBadges.length).toBeGreaterThan(0)
-      expect(openBadges[0]).toHaveTextContent('Ouvert')
+      expect(openBadges[0]).toHaveTextContent(/ouvert/i)
 
       // Date de création en UTC
       expect(screen.getByText(formatUtcDateTime('2026-11-20T08:15:00Z'))).toBeInTheDocument()
@@ -293,7 +293,7 @@ describe('Story F1.6 : Consultation paginée et recherche des dossiers (E2, open
       expect(skeleton).toHaveAttribute('role', 'status')
     })
 
-    it('État vide : affiche le message explicite « Aucun dossier. Créez le premier. » sans bouton de création (F1.7)', async () => {
+    it('État vide : affiche le symbole neutre et le bouton fonctionnel « Créer votre première enquête » (Story 12.1)', async () => {
       server.use(
         http.get('*/api/v1/cases', () => {
           return HttpResponse.json({
@@ -316,9 +316,10 @@ describe('Story F1.6 : Consultation paginée et recherche des dossiers (E2, open
       const emptyMessage = screen.getByTestId('cases-empty-message')
       expect(emptyMessage).toHaveTextContent('Aucun dossier. Créez le premier.')
 
-      // Règle stricte F1.6 : aucun bouton de création affiché pour l'instant
-      expect(screen.queryByRole('button', { name: /Nouveau dossier/i })).not.toBeInTheDocument()
-      expect(screen.queryByRole('button', { name: /Créer un dossier/i })).not.toBeInTheDocument()
+      expect(screen.getByTestId('create-case-button')).toHaveTextContent('Nouvelle enquête')
+      expect(screen.getByTestId('empty-create-case-btn')).toHaveTextContent(
+        'Créer votre première enquête',
+      )
     })
 
     it('État d erreur 5xx : affiche la bannière d alerte avec le bouton « Réessayer » qui relance la requête', async () => {

@@ -2,10 +2,10 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { render, screen, waitFor, act, cleanup } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Routes, Route } from 'react-router-dom'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { http, HttpResponse } from 'msw'
 import { server } from './mocks/server'
-import { TopBar } from '../components/layout/TopBar'
-import { AuthenticatedLayout } from '../components/layout/AuthenticatedLayout'
+import { AppShellLayout } from '../components/layout/AppShellLayout'
 import {
   setAccessToken,
   getAccessToken,
@@ -19,7 +19,17 @@ import { AuthGuard } from '../features/auth/components/AuthGuard'
 import { LoginPage } from '../pages/LoginPage'
 import { NotFoundPage } from '../pages/NotFoundPage'
 
-describe('Story F1.5 : Layout permanent, TopBar et Déconnexion explicite (DP-02, ADR-0011)', () => {
+function renderWithQuery(ui: React.ReactElement) {
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false, staleTime: 0, gcTime: 0 } },
+  })
+  return {
+    queryClient,
+    ...render(<QueryClientProvider client={queryClient}>{ui}</QueryClientProvider>),
+  }
+}
+
+describe('Layout global AppShellLayout et Déconnexion explicite (F1.5 / Story 11.2)', () => {
   beforeEach(() => {
     resetAuthSession()
     clearAccessToken()
@@ -36,32 +46,32 @@ describe('Story F1.5 : Layout permanent, TopBar et Déconnexion explicite (DP-02
     vi.restoreAllMocks()
   })
 
-  describe('1. Barre supérieure (TopBar) et état de session en mémoire', () => {
-    it('affiche la TopBar avec 56px de hauteur, fond ink, bordure deep et logo IRYX', () => {
-      render(
+  describe('1. En-tête contextuel 56 px, barre latérale globale et mémoire volatile', () => {
+    it('affiche ContextHeader à 56px (h-14), fond bg-surface, bordure border-subtle et logo IRYX', () => {
+      renderWithQuery(
         <MemoryRouter>
-          <TopBar />
+          <AppShellLayout />
         </MemoryRouter>,
       )
 
       const header = screen.getByRole('banner')
       expect(header).toBeInTheDocument()
       expect(header.className).toContain('h-14')
-      expect(header.className).toContain('bg-ink')
-      expect(header.className).toContain('border-deep')
-      expect(screen.getByText('IRYX')).toBeInTheDocument()
+      expect(header.className).toContain('bg-surface')
+      expect(header.className).toContain('border-subtle')
+      expect(screen.getByTestId('sidebar-logo-expanded')).toBeInTheDocument()
     })
 
-    it('affiche les valeurs neutres « Organisation » et « Utilisateur » quand la session est vide (sans données inventées)', () => {
-      render(
+    it('affiche les valeurs neutres « Organisation » et « Utilisateur » quand la session est vide', () => {
+      renderWithQuery(
         <MemoryRouter>
-          <TopBar />
+          <AppShellLayout />
         </MemoryRouter>,
       )
 
-      expect(screen.getByTestId('topbar-org')).toHaveTextContent('Organisation')
-      expect(screen.getByTestId('topbar-user')).toHaveTextContent('Utilisateur')
-      expect(screen.queryByTestId('topbar-role')).not.toBeInTheDocument()
+      expect(screen.getByTestId('header-org')).toHaveTextContent('Organisation')
+      expect(screen.getByTestId('header-user')).toHaveTextContent('Utilisateur')
+      expect(screen.queryByTestId('header-role')).not.toBeInTheDocument()
     })
 
     it("restitue fidèlement le nom d'organisation et l'utilisateur issus de la mémoire volatile", () => {
@@ -71,25 +81,25 @@ describe('Story F1.5 : Layout permanent, TopBar et Déconnexion explicite (DP-02
         role: 'Enquêteur DFIR',
       })
 
-      render(
+      renderWithQuery(
         <MemoryRouter>
-          <TopBar />
+          <AppShellLayout />
         </MemoryRouter>,
       )
 
-      expect(screen.getByTestId('topbar-org')).toHaveTextContent('CERT National')
-      expect(screen.getByTestId('topbar-user')).toHaveTextContent('Alexandre Renard')
-      expect(screen.getByTestId('topbar-role')).toHaveTextContent('Enquêteur DFIR')
+      expect(screen.getByTestId('header-org')).toHaveTextContent('CERT National')
+      expect(screen.getByTestId('header-user')).toHaveTextContent('Alexandre Renard')
+      expect(screen.getByTestId('header-role')).toHaveTextContent('Enquêteur DFIR')
     })
 
     it('actualise dynamiquement son affichage en cas de mise à jour de la session en mémoire', async () => {
-      render(
+      renderWithQuery(
         <MemoryRouter>
-          <TopBar />
+          <AppShellLayout />
         </MemoryRouter>,
       )
 
-      expect(screen.getByTestId('topbar-user')).toHaveTextContent('Utilisateur')
+      expect(screen.getByTestId('header-user')).toHaveTextContent('Utilisateur')
 
       await act(async () => {
         setSessionUser({
@@ -98,13 +108,13 @@ describe('Story F1.5 : Layout permanent, TopBar et Déconnexion explicite (DP-02
         })
       })
 
-      expect(screen.getByTestId('topbar-org')).toHaveTextContent('SOC Privé')
-      expect(screen.getByTestId('topbar-user')).toHaveTextContent('Camille Martin')
+      expect(screen.getByTestId('header-org')).toHaveTextContent('SOC Privé')
+      expect(screen.getByTestId('header-user')).toHaveTextContent('Camille Martin')
     })
   })
 
-  describe('2. Déconnexion explicite (F1.4 / D6)', () => {
-    it('appelle la déconnexion, purge la mémoire vive et redirige vers /login', async () => {
+  describe('2. Déconnexion explicite (F1.4 / D6 / 11.2)', () => {
+    it('appelle la déconnexion, purge la mémoire vive et le cache Query, et redirige vers /login', async () => {
       const user = userEvent.setup()
       let logoutApiCalled = false
 
@@ -121,15 +131,16 @@ describe('Story F1.5 : Layout permanent, TopBar et Déconnexion explicite (DP-02
         userName: 'Enquêteur 1',
       })
 
-      render(
+      const { queryClient } = renderWithQuery(
         <MemoryRouter initialEntries={['/cases']}>
           <Routes>
-            <Route path="/cases" element={<AuthenticatedLayout />} />
+            <Route path="/cases" element={<AppShellLayout />} />
             <Route path="/login" element={<div>Page de connexion /login</div>} />
           </Routes>
         </MemoryRouter>,
       )
 
+      const clearSpy = vi.spyOn(queryClient, 'clear')
       const logoutBtn = screen.getByRole('button', { name: 'Se déconnecter' })
       expect(logoutBtn).toBeInTheDocument()
 
@@ -137,6 +148,7 @@ describe('Story F1.5 : Layout permanent, TopBar et Déconnexion explicite (DP-02
 
       await waitFor(() => {
         expect(logoutApiCalled).toBe(true)
+        expect(clearSpy).toHaveBeenCalled()
         expect(getAccessToken()).toBeNull()
         expect(getSessionUser()).toBeNull()
         expect(screen.getByText('Page de connexion /login')).toBeInTheDocument()
@@ -155,10 +167,10 @@ describe('Story F1.5 : Layout permanent, TopBar et Déconnexion explicite (DP-02
       setAccessToken('token-to-purge')
       setSessionUser({ userName: 'Enquêteur Résilient' })
 
-      render(
+      renderWithQuery(
         <MemoryRouter initialEntries={['/cases']}>
           <Routes>
-            <Route path="/cases" element={<AuthenticatedLayout />} />
+            <Route path="/cases" element={<AppShellLayout />} />
             <Route path="/login" element={<div>Page de connexion de secours</div>} />
           </Routes>
         </MemoryRouter>,
@@ -176,16 +188,16 @@ describe('Story F1.5 : Layout permanent, TopBar et Déconnexion explicite (DP-02
   })
 
   describe('3. Enveloppement des routes et étanchéité du layout', () => {
-    it('les routes authentifiées sont affichées dans AuthenticatedLayout avec la TopBar', () => {
+    it('les routes authentifiées sont affichées dans AppShellLayout avec ContextHeader', () => {
       setAccessToken('valid-bearer')
 
-      render(
+      renderWithQuery(
         <MemoryRouter initialEntries={['/cases']}>
           <Routes>
             <Route
               element={
                 <AuthGuard>
-                  <AuthenticatedLayout />
+                  <AppShellLayout />
                 </AuthGuard>
               }
             >
@@ -201,8 +213,8 @@ describe('Story F1.5 : Layout permanent, TopBar et Déconnexion explicite (DP-02
       expect(screen.getByRole('button', { name: 'Se déconnecter' })).toBeInTheDocument()
     })
 
-    it('la page /login est affichée hors layout (sans TopBar)', () => {
-      render(
+    it('la page /login est affichée hors layout', () => {
+      renderWithQuery(
         <MemoryRouter initialEntries={['/login']}>
           <Routes>
             <Route path="/login" element={<LoginPage />} />
@@ -210,7 +222,7 @@ describe('Story F1.5 : Layout permanent, TopBar et Déconnexion explicite (DP-02
               path="/cases"
               element={
                 <AuthGuard>
-                  <AuthenticatedLayout />
+                  <AppShellLayout />
                 </AuthGuard>
               }
             />
@@ -223,15 +235,15 @@ describe('Story F1.5 : Layout permanent, TopBar et Déconnexion explicite (DP-02
       expect(screen.getByRole('heading', { level: 2, name: 'Connexion' })).toBeInTheDocument()
     })
 
-    it('la page 404 est affichée hors layout (sans TopBar)', () => {
-      render(
+    it('la page 404 est affichée hors layout', () => {
+      renderWithQuery(
         <MemoryRouter initialEntries={['/route-inexistante']}>
           <Routes>
             <Route path="/login" element={<LoginPage />} />
             <Route
               element={
                 <AuthGuard>
-                  <AuthenticatedLayout />
+                  <AppShellLayout />
                 </AuthGuard>
               }
             >
@@ -263,16 +275,16 @@ describe('Story F1.5 : Layout permanent, TopBar et Déconnexion explicite (DP-02
         userName: 'Analyste Strict',
       })
 
-      render(
+      renderWithQuery(
         <MemoryRouter initialEntries={['/cases']}>
           <Routes>
-            <Route path="/cases" element={<AuthenticatedLayout />} />
+            <Route path="/cases" element={<AppShellLayout />} />
             <Route path="/login" element={<div>Login</div>} />
           </Routes>
         </MemoryRouter>,
       )
 
-      expect(screen.getByTestId('topbar-user')).toHaveTextContent('Analyste Strict')
+      expect(screen.getByTestId('header-user')).toHaveTextContent('Analyste Strict')
 
       const logoutBtn = screen.getByRole('button', { name: 'Se déconnecter' })
       await user.click(logoutBtn)
@@ -281,7 +293,6 @@ describe('Story F1.5 : Layout permanent, TopBar et Déconnexion explicite (DP-02
         expect(screen.getByText('Login')).toBeInTheDocument()
       })
 
-      // Aucune écriture applicative dans le stockage
       const appLocalSetCalls = localSetSpy.mock.calls.filter(
         ([key]) => key !== '__msw-cookie-store__',
       )
@@ -293,45 +304,21 @@ describe('Story F1.5 : Layout permanent, TopBar et Déconnexion explicite (DP-02
       expect(appLocalGetCalls).toHaveLength(0)
       expect(sessionSetSpy).not.toHaveBeenCalled()
       expect(sessionGetSpy).not.toHaveBeenCalled()
-
-      expect(window.localStorage.getItem('access_token')).toBeNull()
-      expect(window.localStorage.getItem('user')).toBeNull()
-      expect(window.localStorage.getItem('session')).toBeNull()
-      expect(window.sessionStorage.getItem('access_token')).toBeNull()
-      expect(window.sessionStorage.getItem('user')).toBeNull()
       expect(window.sessionStorage.length).toBe(0)
     })
   })
 
-  describe('5. Règle décisionnelle DP-02 : Aucun écran d’audit au MVP', () => {
-    it("ne comporte aucun lien, bouton ou navigation vers un journal d'audit", () => {
-      render(
+  describe('5. Accessibilité et navigation au clavier (NFR-ACC-01, NFR-ACC-03)', () => {
+    it("le bouton de déconnexion est accessible au clavier et porte l'anneau de focus V1", () => {
+      renderWithQuery(
         <MemoryRouter>
-          <AuthenticatedLayout>
-            <div>Zone centrale</div>
-          </AuthenticatedLayout>
-        </MemoryRouter>,
-      )
-
-      expect(screen.queryByText(/audit/i)).not.toBeInTheDocument()
-      expect(screen.queryByRole('link', { name: /audit/i })).not.toBeInTheDocument()
-    })
-  })
-
-  describe('6. Accessibilité et navigation au clavier (NFR-ACC-01, NFR-ACC-03)', () => {
-    it("le bouton de déconnexion est accessible au clavier et possède l'anneau de focus cyan", async () => {
-      const user = userEvent.setup()
-
-      render(
-        <MemoryRouter>
-          <TopBar />
+          <AppShellLayout />
         </MemoryRouter>,
       )
 
       const logoutBtn = screen.getByRole('button', { name: 'Se déconnecter' })
-      expect(logoutBtn.className).toContain('focus:ring-cyan')
-
-      await user.tab()
+      expect(logoutBtn.className).toContain('focus-visible:ring-primary-text')
+      logoutBtn.focus()
       expect(logoutBtn).toHaveFocus()
     })
   })

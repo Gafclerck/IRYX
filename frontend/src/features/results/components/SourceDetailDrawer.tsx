@@ -1,25 +1,26 @@
 import { useEffect, useRef, useState } from 'react'
+import { Check, Copy, Download, FileText, FolderX, X } from 'lucide-react'
 import {
-  AlertTriangle,
-  Check,
-  Copy,
-  Download,
-  FileText,
-  FolderX,
-  RotateCw,
-  ShieldAlert,
-  X,
-} from 'lucide-react'
+  ErrorState,
+  ForbiddenState,
+  LoadingSkeleton,
+} from '../../../components/feedback/StateView'
+import { Button } from '../../../components/ui/Button'
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from '../../../components/ui/Sheet'
 import {
   SOURCE_CONFIDENTIALITY_NOTE,
   SOURCE_EMPTY_MESSAGE,
   SOURCE_FORBIDDEN_MESSAGE,
   SOURCE_NOT_FOUND_MESSAGE,
   SOURCE_PANEL_TITLE,
-  SOURCE_REACTIVITY_NOTE,
   SOURCE_TRUNCATION_MESSAGE,
   SOURCE_UNAVAILABLE_MESSAGE,
-  TO_REALIGN,
 } from '../constants'
 import { useSourceDetail } from '../hooks/useSourceDetail'
 import { buildSourceDownloadUrl } from '../services/sourcePanelService'
@@ -31,25 +32,19 @@ export interface SourceDetailDrawerProps {
   readonly caseId: string
   readonly entry: TimelineEntry | null
   readonly onClose: () => void
+  readonly onRestoreFocus?: () => void
 }
 
 /**
- * Tiroir latéral d'inspection de la source d'un événement (Story F4.7, FR-RES-03).
- *
- * RÈGLES :
- * 1. Ouverture à droite sans quitter la page : la chronologie reste visible.
- * 2. C2 : aucune attente artificielle à l'ouverture ; le squelette s'affiche
- *    immédiatement pendant la consultation ponctuelle de la route contractuelle.
- * 3. DP-04 : aperçu tronqué à 500 lignes / 64 Ko, bannière explicite et
- *    téléchargement direct sur action utilisateur uniquement. Le contenu
- *    intégral n'est jamais chargé pour l'affichage du panneau.
- * 4. États : chargement, nominal, vide, erreur avec « Réessayer », 403, 404,
- *    statut inconnu (actions dépendantes désactivées).
- * 5. Fermeture par bouton « Fermer » ou Échap ; le focus revient à l'élément
- *    d'origine, géré par la page (aucune navigation, aucun stockage local).
- * 6. Palette stricte (ink, deep, teal, cyan, mist), aucun log de contenu.
+ * Tiroir latéral d'inspection de la source d'un événement sur Radix Sheet (Story 14.1, DP-04).
  */
-export function SourceDetailDrawer({ isOpen, caseId, entry, onClose }: SourceDetailDrawerProps) {
+export function SourceDetailDrawer({
+  isOpen,
+  caseId,
+  entry,
+  onClose,
+  onRestoreFocus,
+}: SourceDetailDrawerProps) {
   const [copiedExcerpt, setCopiedExcerpt] = useState(false)
   const [copiedProof, setCopiedProof] = useState(false)
   const closeButtonRef = useRef<HTMLButtonElement>(null)
@@ -61,22 +56,6 @@ export function SourceDetailDrawer({ isOpen, caseId, entry, onClose }: SourceDet
       observationId,
       enabled: isOpen && Boolean(observationId),
     })
-
-  useEffect(() => {
-    if (!isOpen) return
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        event.preventDefault()
-        onClose()
-      }
-    }
-    window.addEventListener('keydown', handleKeyDown)
-    return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [isOpen, onClose])
-
-  useEffect(() => {
-    if (isOpen) closeButtonRef.current?.focus()
-  }, [isOpen, observationId])
 
   useEffect(() => {
     setCopiedExcerpt(false)
@@ -102,116 +81,95 @@ export function SourceDetailDrawer({ isOpen, caseId, entry, onClose }: SourceDet
   }
 
   return (
-    <>
-      <div
-        className="fixed inset-0 z-30 bg-ink/50 backdrop-blur-[1px]"
-        onClick={onClose}
-        aria-hidden="true"
-        data-testid="source-drawer-backdrop"
-      />
-
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="source-drawer-title"
-        className="fixed inset-y-0 right-0 z-40 flex w-full max-w-xl flex-col border-l border-deep bg-ink shadow-2xl focus:outline-none"
+    <Sheet
+      open={isOpen && Boolean(entry)}
+      onOpenChange={(open) => {
+        if (!open) onClose()
+      }}
+    >
+      <SheetContent
+        side="right"
+        hideCloseButton
         data-testid="source-detail-drawer"
+        className="flex flex-col bg-surface p-0"
+        onOpenAutoFocus={(event) => {
+          event.preventDefault()
+          closeButtonRef.current?.focus()
+        }}
+        onCloseAutoFocus={(event) => {
+          if (onRestoreFocus) {
+            event.preventDefault()
+            onRestoreFocus()
+          }
+        }}
       >
-        <div className="flex items-start justify-between gap-3 border-b border-deep bg-deep/20 px-6 py-4">
-          <div className="min-w-0 space-y-1">
-            <h2
+        <SheetHeader className="flex flex-row items-start justify-between gap-3 border-b border-subtle bg-raised px-6 py-4 pr-6">
+          <div className="min-w-0 flex-1 space-y-1">
+            <SheetTitle
               id="source-drawer-title"
-              className="truncate text-base font-bold text-mist"
+              className="truncate text-h3 text-primary"
               data-testid="source-drawer-title"
             >
               {SOURCE_PANEL_TITLE}
-            </h2>
-            <p className="truncate font-mono text-xs text-teal" data-testid="source-event-id">
+            </SheetTitle>
+            <SheetDescription
+              className="truncate font-mono text-mono text-secondary"
+              data-testid="source-event-id"
+            >
               {entry.eventIdLabel}
-            </p>
+            </SheetDescription>
           </div>
-          <button
+          <Button
             ref={closeButtonRef}
             type="button"
+            variant="outline"
+            size="sm"
             onClick={onClose}
-            className="inline-flex flex-shrink-0 items-center gap-1.5 rounded border border-teal bg-deep px-3 py-1.5 text-xs font-semibold text-mist hover:bg-deep/80 focus:outline-none focus:ring-2 focus:ring-cyan"
             aria-label="Fermer le panneau d’inspection de la source"
             title="Fermer (Échap)"
             data-testid="source-drawer-close"
           >
-            <X className="h-4 w-4 text-cyan" aria-hidden="true" />
-            Fermer
-          </button>
-        </div>
+            <X className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
+            <span>Fermer</span>
+          </Button>
+        </SheetHeader>
 
         <div className="flex-1 space-y-5 overflow-y-auto p-6">
           {isLoading && (
-            <div
-              className="animate-pulse space-y-4"
-              role="status"
-              aria-label="Chargement des détails de la source"
+            <LoadingSkeleton
+              rows={4}
+              label="Chargement des détails de la source"
               data-testid="source-drawer-loading"
-            >
-              <div className="h-4 w-40 rounded bg-deep/40" />
-              <div className="h-4 w-56 rounded bg-deep/40" />
-              <div className="h-4 w-32 rounded bg-deep/40" />
-              <div className="h-28 rounded bg-deep/20" />
-              <span className="sr-only">Chargement des détails de la source</span>
-            </div>
+            />
           )}
 
           {!isLoading && isForbidden && (
-            <div
-              className="space-y-3 rounded-lg border border-teal/40 bg-deep/20 p-5"
+            <ForbiddenState
+              title="Accès refusé"
+              message={SOURCE_FORBIDDEN_MESSAGE}
               data-testid="source-drawer-forbidden"
-              role="alert"
-            >
-              <div className="flex items-center gap-2">
-                <ShieldAlert className="h-5 w-5 text-cyan" aria-hidden="true" />
-                <h3 className="text-sm font-bold text-mist">Accès refusé</h3>
-              </div>
-              <p className="text-xs text-mist/90">{SOURCE_FORBIDDEN_MESSAGE}</p>
-            </div>
+            />
           )}
 
           {!isLoading && !isForbidden && isNotFound && (
             <div
-              className="space-y-3 rounded-lg border border-deep bg-deep/10 p-5 text-center"
+              className="space-y-3 rounded-lg border border-subtle bg-canvas p-5 text-center"
               data-testid="source-drawer-not-found"
             >
-              <FolderX className="mx-auto h-8 w-8 text-teal/60" aria-hidden="true" />
-              <p className="text-xs text-mist/90">{SOURCE_NOT_FOUND_MESSAGE}</p>
+              <FolderX className="mx-auto h-8 w-8 text-secondary" strokeWidth={1.5} aria-hidden="true" />
+              <p className="text-body text-secondary">{SOURCE_NOT_FOUND_MESSAGE}</p>
             </div>
           )}
 
           {!isLoading && !isForbidden && !isNotFound && isError && (
-            <div
-              className="space-y-4 rounded-lg border border-teal/40 bg-deep/20 p-5"
+            <ErrorState
+              title={SOURCE_UNAVAILABLE_MESSAGE}
+              message={error?.message ?? SOURCE_UNAVAILABLE_MESSAGE}
+              messageTestId="source-error-reason"
+              onRetry={() => refetch()}
+              retryTestId="source-drawer-retry"
               data-testid="source-drawer-error"
-              role="alert"
-            >
-              <div className="flex items-start gap-3">
-                <AlertTriangle
-                  className="mt-0.5 h-5 w-5 flex-shrink-0 text-cyan"
-                  aria-hidden="true"
-                />
-                <div className="space-y-1">
-                  <h3 className="text-sm font-bold text-mist">{SOURCE_UNAVAILABLE_MESSAGE}</h3>
-                  <p className="text-xs text-mist/90" data-testid="source-error-reason">
-                    {error?.message ?? SOURCE_UNAVAILABLE_MESSAGE}
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => refetch()}
-                className="inline-flex items-center gap-1.5 rounded border border-cyan bg-cyan px-3 py-1.5 text-xs font-bold text-ink focus:outline-none focus:ring-2 focus:ring-cyan"
-                data-testid="source-drawer-retry"
-              >
-                <RotateCw className="h-3.5 w-3.5" aria-hidden="true" />
-                Réessayer
-              </button>
-            </div>
+            />
           )}
 
           {!isLoading &&
@@ -224,7 +182,7 @@ export function SourceDetailDrawer({ isOpen, caseId, entry, onClose }: SourceDet
               <>
                 {status?.isUnknown && status.label && (
                   <div
-                    className="rounded-lg border border-teal/40 bg-deep/20 p-3 text-xs text-cyan"
+                    className="rounded-lg border border-warning/60 bg-canvas p-3 text-small text-warning"
                     role="status"
                     data-testid="source-unknown-status"
                   >
@@ -232,82 +190,86 @@ export function SourceDetailDrawer({ isOpen, caseId, entry, onClose }: SourceDet
                   </div>
                 )}
 
-                <dl className="space-y-3 rounded-lg border border-deep bg-deep/10 p-4 text-xs">
-                  <div className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
-                    <dt className="font-semibold text-teal">Fichier source</dt>
-                    <dd className="break-all font-mono text-mist" data-testid="source-file-name">
+                <dl className="space-y-3 rounded-lg border border-subtle bg-canvas p-4 text-small">
+                  <div className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2">
+                    <dt className="font-semibold text-secondary">Fichier source</dt>
+                    <dd className="break-all font-mono text-mono text-primary" data-testid="source-file-name">
                       {entry.fileNameLabel}
                     </dd>
-                    <dt className="font-semibold text-teal">Identifiant d’événement</dt>
+                    <dt className="font-semibold text-secondary">Identifiant d’événement</dt>
                     <dd
-                      className="break-all font-mono text-mist"
+                      className="break-all font-mono text-mono text-primary"
                       data-testid="source-event-identifier"
                     >
                       {entry.eventIdLabel}
                     </dd>
-                    <dt className="font-semibold text-teal">Ligne / offset interne</dt>
-                    <dd className="break-all font-mono text-mist" data-testid="source-line">
+                    <dt className="font-semibold text-secondary">Ligne / offset interne</dt>
+                    <dd className="break-all font-mono text-mono text-primary" data-testid="source-line">
                       {entry.lineLabel}
                     </dd>
-                    <dt className="font-semibold text-teal">Empreinte de preuve</dt>
+                    <dt className="font-semibold text-secondary">Empreinte de preuve</dt>
                     <dd
-                      className="break-all font-mono text-mist"
+                      className="break-all font-mono text-mono text-primary"
                       data-testid="source-proof-fingerprint"
                     >
                       {proof.label}
-                      {!proof.isAvailable && ` (${TO_REALIGN})`}
                     </dd>
                   </div>
                 </dl>
 
-                <div className="space-y-2">
+                <div className="space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h3 className="text-xs font-semibold uppercase tracking-wider text-teal">
+                    <h3 className="text-small font-semibold uppercase tracking-wider text-secondary">
                       Extrait technique brut
                     </h3>
-                    <button
-                      type="button"
-                      disabled={actionsDisabled || excerpt.isEmpty}
-                      onClick={() => void copyToClipboard(excerpt.previewText, 'excerpt')}
-                      className="inline-flex items-center gap-1.5 rounded border border-teal bg-deep px-2.5 py-1 text-xs text-mist hover:bg-deep/80 focus:outline-none focus:ring-2 focus:ring-cyan disabled:cursor-not-allowed disabled:opacity-60"
-                      title={
-                        actionsDisabled
-                          ? 'Action désactivée : état inconnu'
-                          : 'Copier l’extrait affiché'
-                      }
-                      data-testid="source-copy-excerpt"
-                    >
-                      {copiedExcerpt ? (
-                        <Check className="h-3.5 w-3.5 text-cyan" aria-hidden="true" />
-                      ) : (
-                        <Copy className="h-3.5 w-3.5 text-cyan" aria-hidden="true" />
-                      )}
-                      {copiedExcerpt ? 'Copié' : 'Copier l’extrait affiché'}
-                    </button>
+                    <div className="flex flex-wrap gap-2">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={actionsDisabled || excerpt.isEmpty}
+                        onClick={() => void copyToClipboard(excerpt.previewText, 'excerpt')}
+                        title={
+                          actionsDisabled
+                            ? 'Action désactivée : état inconnu'
+                            : 'Copier l’extrait affiché'
+                        }
+                        data-testid="source-copy-excerpt"
+                      >
+                        {copiedExcerpt ? (
+                          <Check className="h-3.5 w-3.5 text-success" strokeWidth={1.5} aria-hidden="true" />
+                        ) : (
+                          <Copy className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
+                        )}
+                        <span>{copiedExcerpt ? 'Copié' : 'Copier l’extrait affiché'}</span>
+                      </Button>
+
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={actionsDisabled || !proof.isAvailable}
+                        onClick={() => void copyToClipboard(proof.copyValue, 'proof')}
+                        title={
+                          actionsDisabled
+                            ? 'Action désactivée : état inconnu'
+                            : 'Copier l’empreinte intégrale'
+                        }
+                        data-testid="source-copy-proof"
+                      >
+                        {copiedProof ? (
+                          <Check className="h-3.5 w-3.5 text-success" strokeWidth={1.5} aria-hidden="true" />
+                        ) : (
+                          <Copy className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
+                        )}
+                        <span>{copiedProof ? 'Copié' : 'Copier l’empreinte'}</span>
+                      </Button>
+                    </div>
                   </div>
-                  <button
-                    type="button"
-                    disabled={actionsDisabled || !proof.isAvailable}
-                    onClick={() => void copyToClipboard(proof.copyValue, 'proof')}
-                    className="inline-flex items-center gap-1.5 rounded border border-teal bg-deep px-2.5 py-1 text-xs text-mist hover:bg-deep/80 focus:outline-none focus:ring-2 focus:ring-cyan disabled:cursor-not-allowed disabled:opacity-60"
-                    title={
-                      actionsDisabled
-                        ? 'Action désactivée : état inconnu'
-                        : 'Copier l’empreinte intégrale'
-                    }
-                    data-testid="source-copy-proof"
-                  >
-                    {copiedProof ? (
-                      <Check className="h-3.5 w-3.5 text-cyan" aria-hidden="true" />
-                    ) : (
-                      <Copy className="h-3.5 w-3.5 text-cyan" aria-hidden="true" />
-                    )}
-                    {copiedProof ? 'Copié' : 'Copier l’empreinte'}
-                  </button>
 
                   {excerpt.isEmpty ? (
                     <p
-                      className="rounded border border-deep bg-deep/10 p-4 text-xs text-teal"
+                      className="rounded-md border border-subtle bg-canvas p-4 text-small text-secondary"
                       data-testid="source-empty-message"
                     >
                       {SOURCE_EMPTY_MESSAGE}
@@ -316,7 +278,7 @@ export function SourceDetailDrawer({ isOpen, caseId, entry, onClose }: SourceDet
                     <pre
                       role="textbox"
                       aria-readonly="true"
-                      className="max-h-80 overflow-auto whitespace-pre-wrap rounded border border-deep bg-deep/10 p-4 font-mono text-xs text-mist"
+                      className="max-h-80 overflow-auto whitespace-pre-wrap rounded-md border border-subtle bg-canvas p-4 font-mono text-mono text-primary"
                       data-testid="source-raw-excerpt"
                       aria-label="Extrait brut de l’observation"
                     >
@@ -326,49 +288,47 @@ export function SourceDetailDrawer({ isOpen, caseId, entry, onClose }: SourceDet
 
                   {excerpt.isTruncated && (
                     <div
-                      className="flex flex-wrap items-center justify-between gap-3 rounded border border-cyan/40 bg-deep/20 p-3 text-xs text-cyan"
+                      className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-warning/60 bg-canvas p-3 text-small text-primary"
                       role="status"
                       data-testid="source-truncation-banner"
                     >
-                      <span data-testid="source-truncation-message">
+                      <span className="text-warning" data-testid="source-truncation-message">
                         {SOURCE_TRUNCATION_MESSAGE}
                       </span>
                       <a
                         href={buildSourceDownloadUrl(caseId, observation.id)}
                         download
                         aria-disabled={actionsDisabled}
-                        className={`inline-flex items-center gap-1.5 rounded border px-3 py-1.5 font-semibold focus:outline-none focus:ring-2 focus:ring-cyan ${
+                        className={`inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-small font-semibold transition-colors duration-fast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-text ${
                           actionsDisabled
-                            ? 'pointer-events-none border-deep bg-deep/10 text-teal opacity-60'
-                            : 'border-cyan bg-cyan text-ink'
+                            ? 'pointer-events-none border-subtle bg-surface text-secondary opacity-50'
+                            : 'border-primary-fill bg-primary-fill text-on-primary hover:bg-primary-fill-hover'
                         }`}
                         data-testid="source-download-full"
                         title={actionsDisabled ? 'Action désactivée : état inconnu' : undefined}
                       >
-                        <Download className="h-3.5 w-3.5" aria-hidden="true" />
-                        Télécharger l'extrait complet
+                        <Download className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
+                        <span>Télécharger l'extrait complet</span>
                       </a>
                     </div>
                   )}
                 </div>
 
                 <p
-                  className="flex items-start gap-2 rounded border border-deep bg-deep/10 p-3 text-xs text-teal"
+                  className="flex items-start gap-2 rounded-md border border-subtle bg-canvas p-3 text-small text-secondary"
                   data-testid="source-confidentiality-note"
                 >
                   <FileText
-                    className="mt-0.5 h-3.5 w-3.5 flex-shrink-0 text-cyan"
+                    className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary-text"
+                    strokeWidth={1.5}
                     aria-hidden="true"
                   />
-                  {SOURCE_CONFIDENTIALITY_NOTE}
-                </p>
-                <p className="text-xs text-teal" data-testid="source-reactivity-note">
-                  {SOURCE_REACTIVITY_NOTE}
+                  <span>{SOURCE_CONFIDENTIALITY_NOTE}</span>
                 </p>
               </>
             )}
         </div>
-      </div>
-    </>
+      </SheetContent>
+    </Sheet>
   )
 }

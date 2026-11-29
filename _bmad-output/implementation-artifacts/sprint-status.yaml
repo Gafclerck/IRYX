@@ -29,7 +29,7 @@
 # - Dev moves story to 'review', then runs code-review (fresh context, different LLM recommended)
 # - Retrospective appends its action items to action_items; the status view surfaces open ones
 generated: 11-23-2026 17:18
-last_updated: 11-29-2026 00:58
+last_updated: 11-29-2026 02:32
 project: IRYX
 project_key: NOKEY
 story_location: D:\MY_PROEJCT\IRYX\_bmad-output\implementation-artifacts
@@ -103,39 +103,39 @@ development_status:
   9-4-script-de-test-d-acceptation-et-démonstration-de-bout-en-bou: review
   epic-9-retrospective: optional
 
-  epic-10: in-progress
+  epic-10: done
   10-1-assainissement-de-la-baseline-tests-et-encodage-utf-8: review
   10-2-régénération-du-contrat-openapi-réel-et-des-types-typescript: review
   10-3-migration-design-tokens-v1-typographies-et-déclinaisons-du-l: review
   10-4-centralisation-tanstack-query-registre-de-cles-et-scrutation: review
-  10-5-primitives-ui-radix-shadcn-et-composants-d-états-transverses: backlog
+  10-5-primitives-ui-radix-shadcn-et-composants-d-états-transverses: done
   epic-10-retrospective: optional
 
-  epic-11: backlog
-  11-1-refonte-de-l-écran-de-connexion-redirection-racine-et-page-4: backlog
-  11-2-layout-global-appshell-persistant-organisation-active-et-not: backlog
-  11-3-caseshelllayout-imbriqué-et-barre-latérale-dynamique-d-enquê: backlog
+  epic-11: done
+  11-1-refonte-de-l-écran-de-connexion-redirection-racine-et-page-4: done
+  11-2-layout-global-appshell-persistant-organisation-active-et-not: done
+  11-3-caseshelllayout-imbriqué-et-barre-latérale-dynamique-d-enquê: done
   epic-11-retrospective: optional
 
-  epic-12: backlog
-  12-1-tableau-de-bord-des-enquêtes-avec-synthèse-kpi-filtres-tri-e: backlog
-  12-2-tableau-enrichi-des-enquêtes-et-modale-de-création-alignée-s: backlog
-  12-3-refonte-de-la-vue-contexte-et-vue-d-ensemble-du-dossier: backlog
+  epic-12: done
+  12-1-tableau-de-bord-des-enquêtes-avec-synthèse-kpi-filtres-tri-e: done
+  12-2-tableau-enrichi-des-enquêtes-et-modale-de-création-alignée-s: done
+  12-3-refonte-de-la-vue-contexte-et-vue-d-ensemble-du-dossier: done
   epic-12-retrospective: optional
 
-  epic-13: backlog
-  13-1-refonte-du-registre-des-preuves-tiroir-sheet-et-lancement-ré: backlog
-  13-2-refonte-de-la-planification-forensique-et-arbitrage-de-la-po: backlog
-  13-3-refonte-de-la-console-d-exécution-des-agents-et-journal-utc: backlog
+  epic-13: done
+  13-1-refonte-du-registre-des-preuves-tiroir-sheet-et-lancement-ré: done
+  13-2-refonte-de-la-planification-forensique-et-arbitrage-de-la-po: done
+  13-3-refonte-de-la-console-d-exécution-des-agents-et-journal-utc: done
   epic-13-retrospective: optional
 
-  epic-14: backlog
-  14-1-exploration-des-résultats-en-trois-onglets-et-tiroir-d-inspe: backlog
-  14-2-arbitrage-qualitatif-h2-actif-et-porte-de-confidentialité-h3: backlog
-  14-3-historique-des-rapports-scellés-aperçu-et-téléchargement-vér: backlog
-  14-4-configuration-playwright-audit-wcag-2-1-aa-daltonisme-et-par: backlog
+  epic-14: done
+  14-1-exploration-des-résultats-en-trois-onglets-et-tiroir-d-inspe: done
+  14-2-arbitrage-qualitatif-h2-actif-et-porte-de-confidentialité-h3: done
+  14-3-historique-des-rapports-scellés-aperçu-et-téléchargement-vér: done
+  14-4-configuration-playwright-audit-wcag-2-1-aa-daltonisme-et-par: done
   epic-14-retrospective: optional
 
-  epic-15: backlog
-  15-1-consultation-paginée-et-filtrée-de-la-piste-d-audit-immuable: backlog
+  epic-15: done
+  15-1-consultation-paginée-et-filtrée-de-la-piste-d-audit-immuable: done
   epic-15-retrospective: optional

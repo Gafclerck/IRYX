@@ -1,5 +1,5 @@
 import type { LoginRequest, TokenResponse, LogoutResponse, ErrorResponse } from './auth-types'
-import { setAccessToken, clearAccessToken } from './auth-memory'
+import { setAccessToken, clearAccessToken, setSessionUser } from './auth-memory'
 
 /**
  * Erreur spécifique liée à l'authentification.
@@ -63,6 +63,7 @@ export async function loginApi(credentials: LoginRequest): Promise<TokenResponse
 
     // Enregistrement exclusivement en mémoire vive volatile (ADR-0011)
     setAccessToken(data.access_token)
+    setSessionUser({ userName: credentials.email })
 
     return data
   } catch (error) {

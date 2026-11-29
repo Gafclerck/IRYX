@@ -1,9 +1,11 @@
-import { DEFAULT_PAGE_SIZE } from '../api/cases-types'
+import { DEFAULT_PAGE_SIZE, type CaseSortOption, type CaseStatus } from '../api/cases-types'
 
 export interface CaseListKeyParams {
   readonly page?: number
   readonly limit?: number
   readonly search?: string
+  readonly status?: CaseStatus | 'all'
+  readonly sort?: CaseSortOption
 }
 
 export interface OffsetPaginationKeyParams {
@@ -54,6 +56,8 @@ export const queryKeys = {
           page: params.page && params.page > 0 ? params.page : 1,
           limit: params.limit ?? DEFAULT_PAGE_SIZE,
           search: (params.search ?? '').trim(),
+          status: params.status ?? 'all',
+          sort: params.sort ?? 'updated_desc',
         },
       ] as const,
     details: () => ['cases', 'detail'] as const,

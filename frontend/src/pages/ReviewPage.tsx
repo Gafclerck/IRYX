@@ -1,10 +1,16 @@
-﻿import { Link, useParams } from 'react-router-dom'
-import { ArrowLeft, ShieldCheck } from 'lucide-react'
-import { CaseSidebar } from '../features/cases/components/CaseSidebar'
+﻿import { useState } from 'react'
+import { Link, useParams } from 'react-router-dom'
+import { AlertTriangle, CheckCircle2, UserCheck, XCircle } from 'lucide-react'
+import { HumanGateBanner } from '../components/common/HumanGateBanner'
+import { Button } from '../components/ui/Button'
+import { Card, CardContent } from '../components/ui/Card'
+import { toast } from '../components/ui/toast-store'
+import { useCaseShellContext } from '../components/layout/case-shell-context'
 import { useCaseDetail } from '../features/cases/hooks/useCaseDetail'
 import { useSessionUser } from '../features/auth/hooks/useSessionUser'
 import {
   FindingCard,
+  GateH3Section,
   ReviewEmptyState,
   ReviewErrorState,
   ReviewFetchingBadge,
@@ -19,27 +25,21 @@ import {
 } from '../features/review/constants'
 
 /**
- * Revue H2 des findings (Story F4.8, FR-REV-01).
- * Route : /cases/:caseId/review, dans AuthenticatedLayout, étape 5 (partie 1).
- *
- * RÈGLES :
- * 1. Aucune décision calculée côté front. Route de décision absente du contrat :
- *    actions désactivées avec "à réaligner (E6)", jamais simulées comme acquises.
- * 2. Rejet : motif obligatoire (Zod, FR) validé localement ; aucune requête envoyée.
- * 3. "Générer le rapport" (lien vers F5.1) actif seulement si au moins un finding
- *    est validé selon l'état reçu du serveur. Le front reflète l'état reçu.
- * 4. États : chargement, vide, nominal, erreur/réessayer, accès refusé 403, inconnu.
- * 5. Aucune écriture localStorage/sessionStorage. Palette stricte, texte FR.
+ * Arbitrage qualitatif H2 actif et porte de confidentialité H3 Presidio (Story 14.2).
+ * Route : /cases/:caseId/review (dans CaseShellLayout).
  */
 export function ReviewPage() {
   const { caseId } = useParams<{ caseId: string }>()
-  const safeCaseId = caseId ?? ''
+  const shell = useCaseShellContext()
+  const safeCaseId = shell?.caseId ?? caseId ?? ''
   const sessionUser = useSessionUser()
-  const isAnalyst =
-    sessionUser?.role?.toUpperCase() === 'ANALYST' || sessionUser?.role?.toUpperCase() === 'ADMIN'
+  const roleUpper = sessionUser?.role?.toUpperCase()
+  const isReadOnly = Boolean(shell?.isReadOnly) || roleUpper === 'VIEWER'
 
-  const { data: caseData, error: caseError } = useCaseDetail(safeCaseId)
+  const standaloneDetail = useCaseDetail(safeCaseId, { enabled: !shell })
+  const caseError = shell ? null : standaloneDetail.error
   const review = useReview({ caseId: safeCaseId, enabled: Boolean(safeCaseId) })
+  const [h2LocalError, setH2LocalError] = useState<string | null>(null)
 
   const isForbidden = caseError?.status === 403 || review.state === 'forbidden'
   const findings = review.findings
@@ -48,136 +48,244 @@ export function ReviewPage() {
   const pendingCount = findings.filter((f) => f.status === 'proposed').length
   const unknownCount = findings.filter((f) => !isKnownFindingStatus(f.status)).length
   const hasValidatedFinding = validatedCount > 0
+  const canProceedH2 =
+    !isReadOnly &&
+    Boolean(review.runId) &&
+    findings.length > 0 &&
+    pendingCount === 0 &&
+    unknownCount === 0 &&
+    !review.isSubmittingH2
+
+  const handleGateH2Decision = async (decision: 'proceed' | 'reject') => {
+    setH2LocalError(null)
+    try {
+      const response = await review.submitGateH2({ decision })
+      toast({
+        title: decision === 'proceed' ? 'Porte H2 clôturée' : 'Porte H2 rejetée',
+        description: response.message,
+        variant: decision === 'proceed' ? 'success' : 'warning',
+      })
+    } catch (err) {
+      setH2LocalError(err instanceof Error ? err.message : "Échec de l'arbitrage H2.")
+    }
+  }
 
   return (
-    <div className="flex min-h-[calc(100vh-56px)] flex-col bg-ink text-mist md:flex-row">
-      <CaseSidebar caseId={safeCaseId} caseTitle={caseData?.title || "Dossier d'investigation"} />
-
-      <div className="flex-1 overflow-y-auto p-4 md:p-8">
-        <div className="mx-auto max-w-6xl space-y-6">
-          <div className="flex items-center space-x-2 text-xs text-mist/70">
-            <Link
-              to="/cases"
-              className="inline-flex items-center gap-1 rounded hover:text-cyan focus:outline-none focus:ring-2 focus:ring-cyan"
-              aria-label="Retour à la liste des dossiers"
+    <div className="mx-auto max-w-6xl space-y-6" data-testid="review-page">
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-subtle pb-4">
+        <div>
+          <span className="inline-block text-small font-semibold uppercase tracking-wider text-secondary">
+            Étape 6 — Arbitrage humain H2 &amp; Confidentialité H3
+          </span>
+          <h1 className="flex items-center gap-2 font-display text-h1 text-primary">
+            <UserCheck className="h-6 w-6 text-warning" strokeWidth={1.5} aria-hidden="true" />
+            <span>Revue des constats</span>
+          </h1>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {review.isFetching && <ReviewFetchingBadge />}
+          {hasValidatedFinding ? (
+            <Button asChild variant="primary" size="md">
+              <Link to={`/cases/${safeCaseId}/report`} data-testid="review-generate-report-link">
+                {REVIEW_REPORT_LINK_LABEL}
+              </Link>
+            </Button>
+          ) : (
+            <Button
+              type="button"
+              variant="outline"
+              size="md"
+              disabled
+              title={REVIEW_REPORT_LINK_BLOCKED_NOTE}
+              data-testid="review-generate-report-link"
             >
-              <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Dossiers</span>
-            </Link>
-            <span>/</span>
-            <Link
-              to={`/cases/${safeCaseId}`}
-              className="max-w-[200px] truncate rounded hover:text-cyan focus:outline-none focus:ring-2 focus:ring-cyan"
-            >
-              {caseData?.title || safeCaseId}
-            </Link>
-            <span>/</span>
-            <span className="font-medium text-teal">Revue</span>
-          </div>
-
-          <div className="flex flex-wrap items-center justify-between gap-4 border-b border-deep pb-4">
-            <div>
-              <span className="inline-block text-xs font-semibold uppercase tracking-wider text-teal">
-                Étape 5 du canevas — Porte H2
-              </span>
-              <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight text-mist">
-                <ShieldCheck className="h-6 w-6 text-cyan" aria-hidden="true" />
-                Revue des findings
-              </h1>
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              {review.isFetching && <ReviewFetchingBadge />}
-              {hasValidatedFinding ? (
-                <Link
-                  to={`/cases/${safeCaseId}/report`}
-                  className="rounded border border-cyan bg-cyan px-4 py-2 text-sm font-bold text-ink hover:bg-cyan/80 focus:outline-none focus:ring-2 focus:ring-cyan"
-                  data-testid="review-generate-report-link"
-                >
-                  {REVIEW_REPORT_LINK_LABEL}
-                </Link>
-              ) : (
-                <button
-                  type="button"
-                  disabled
-                  title={REVIEW_REPORT_LINK_BLOCKED_NOTE}
-                  className="rounded border border-deep bg-deep/40 px-4 py-2 text-sm font-bold text-mist/60 disabled:cursor-not-allowed"
-                  data-testid="review-generate-report-link"
-                >
-                  {REVIEW_REPORT_LINK_LABEL}
-                </button>
-              )}
-            </div>
-          </div>
-
-          <div
-            className="rounded-lg border border-deep bg-deep/10 p-3 text-xs text-teal"
-            data-testid="review-h2-note"
-          >
-            Décision H2 : chaque action est une requête distincte au back. La route de décision est
-            absente du contrat — actions désactivées, à réaligner (E6). Aucune décision n’est
-            simulée comme acquise.
-          </div>
-
-          {!isForbidden && review.state === 'ready' && (
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4" data-testid="review-counters">
-              <div className="rounded border border-deep bg-deep/10 p-3">
-                <p className="text-xs uppercase tracking-wider text-teal">Validés</p>
-                <p className="text-xl font-bold text-mist" data-testid="review-count-validated">
-                  {validatedCount}
-                </p>
-              </div>
-              <div className="rounded border border-deep bg-deep/10 p-3">
-                <p className="text-xs uppercase tracking-wider text-teal">Rejetés</p>
-                <p className="text-xl font-bold text-mist" data-testid="review-count-rejected">
-                  {rejectedCount}
-                </p>
-              </div>
-              <div className="rounded border border-deep bg-deep/10 p-3">
-                <p className="text-xs uppercase tracking-wider text-teal">À examiner</p>
-                <p className="text-xl font-bold text-mist" data-testid="review-count-pending">
-                  {pendingCount}
-                </p>
-              </div>
-              <div className="rounded border border-deep bg-deep/10 p-3">
-                <p className="text-xs uppercase tracking-wider text-teal">Inconnu</p>
-                <p className="text-xl font-bold text-mist" data-testid="review-count-unknown">
-                  {unknownCount}
-                </p>
-              </div>
-            </div>
-          )}
-
-          {!hasValidatedFinding && !isForbidden && review.state !== 'loading' && (
-            <p className="text-xs text-teal" data-testid="review-report-blocked-note">
-              {REVIEW_REPORT_LINK_BLOCKED_NOTE}
-            </p>
-          )}
-
-          {review.state === 'loading' && <ReviewLoadingState />}
-          {isForbidden && <ReviewForbiddenState />}
-          {!isForbidden && review.state === 'empty' && <ReviewEmptyState />}
-          {!isForbidden && review.state === 'error' && (
-            <ReviewErrorState
-              message={review.errorMessage}
-              onRetry={review.isNetworkCutoff ? review.retryConnection : review.refetch}
-              isNetworkCutoff={review.isNetworkCutoff}
-            />
-          )}
-          {!isForbidden && review.state === 'ready' && (
-            <div className="space-y-4" data-testid="review-findings-list">
-              {findings.map((finding) => (
-                <FindingCard key={finding.id} finding={finding} />
-              ))}
-            </div>
-          )}
-
-          {!isForbidden && !isAnalyst && review.state === 'ready' && (
-            <p className="text-xs text-teal" data-testid="review-readonly-note">
-              Profil non analyste : les actions d’arbitrage sont désactivées (lecture seule).
-            </p>
+              {REVIEW_REPORT_LINK_LABEL}
+            </Button>
           )}
         </div>
       </div>
+
+      {!isForbidden && (
+        <HumanGateBanner
+          gate="H2"
+          title="Arbitrage qualitatif des constats IA"
+          description="Validez ou rejetez chaque constat proposé par l’agent Analyste, puis clôturez la porte H2."
+          statusLabel={
+            review.h2Decision
+              ? review.h2Decision.decision === 'proceed'
+                ? 'H2 CLÔTURÉE'
+                : 'H2 REJETÉE'
+              : 'VALIDATION HUMAINE REQUISE'
+          }
+          actions={
+            <div className="flex flex-wrap gap-2">
+              <Button
+                type="button"
+                variant="primary"
+                size="sm"
+                disabled={!canProceedH2}
+                onClick={() => void handleGateH2Decision('proceed')}
+                data-testid="h2-proceed-btn"
+              >
+                <CheckCircle2 className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
+                <span>Clôturer H2 et poursuivre</span>
+              </Button>
+              <Button
+                type="button"
+                variant="danger"
+                size="sm"
+                disabled={isReadOnly || !review.runId || review.isSubmittingH2}
+                onClick={() => void handleGateH2Decision('reject')}
+                data-testid="h2-reject-btn"
+              >
+                <XCircle className="h-3.5 w-3.5 text-critical" strokeWidth={1.5} aria-hidden="true" />
+                <span>Rejeter H2</span>
+              </Button>
+            </div>
+          }
+          data-testid="review-h2-banner"
+        />
+      )}
+
+      {(h2LocalError || review.h2Error) && (
+        <div
+          role="alert"
+          className="flex items-start gap-2 rounded-md border border-critical bg-canvas p-3 text-small text-primary"
+          data-testid="h2-decision-error"
+        >
+          <AlertTriangle
+            className="mt-0.5 h-4 w-4 shrink-0 text-critical"
+            strokeWidth={1.5}
+            aria-hidden="true"
+          />
+          <span>{h2LocalError || review.h2Error}</span>
+        </div>
+      )}
+
+      {review.h2Decision && (
+        <div
+          role="status"
+          className="flex items-start gap-2 rounded-md border border-success/60 bg-surface p-3 text-small text-primary"
+          data-testid="h2-decision-feedback"
+        >
+          <CheckCircle2
+            className="mt-0.5 h-4 w-4 shrink-0 text-success"
+            strokeWidth={1.5}
+            aria-hidden="true"
+          />
+          <span>{review.h2Decision.message}</span>
+        </div>
+      )}
+
+      {!isForbidden && review.state === 'ready' && (
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4" data-testid="review-counters">
+          <Card className="border-subtle bg-surface">
+            <CardContent className="p-4">
+              <p className="text-small font-semibold uppercase tracking-wider text-secondary">
+                Validés
+              </p>
+              <p
+                className="mt-1 font-mono text-h2 font-bold text-primary"
+                data-testid="review-count-validated"
+              >
+                {validatedCount}
+              </p>
+            </CardContent>
+          </Card>
+          <Card className="border-subtle bg-surface">
+            <CardContent className="p-4">
+              <p className="text-small font-semibold uppercase tracking-wider text-secondary">
+                Rejetés
+              </p>
+              <p
+                className="mt-1 font-mono text-h2 font-bold text-primary"
+                data-testid="review-count-rejected"
+              >
+                {rejectedCount}
+              </p>
+            </CardContent>
+          </Card>
+          <Card className="border-subtle bg-surface">
+            <CardContent className="p-4">
+              <p className="text-small font-semibold uppercase tracking-wider text-secondary">
+                À examiner
+              </p>
+              <p
+                className="mt-1 font-mono text-h2 font-bold text-primary"
+                data-testid="review-count-pending"
+              >
+                {pendingCount}
+              </p>
+            </CardContent>
+          </Card>
+          <Card className="border-subtle bg-surface">
+            <CardContent className="p-4">
+              <p className="text-small font-semibold uppercase tracking-wider text-secondary">
+                Inconnu
+              </p>
+              <p
+                className="mt-1 font-mono text-h2 font-bold text-primary"
+                data-testid="review-count-unknown"
+              >
+                {unknownCount}
+              </p>
+            </CardContent>
+          </Card>
+        </div>
+      )}
+
+      {!hasValidatedFinding && !isForbidden && review.state !== 'loading' && (
+        <p className="text-small text-secondary" data-testid="review-report-blocked-note">
+          {REVIEW_REPORT_LINK_BLOCKED_NOTE}
+        </p>
+      )}
+
+      {review.state === 'loading' && <ReviewLoadingState />}
+      {isForbidden && <ReviewForbiddenState />}
+      {!isForbidden && review.state === 'empty' && <ReviewEmptyState />}
+      {!isForbidden && review.state === 'error' && (
+        <ReviewErrorState
+          message={review.errorMessage}
+          onRetry={review.isNetworkCutoff ? review.retryConnection : review.refetch}
+          isNetworkCutoff={review.isNetworkCutoff}
+        />
+      )}
+      {!isForbidden && review.state === 'ready' && (
+        <div className="space-y-4" data-testid="review-findings-list">
+          {findings.map((finding) => (
+            <FindingCard
+              key={finding.id}
+              finding={finding}
+              isReadOnly={isReadOnly}
+              isSubmitting={review.pendingFindingId === finding.id}
+              onReview={review.submitFindingReview}
+            />
+          ))}
+        </div>
+      )}
+
+      {!isForbidden && isReadOnly && review.state === 'ready' && (
+        <p className="text-small text-secondary" data-testid="review-readonly-note">
+          Profil en lecture seule : les actions d’arbitrage H2 et H3 sont désactivées.
+        </p>
+      )}
+
+      {!isForbidden && review.state === 'ready' && (
+        <GateH3Section
+          runId={review.runId}
+          hasValidatedFinding={hasValidatedFinding}
+          isReadOnly={isReadOnly}
+          preview={review.anonymizedPreview}
+          isPreviewLoading={review.isPreviewLoading}
+          previewError={review.previewError}
+          isPreviewForbidden={review.isPreviewForbidden}
+          isSubmitting={review.isSubmittingH3}
+          decision={review.h3Decision}
+          submitError={review.h3Error}
+          onRetryPreview={review.refetchPreview}
+          onSubmitH3={review.submitGateH3}
+        />
+      )}
     </div>
   )
 }

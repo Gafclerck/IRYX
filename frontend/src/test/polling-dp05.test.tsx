@@ -18,9 +18,8 @@ import {
 } from '../api/polling'
 import {
   ReportApiError,
-  generateReport,
-  getReport,
-  getReportTask,
+  downloadReportBytes,
+  getReports,
 } from '../features/report/services/reportService'
 import { server } from './mocks/server'
 
@@ -386,64 +385,60 @@ describe('Utilitaires et hook usePollingQuery (ADR-0008 & DP-05)', () => {
   it('route reportService exclusivement via apiClient et authMiddleware sans second client', async () => {
     setAccessToken('jwt-report-memory')
     const getSpy = vi.spyOn(apiClient, 'GET')
-    const postSpy = vi.spyOn(apiClient, 'POST')
 
     const authHeadersSeen: Array<string | null> = []
     server.use(
-      http.get('*/api/v1/cases/:caseId/report', ({ request }) => {
+      http.get('*/api/v1/cases/:caseId/reports', ({ request }) => {
         authHeadersSeen.push(request.headers.get('Authorization'))
         return HttpResponse.json(
-          { status: 'validated', format: 'markdown', content: '# Rapport' },
+          {
+            items: [
+              {
+                id: 'rep-1',
+                case_id: 'case-1',
+                generation_id: 'gen-1',
+                format: 'markdown',
+                version: 1,
+                status: 'validated',
+                sha256: 'abc123',
+                content: '# Rapport',
+                created_at: '2026-11-29T00:00:00Z',
+              },
+            ],
+            total: 1,
+            total_items: 1,
+            limit: 50,
+            offset: 0,
+            has_more: false,
+          },
           { status: 200, headers: { 'Retry-After': '4' } },
         )
       }),
-      http.post('*/api/v1/cases/:caseId/report/generate', ({ request }) => {
+      http.get('*/api/v1/cases/:caseId/reports/:reportId/download', ({ request }) => {
         authHeadersSeen.push(request.headers.get('Authorization'))
-        return HttpResponse.json(
-          {
-            task_id: 'task-42',
-            status: 'pending',
-            progress: 0,
-            poll_url: '/api/v1/cases/case-1/tasks/task-42',
+        return new HttpResponse('# Rapport', {
+          status: 200,
+          headers: {
+            'Content-Type': 'text/markdown;charset=utf-8',
+            'X-Report-SHA256': 'abc123',
           },
-          { status: 202, headers: { 'Retry-After': '3' } },
-        )
-      }),
-      http.get('*/api/v1/cases/:caseId/tasks/:taskId', ({ request }) => {
-        authHeadersSeen.push(request.headers.get('Authorization'))
-        return HttpResponse.json(
-          {
-            task_id: 'task-42',
-            status: 'completed',
-            progress: 100,
-            poll_url: '/api/v1/cases/case-1/tasks/task-42',
-          },
-          { status: 200, headers: { 'Retry-After': '3' } },
-        )
+        })
       }),
     )
 
-    const reportRes = await getReport('case-1')
-    const genRes = await generateReport('case-1')
-    const taskRes = await getReportTask('case-1', 'task-42')
+    const reportRes = await getReports('case-1')
+    const downloadRes = await downloadReportBytes('case-1', { id: 'rep-1', format: 'markdown' })
 
-    expect(reportRes.document?.content).toBe('# Rapport')
+    expect(reportRes.data.items[0]?.content).toBe('# Rapport')
     expect(reportRes.retryAfterSeconds).toBe(4)
-    expect(genRes.task.task_id).toBe('task-42')
-    expect(genRes.retryAfterSeconds).toBe(3)
-    expect(taskRes.task.status).toBe('completed')
+    expect(downloadRes.sha256Header).toBe('abc123')
 
     expect(getSpy).toHaveBeenCalledTimes(2)
-    expect(postSpy).toHaveBeenCalledTimes(1)
-    expect(authHeadersSeen).toEqual([
-      'Bearer jwt-report-memory',
-      'Bearer jwt-report-memory',
-      'Bearer jwt-report-memory',
-    ])
+    expect(authHeadersSeen).toEqual(['Bearer jwt-report-memory', 'Bearer jwt-report-memory'])
 
     // Préservation de Retry-After sur ReportApiError (ex. 503)
     server.use(
-      http.get('*/api/v1/cases/:caseId/report', () =>
+      http.get('*/api/v1/cases/:caseId/reports', () =>
         HttpResponse.json(
           { detail: 'Service temporairement indisponible' },
           { status: 503, headers: { 'Retry-After': '7' } },
@@ -452,7 +447,7 @@ describe('Utilitaires et hook usePollingQuery (ADR-0008 & DP-05)', () => {
     )
     let caughtError: unknown = null
     try {
-      await getReport('case-1')
+      await getReports('case-1')
     } catch (err) {
       caughtError = err
     }

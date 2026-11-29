@@ -4,6 +4,7 @@ import { RouterProvider } from 'react-router-dom'
 import { queryClient } from './queryClient'
 import { router } from './router'
 import { ErrorBoundary } from '../components/feedback/ErrorBoundary'
+import { Toaster } from '../components/ui/Toast'
 import { setupAuthSession, onAuthEviction } from '../api/auth-session'
 
 export function App() {
@@ -26,6 +27,7 @@ export function App() {
     <ErrorBoundary>
       <QueryClientProvider client={queryClient}>
         <RouterProvider router={router} />
+        <Toaster />
       </QueryClientProvider>
     </ErrorBoundary>
   )

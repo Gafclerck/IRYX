@@ -5,6 +5,7 @@ import {
   CASE_STATUS_UPPERCASE_LABELS,
   CASE_STATUS_UNDEFINED_LABEL,
 } from '../../../api/cases-types'
+import { cn } from '../../../lib/cn'
 
 export interface CasesStatusBadgeProps {
   readonly status?: CaseStatus | string | null
@@ -13,49 +14,58 @@ export interface CasesStatusBadgeProps {
 
 const statusConfig: Record<
   CaseStatus,
-  { label: string; uppercaseLabel: string; icon: typeof Circle; description: string }
+  {
+    label: string
+    uppercaseLabel: string
+    icon: typeof Circle
+    iconClass: string
+    borderClass: string
+    description: string
+  }
 > = {
   open: {
     label: CASE_STATUS_LABELS.open,
     uppercaseLabel: CASE_STATUS_UPPERCASE_LABELS.open,
     icon: Circle,
+    iconClass: 'text-primary-text',
+    borderClass: 'border-primary-text/50',
     description: 'Dossier ouvert',
   },
   in_progress: {
     label: CASE_STATUS_LABELS.in_progress,
     uppercaseLabel: CASE_STATUS_UPPERCASE_LABELS.in_progress,
     icon: Clock,
+    iconClass: 'text-primary-text',
+    borderClass: 'border-primary-text/50',
     description: 'Investigation en cours',
   },
   review: {
     label: CASE_STATUS_LABELS.review,
     uppercaseLabel: CASE_STATUS_UPPERCASE_LABELS.review,
     icon: AlertCircle,
+    iconClass: 'text-warning',
+    borderClass: 'border-warning/60',
     description: 'En cours de revue et arbitrage',
   },
   closed: {
     label: CASE_STATUS_LABELS.closed,
     uppercaseLabel: CASE_STATUS_UPPERCASE_LABELS.closed,
     icon: CheckCircle2,
+    iconClass: 'text-success',
+    borderClass: 'border-success/60',
     description: 'Dossier clôturé',
   },
 }
 
-/**
- * Badge de statut d'avancement de dossier (Story F1.6 / F2.2 / NFR-ACC-02).
- * Signalement non chromatique garantissant l'accessibilité : libellé texte explicite + icône de forme distincte.
- * Prise en charge du mode majuscule (uppercase) pour l'en-tête du contexte (Story F2.2).
- * Prise en charge de l'état vide ou non défini (Story F2.2).
- */
 export function CasesStatusBadge({ status, uppercase = false }: CasesStatusBadgeProps) {
   if (!status || !(status in statusConfig)) {
     return (
       <span
-        className="inline-flex items-center gap-1.5 rounded border border-deep bg-ink px-2 py-0.5 text-xs font-medium text-teal"
+        className="inline-flex items-center gap-1.5 rounded-sm border border-subtle bg-canvas px-2 py-0.5 text-small font-semibold text-secondary"
         data-testid="case-status-undefined"
         aria-label="Statut non défini"
       >
-        <Circle className="h-3 w-3 text-teal" aria-hidden="true" />
+        <Circle className="h-3 w-3 text-secondary" strokeWidth={1.5} aria-hidden="true" />
         <span>{CASE_STATUS_UNDEFINED_LABEL}</span>
       </span>
     )
@@ -68,11 +78,14 @@ export function CasesStatusBadge({ status, uppercase = false }: CasesStatusBadge
 
   return (
     <span
-      className="inline-flex items-center gap-1.5 rounded border border-deep bg-ink px-2 py-0.5 text-xs font-medium text-mist"
+      className={cn(
+        'inline-flex items-center gap-1.5 rounded-sm border bg-canvas px-2 py-0.5 text-small font-semibold text-primary',
+        config.borderClass,
+      )}
       data-testid={`case-status-${validStatus}`}
       aria-label={config.description}
     >
-      <Icon className="h-3 w-3 text-cyan" aria-hidden="true" />
+      <Icon className={cn('h-3 w-3 shrink-0', config.iconClass)} strokeWidth={1.5} aria-hidden="true" />
       <span>{label}</span>
     </span>
   )
