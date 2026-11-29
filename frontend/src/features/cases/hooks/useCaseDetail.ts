@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
+import { queryKeys } from '../../../app/queryKeys'
 import { getCase, CasesError } from '../../../api/cases'
 import type { CaseDetail } from '../../../api/cases-types'
 
@@ -16,7 +17,7 @@ export function useCaseDetail(caseId: string | undefined, options: UseCaseDetail
   const retry = options.retry !== undefined ? options.retry : false
 
   return useQuery<CaseDetail, CasesError>({
-    queryKey: ['cases', caseId],
+    queryKey: queryKeys.cases.detail(caseId ?? ''),
     queryFn: () => {
       if (!caseId) {
         throw new CasesError('Identifiant de dossier manquant.', 400)

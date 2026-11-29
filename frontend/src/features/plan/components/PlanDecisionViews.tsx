@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom'
-import { Activity, AlertTriangle, RefreshCw, ShieldCheck, Wrench } from 'lucide-react'
+import { Activity, AlertTriangle, CheckCircle2, RefreshCw, Wrench } from 'lucide-react'
+import { Button } from '../../../components/ui/Button'
 import { formatInvestigationPhase, formatInvestigationStatus } from '../constants'
 
 export interface PlanValidatedViewProps {
@@ -10,26 +11,28 @@ export interface PlanValidatedViewProps {
 export function PlanValidatedView({ caseId }: PlanValidatedViewProps) {
   return (
     <section
-      className="space-y-4 rounded-lg border border-teal bg-deep/20 p-6"
+      className="space-y-4 rounded-lg border border-success/60 bg-surface p-6"
       data-testid="plan-validated-view"
     >
       <div className="flex items-start gap-3">
-        <ShieldCheck className="mt-0.5 h-6 w-6 flex-shrink-0 text-cyan" aria-hidden="true" />
-        <div className="space-y-2">
-          <h2 className="text-base font-bold uppercase tracking-wide text-mist">Validé</h2>
-          <p className="text-sm text-mist/90">
+        <CheckCircle2
+          className="mt-0.5 h-6 w-6 shrink-0 text-success"
+          strokeWidth={1.5}
+          aria-hidden="true"
+        />
+        <div className="space-y-1.5">
+          <h2 className="font-display text-h3 uppercase tracking-wide text-primary">Validé</h2>
+          <p className="text-body text-secondary">
             La porte H1 est franchie. Le plan est en lecture seule et ne peut plus être modifié.
           </p>
         </div>
       </div>
-      <Link
-        to={`/cases/${caseId}/run`}
-        className="inline-flex items-center gap-2 rounded border border-cyan bg-cyan px-4 py-2 text-sm font-bold text-ink hover:bg-cyan/80 focus:outline-none focus:ring-2 focus:ring-cyan"
-        data-testid="plan-see-run-link"
-      >
-        <Activity className="h-4 w-4" aria-hidden="true" />
-        Voir le suivi
-      </Link>
+      <Button asChild variant="primary" size="md">
+        <Link to={`/cases/${caseId}/run`} data-testid="plan-see-run-link">
+          <Activity className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
+          <span>Voir le suivi</span>
+        </Link>
+      </Button>
     </section>
   )
 }
@@ -38,16 +41,20 @@ export function PlanValidatedView({ caseId }: PlanValidatedViewProps) {
 export function PlanReplanificationView() {
   return (
     <section
-      className="flex items-start gap-3 rounded-lg border border-deep bg-deep/20 p-6"
+      className="flex items-start gap-3 rounded-lg border border-warning/60 bg-surface p-6"
       role="status"
       data-testid="plan-replanification-view"
     >
-      <Wrench className="mt-0.5 h-6 w-6 flex-shrink-0 text-cyan" aria-hidden="true" />
-      <div className="space-y-2">
-        <h2 className="text-base font-bold uppercase tracking-wide text-mist">
+      <Wrench
+        className="mt-0.5 h-6 w-6 shrink-0 text-warning"
+        strokeWidth={1.5}
+        aria-hidden="true"
+      />
+      <div className="space-y-1.5">
+        <h2 className="font-display text-h3 uppercase tracking-wide text-primary">
           REFUSÉ — REPLANIFICATION EN COURS
         </h2>
-        <p className="text-sm text-mist/90">
+        <p className="text-body text-secondary">
           Le plan a été refusé et renvoyé au Planner. Aucune validation n'est disponible tant que le
           back-end n'a pas produit un nouveau plan.
         </p>
@@ -65,33 +72,38 @@ export interface PlanDecisionErrorViewProps {
 export function PlanDecisionErrorView({ message, onRetry }: PlanDecisionErrorViewProps) {
   return (
     <section
-      className="space-y-3 rounded-lg border border-deep bg-deep/40 p-6"
+      className="space-y-3 rounded-lg border border-critical bg-surface p-6"
       role="alert"
       data-testid="plan-decision-error"
     >
       <div className="flex items-start gap-3">
-        <AlertTriangle className="mt-0.5 h-6 w-6 flex-shrink-0 text-cyan" aria-hidden="true" />
+        <AlertTriangle
+          className="mt-0.5 h-6 w-6 shrink-0 text-critical"
+          strokeWidth={1.5}
+          aria-hidden="true"
+        />
         <div className="space-y-1">
-          <h2 className="text-base font-bold uppercase tracking-wide text-mist">
+          <h2 className="font-display text-h3 uppercase tracking-wide text-primary">
             ÉCHEC DE LA TRANSMISSION
           </h2>
-          <p className="text-sm text-mist/90" data-testid="plan-decision-error-message">
+          <p className="text-body text-primary" data-testid="plan-decision-error-message">
             {message}
           </p>
-          <p className="text-sm text-teal">
+          <p className="text-small text-secondary">
             Le plan reste prêt. Aucune validation n'a été enregistrée.
           </p>
         </div>
       </div>
-      <button
+      <Button
         type="button"
+        variant="outline"
+        size="sm"
         onClick={onRetry}
-        className="inline-flex items-center gap-2 rounded border border-teal bg-deep px-3 py-1.5 text-xs font-semibold text-cyan hover:bg-deep/80 focus:outline-none focus:ring-2 focus:ring-cyan"
         data-testid="plan-decision-retry"
       >
-        <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-        Réessayer
-      </button>
+        <RefreshCw className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
+        <span>Réessayer</span>
+      </Button>
     </section>
   )
 }
@@ -107,43 +119,48 @@ export interface PlanConflictViewProps {
 export function PlanConflictView({ status, phase, message, onRefresh }: PlanConflictViewProps) {
   return (
     <section
-      className="space-y-3 rounded-lg border border-deep bg-deep/40 p-6"
+      className="space-y-3 rounded-lg border border-warning/60 bg-surface p-6"
       role="alert"
       data-testid="plan-conflict-view"
     >
       <div className="flex items-start gap-3">
-        <AlertTriangle className="mt-0.5 h-6 w-6 flex-shrink-0 text-cyan" aria-hidden="true" />
-        <div className="space-y-2">
-          <h2 className="text-base font-bold uppercase tracking-wide text-mist">
+        <AlertTriangle
+          className="mt-0.5 h-6 w-6 shrink-0 text-warning"
+          strokeWidth={1.5}
+          aria-hidden="true"
+        />
+        <div className="space-y-1.5">
+          <h2 className="font-display text-h3 uppercase tracking-wide text-primary">
             CONFLIT — ÉTAT RÉEL DU SERVEUR
           </h2>
-          <p className="text-sm text-mist/90" data-testid="plan-conflict-status">
+          <p className="text-body text-primary" data-testid="plan-conflict-status">
             Statut renvoyé : {formatInvestigationStatus(status).label}
           </p>
           {phase && (
-            <p className="text-sm text-mist/90" data-testid="plan-conflict-phase">
+            <p className="text-body text-primary" data-testid="plan-conflict-phase">
               Phase renvoyée : {formatInvestigationPhase(phase).label}
             </p>
           )}
           {message && (
-            <p className="text-sm text-teal" data-testid="plan-conflict-message">
+            <p className="text-small text-secondary" data-testid="plan-conflict-message">
               {message}
             </p>
           )}
-          <p className="text-sm text-mist/80">
+          <p className="text-small text-secondary">
             Aucune validation n'a été enregistrée par le front.
           </p>
         </div>
       </div>
-      <button
+      <Button
         type="button"
+        variant="outline"
+        size="sm"
         onClick={onRefresh}
-        className="inline-flex items-center gap-2 rounded border border-teal bg-deep px-3 py-1.5 text-xs font-semibold text-cyan hover:bg-deep/80 focus:outline-none focus:ring-2 focus:ring-cyan"
         data-testid="plan-conflict-refresh"
       >
-        <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-        Actualiser le plan
-      </button>
+        <RefreshCw className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
+        <span>Actualiser le plan</span>
+      </Button>
     </section>
   )
 }

@@ -11,7 +11,7 @@ import { TIMELINE_PAGE_SIZE } from '../../features/results/constants'
 import type { FindingOut } from '../../features/review/types'
 
 /**
- * DonnÃ©es simulÃ©es d'investigation pour le contrat cible E2 (Story F1.6 et F2.1).
+ * Données simulées d'investigation pour le contrat cible E2 (Story F1.6 et F2.1).
  */
 export const MOCK_CASE_MEMBERS = [
   {
@@ -23,7 +23,7 @@ export const MOCK_CASE_MEMBERS = [
   {
     id: 'user-002',
     email: 'admin@iryx.local',
-    name: 'Administrateur SÃ©curitÃ©',
+    name: 'Administrateur Sécurité',
     role: 'admin' as const,
   },
 ]
@@ -33,7 +33,7 @@ export const MOCK_CASES = [
     id: 'case-001',
     organization_id: 'org-001',
     title: 'Incident Ransomware LockBit v3',
-    description: 'Compromission initiale par piÃ¨ce jointe malveillante',
+    description: 'Compromission initiale par pièce jointe malveillante',
     status: 'open',
     created_by: 'analyste@iryx.local',
     created_at: '2026-11-20T08:15:00Z',
@@ -43,8 +43,8 @@ export const MOCK_CASES = [
   {
     id: 'case-002',
     organization_id: 'org-001',
-    title: 'Fuite de donnÃ©es confidentielles RH',
-    description: 'Exfiltration massive dÃ©tectÃ©e sur canal cloud non approuvÃ©',
+    title: 'Fuite de données confidentielles RH',
+    description: 'Exfiltration massive détectée sur canal cloud non approuvé',
     status: 'in_progress',
     created_by: 'analyste@iryx.local',
     created_at: '2026-11-19T14:30:00Z',
@@ -55,7 +55,7 @@ export const MOCK_CASES = [
     id: 'case-003',
     organization_id: 'org-001',
     title: 'Attaque DDoS infrastructure Cloud',
-    description: 'Saturation volumÃ©trique des passerelles de terminaison TLS',
+    description: 'Saturation volumétrique des passerelles de terminaison TLS',
     status: 'review',
     created_by: 'analyste@iryx.local',
     created_at: '2026-11-18T10:00:00Z',
@@ -66,7 +66,7 @@ export const MOCK_CASES = [
     id: 'case-004',
     organization_id: 'org-001',
     title: 'Compromission Active Directory Kerberoasting',
-    description: 'DÃ©tection de tickets SPN chiffrÃ©s avec algorithme faible',
+    description: 'Détection de tickets SPN chiffrés avec algorithme faible',
     status: 'open',
     created_by: 'analyste@iryx.local',
     created_at: '2026-11-17T09:20:00Z',
@@ -76,7 +76,7 @@ export const MOCK_CASES = [
   {
     id: 'case-005',
     organization_id: 'org-001',
-    title: 'Exfiltration donnÃ©es financiÃ¨res via DNS',
+    title: 'Exfiltration données financières via DNS',
     description: 'Canal de communication discret sur sous-domaines dynamiques',
     status: 'closed',
     created_by: 'analyste@iryx.local',
@@ -87,8 +87,8 @@ export const MOCK_CASES = [
   {
     id: 'case-006',
     organization_id: 'org-001',
-    title: 'Campagne Phishing bancaire ciblÃ©e',
-    description: 'Messages usurpant la direction financiÃ¨re pour virement frauduleux',
+    title: 'Campagne Phishing bancaire ciblée',
+    description: 'Messages usurpant la direction financière pour virement frauduleux',
     status: 'open',
     created_by: 'analyste@iryx.local',
     created_at: '2026-11-15T11:10:00Z',
@@ -99,7 +99,7 @@ export const MOCK_CASES = [
     id: 'case-007',
     organization_id: 'org-001',
     title: 'Intrusion SCADA automate industriel',
-    description: 'Anomalie de tÃ©lÃ©commande et modification de consignes critiques',
+    description: 'Anomalie de télécommande et modification de consignes critiques',
     status: 'in_progress',
     created_by: 'analyste@iryx.local',
     created_at: '2026-11-14T07:30:00Z',
@@ -109,8 +109,8 @@ export const MOCK_CASES = [
   {
     id: 'case-008',
     organization_id: 'org-001',
-    title: 'Usurpation identitÃ© dirigeant BEC',
-    description: 'Fraude au prÃ©sident par ingÃ©nierie sociale avancÃ©e',
+    title: 'Usurpation identité dirigeant BEC',
+    description: 'Fraude au président par ingénierie sociale avancée',
     status: 'review',
     created_by: 'analyste@iryx.local',
     created_at: '2026-11-13T13:00:00Z',
@@ -131,8 +131,8 @@ export const MOCK_CASES = [
   {
     id: 'case-010',
     organization_id: 'org-001',
-    title: 'DÃ©tection malware Cobalt Strike balise',
-    description: 'Trafic C2 pÃ©riodique vers adresse IP suspecte',
+    title: 'Détection malware Cobalt Strike balise',
+    description: 'Trafic C2 périodique vers adresse IP suspecte',
     status: 'in_progress',
     created_by: 'analyste@iryx.local',
     created_at: '2026-11-11T18:40:00Z',
@@ -142,8 +142,8 @@ export const MOCK_CASES = [
   {
     id: 'case-011',
     organization_id: 'org-001',
-    title: 'Ã‰lÃ©vation de privilÃ¨ges CVE-2026-1337',
-    description: 'Exploitation locale du dÃ©mon d impression sur serveur linux',
+    title: 'Élévation de privilèges CVE-2026-1337',
+    description: 'Exploitation locale du démon d impression sur serveur linux',
     status: 'open',
     created_by: 'analyste@iryx.local',
     created_at: '2026-11-10T12:00:00Z',
@@ -153,7 +153,7 @@ export const MOCK_CASES = [
   {
     id: 'case-012',
     organization_id: 'org-001',
-    title: 'Mouvement latÃ©ral SMB pass-the-hash',
+    title: 'Mouvement latéral SMB pass-the-hash',
     description: 'Propagation d un compte administrateur local compromis',
     status: 'in_progress',
     created_by: 'analyste@iryx.local',
@@ -165,7 +165,7 @@ export const MOCK_CASES = [
     id: 'case-013',
     organization_id: 'org-001',
     title: 'Compromission compte VPN sans MFA',
-    description: 'AccÃ¨s distant nocturne depuis gÃ©olocalisation inhabituelle',
+    description: 'Accès distant nocturne depuis géolocalisation inhabituelle',
     status: 'closed',
     created_by: 'analyste@iryx.local',
     created_at: '2026-11-08T17:15:00Z',
@@ -175,8 +175,8 @@ export const MOCK_CASES = [
   {
     id: 'case-014',
     organization_id: 'org-001',
-    title: 'DÃ©tournement session OAuth collaborateur',
-    description: 'Jeton de rafraÃ®chissement rÃ©utilisÃ© hors de l entreprise',
+    title: 'Détournement session OAuth collaborateur',
+    description: 'Jeton de rafraîchissement réutilisé hors de l entreprise',
     status: 'review',
     created_by: 'analyste@iryx.local',
     created_at: '2026-11-07T10:45:00Z',
@@ -187,7 +187,7 @@ export const MOCK_CASES = [
     id: 'case-015',
     organization_id: 'org-001',
     title: 'Attaque par force brute SSH serveur bastion',
-    description: 'Tentatives rÃ©pÃ©tÃ©es bloquÃ©es par fail2ban et filtrage',
+    description: 'Tentatives répétées bloquées par fail2ban et filtrage',
     status: 'closed',
     created_by: 'analyste@iryx.local',
     created_at: '2026-11-06T22:30:00Z',
@@ -197,8 +197,8 @@ export const MOCK_CASES = [
   {
     id: 'case-016',
     organization_id: 'org-001',
-    title: 'Analyse mÃ©moire vivante machine compromise',
-    description: 'Dump RAM station travail avec processus injectÃ©',
+    title: 'Analyse mémoire vivante machine compromise',
+    description: 'Dump RAM station travail avec processus injecté',
     status: 'open',
     created_by: 'analyste@iryx.local',
     created_at: '2026-11-05T09:15:00Z',
@@ -208,8 +208,8 @@ export const MOCK_CASES = [
   {
     id: 'case-017',
     organization_id: 'org-001',
-    title: 'DÃ©couverte porte dÃ©robÃ©e script PowerShell',
-    description: 'Persistance via tÃ¢che planifiÃ©e dissimulÃ©e',
+    title: 'Découverte porte dérobée script PowerShell',
+    description: 'Persistance via tâche planifiée dissimulée',
     status: 'in_progress',
     created_by: 'analyste@iryx.local',
     created_at: '2026-11-04T14:10:00Z',
@@ -220,7 +220,7 @@ export const MOCK_CASES = [
     id: 'case-018',
     organization_id: 'org-001',
     title: 'Attaque Supply Chain paquet npm corrompu',
-    description: 'Injection de code obfusquÃ© dans dÃ©pendance tierce',
+    description: 'Injection de code obfusqué dans dépendance tierce',
     status: 'review',
     created_by: 'analyste@iryx.local',
     created_at: '2026-11-03T16:00:00Z',
@@ -230,8 +230,8 @@ export const MOCK_CASES = [
   {
     id: 'case-019',
     organization_id: 'org-001',
-    title: 'Scan de vulnÃ©rabilitÃ©s agressif externe',
-    description: 'Balayage de ports et Ã©numÃ©ration de services exposÃ©s',
+    title: 'Scan de vulnérabilités agressif externe',
+    description: 'Balayage de ports et énumération de services exposés',
     status: 'closed',
     created_by: 'analyste@iryx.local',
     created_at: '2026-11-02T11:20:00Z',
@@ -241,8 +241,8 @@ export const MOCK_CASES = [
   {
     id: 'case-020',
     organization_id: 'org-001',
-    title: 'Ã‰vasion bac Ã  sable endpoint EDR',
-    description: 'Contournement par appel direct d API systÃ¨me non surveillÃ©e',
+    title: 'Évasion bac à sable endpoint EDR',
+    description: 'Contournement par appel direct d API système non surveillée',
     status: 'open',
     created_by: 'analyste@iryx.local',
     created_at: '2026-11-01T15:40:00Z',
@@ -253,7 +253,7 @@ export const MOCK_CASES = [
     id: 'case-021',
     organization_id: 'org-001',
     title: 'Compromission conteneur Kubernetes',
-    description: 'Ã‰chappement vers le nÅ“ud hÃ´te via socket systÃ¨me',
+    description: 'Échappement vers le nœud hôte via socket système',
     status: 'in_progress',
     created_by: 'analyste@iryx.local',
     created_at: '2026-10-31T13:20:00Z',
@@ -263,8 +263,8 @@ export const MOCK_CASES = [
   {
     id: 'case-022',
     organization_id: 'org-001',
-    title: 'Tentative de pivot rÃ©seau zone DMZ',
-    description: 'Communication inter-VLAN bloquÃ©e par filtrage',
+    title: 'Tentative de pivot réseau zone DMZ',
+    description: 'Communication inter-VLAN bloquée par filtrage',
     status: 'review',
     created_by: 'analyste@iryx.local',
     created_at: '2026-10-30T09:10:00Z',
@@ -274,8 +274,8 @@ export const MOCK_CASES = [
   {
     id: 'case-023',
     organization_id: 'org-001',
-    title: 'Vol de jetons d accÃ¨s API production',
-    description: 'ClÃ©s statiques trouvÃ©es dans archive publique',
+    title: 'Vol de jetons d accès API production',
+    description: 'Clés statiques trouvées dans archive publique',
     status: 'open',
     created_by: 'analyste@iryx.local',
     created_at: '2026-10-29T17:00:00Z',
@@ -285,7 +285,7 @@ export const MOCK_CASES = [
   {
     id: 'case-024',
     organization_id: 'org-001',
-    title: 'Sabotage logique base de donnÃ©es archivage',
+    title: 'Sabotage logique base de données archivage',
     description: 'Tentative de suppression d enregistrements d audit',
     status: 'closed',
     created_by: 'analyste@iryx.local',
@@ -296,8 +296,8 @@ export const MOCK_CASES = [
   {
     id: 'case-025',
     organization_id: 'org-001',
-    title: 'AltÃ©ration certificat TLS passerelle web',
-    description: 'Tentative d interposition sur flux chiffrÃ©',
+    title: 'Altération certificat TLS passerelle web',
+    description: 'Tentative d interposition sur flux chiffré',
     status: 'in_progress',
     created_by: 'analyste@iryx.local',
     created_at: '2026-10-27T14:50:00Z',
@@ -306,18 +306,18 @@ export const MOCK_CASES = [
   },
 ]
 
-const INITIAL_MOCK_CASES = [...MOCK_CASES]
+const INITIAL_MOCK_CASES = MOCK_CASES.map((c) => ({ ...c }))
 
 /**
- * RÃ©initialise la liste des dossiers simulÃ©s Ã  son Ã©tat initial (Story F1.7).
+ * Réinitialise la liste des dossiers simulés à son état initial (Story F1.7).
  */
 export function resetMockCases() {
   MOCK_CASES.length = 0
-  MOCK_CASES.push(...INITIAL_MOCK_CASES)
+  MOCK_CASES.push(...INITIAL_MOCK_CASES.map((c) => ({ ...c })))
 }
 
 /**
- * DonnÃ©es simulÃ©es d'inventaire des preuves pour le contrat cible E3 (Story F3.2).
+ * Données simulées d'inventaire des preuves pour le contrat cible E3 (Story F3.2).
  */
 export const INITIAL_MOCK_CASE_EVIDENCES: Record<string, EvidenceRead[]> = {
   'case-001': [
@@ -376,7 +376,7 @@ export function resetMockEvidences() {
 }
 
 /**
- * Construit un contenu brut volumineux pour Ã©prouver la troncature DP-04 (Story F3.3).
+ * Construit un contenu brut volumineux pour éprouver la troncature DP-04 (Story F3.3).
  */
 function buildLargeObservationText(lineCount: number): string {
   return Array.from(
@@ -387,10 +387,10 @@ function buildLargeObservationText(lineCount: number): string {
 }
 
 /**
- * DonnÃ©es simulÃ©es de consultation dÃ©taillÃ©e d'une preuve (Story F3.3).
- * Le schÃ©ma EvidenceRead du contrat ne porte que les mÃ©tadonnÃ©es de base ; les champs
+ * Données simulées de consultation détaillée d'une preuve (Story F3.3).
+ * Le schéma EvidenceRead du contrat ne porte que les métadonnées de base ; les champs
  * ingestion_runs, observation_count et observations sont des enrichissements du contrat cible
- * Ã  rÃ©aligner avec l'Ã©pic back-end E3.
+ * à réaligner avec l'épic back-end E3.
  */
 export function getMockEvidenceDetail(caseId: string, evidenceId: string) {
   const evidence = (MOCK_CASE_EVIDENCES[caseId] || []).find((item) => item.id === evidenceId)
@@ -485,7 +485,7 @@ export function getMockEvidenceDetail(caseId: string, evidenceId: string) {
       ],
       observation_count: 0,
       observations: [],
-      error_message: 'Le scellement cryptographique nâ€™a pas pu Ãªtre achevÃ©.',
+      error_message: 'Le scellement cryptographique n’a pas pu être achevé.',
     }
   }
 
@@ -509,16 +509,16 @@ export function getMockEvidenceDetail(caseId: string, evidenceId: string) {
 }
 
 /**
- * DonnÃ©es simulÃ©es de planification pour la Story F4.1.
- * Types strictement dÃ©rivÃ©s du contrat cible (openapi.json) : aucun champ d'agent
- * assignÃ© n'existe dans InvestigationPlanStep, il reste Â« Ã  rÃ©aligner Â» cÃ´tÃ© UI.
- * Statut : simulÃ©e, contrat cible : openapi.json (Ã  rÃ©aligner pour l'agent assignÃ©).
+ * Données simulées de planification pour la Story F4.1.
+ * Types strictement dérivés du contrat cible (openapi.json) : aucun champ d'agent
+ * assigné n'existe dans InvestigationPlanStep, il reste « à réaligner » côté UI.
+ * Statut : simulée, contrat cible : openapi.json (à réaligner pour l'agent assigné).
  */
 export const MOCK_PLAN_RUN_ID = 'run-plan-001'
 
 let mockPlanAttempts = 0
 
-/** RÃ©initialise le compteur de scrutation du plan entre deux scÃ©narios de test. */
+/** Réinitialise le compteur de scrutation du plan entre deux scénarios de test. */
 export function resetMockPlanPolling() {
   mockPlanAttempts = 0
 }
@@ -548,15 +548,15 @@ function readMockH1State(caseId: string, runId: string): MockH1State | null {
   return mockH1States.get(mockH1Key(caseId, runId)) ?? null
 }
 
-/** RÃ©initialise les dÃ©cisions H1 simulÃ©es entre deux scÃ©narios de test. */
+/** Réinitialise les décisions H1 simulées entre deux scénarios de test. */
 export function resetMockH1Decisions() {
   mockH1States.clear()
 }
 
 /**
- * Ã‰tat de session conservÃ© en mÃ©moire pour la supervision F4.3 (reprise effective).
- * Les statuts hors contrat (`canceled`, codes inconnus) sont explicitement simulÃ©s
- * pour Ã©prouver la robustesse et marquÃ©s Â« Ã  rÃ©aligner Â» dans la documentation.
+ * État de session conservé en mémoire pour la supervision F4.3 (reprise effective).
+ * Les statuts hors contrat (`canceled`, codes inconnus) sont explicitement simulés
+ * pour éprouver la robustesse et marqués « à réaligner » dans la documentation.
  */
 interface MockRunState {
   readonly status: string
@@ -570,7 +570,7 @@ function mockRunKey(caseId: string, runId: string): string {
   return `${caseId}::${runId}`
 }
 
-/** RÃ©initialise les sessions simulÃ©es de supervision entre deux scÃ©narios de test. */
+/** Réinitialise les sessions simulées de supervision entre deux scénarios de test. */
 export function resetMockRunSupervision() {
   mockRunStates.clear()
 }
@@ -657,7 +657,7 @@ function buildMockRunDetail(caseId: string, runId: string, simulation: string | 
       mockRunPhase(runId, 'reporting', 'completed', '2026-11-20T09:11:00Z', '2026-11-20T09:12:00Z'),
     ]
   } else if (scenario === 'case-run-canceled' || scenario === 'canceled') {
-    // Statut demandÃ© par la story mais absent de InvestigationStatus : Ã  rÃ©aligner.
+    // Statut demandé par la story mais absent de InvestigationStatus : à réaligner.
     status = 'canceled'
   } else if (scenario === 'case-run-unknown' || scenario === 'unknown-status') {
     status = 'unrecognized_run_code'
@@ -711,7 +711,7 @@ const MOCK_PLAN_STEPS: components['schemas']['InvestigationPlanStep'][] = [
     step_id: 1,
     tool_name: 'Analyseur EVTX',
     target_evidence_id: 'evi-001',
-    rationale: 'Extraire les Ã©vÃ©nements dâ€™authentification et les sessions suspectes.',
+    rationale: 'Extraire les événements d’authentification et les sessions suspectes.',
     is_blocking: true,
     continue_on_error: false,
   },
@@ -719,7 +719,7 @@ const MOCK_PLAN_STEPS: components['schemas']['InvestigationPlanStep'][] = [
     step_id: 2,
     tool_name: 'regipy',
     target_evidence_id: 'evi-004',
-    rationale: 'Analyser les ruches de registre Ã  la recherche de persistance.',
+    rationale: 'Analyser les ruches de registre à la recherche de persistance.',
     is_blocking: false,
     continue_on_error: true,
   },
@@ -727,7 +727,7 @@ const MOCK_PLAN_STEPS: components['schemas']['InvestigationPlanStep'][] = [
     step_id: 3,
     tool_name: 'Volatility 3',
     target_evidence_id: 'evi-002',
-    rationale: 'Rechercher les artefacts dâ€™exÃ©cution dans lâ€™image mÃ©moire.',
+    rationale: 'Rechercher les artefacts d’exécution dans l’image mémoire.',
     is_blocking: false,
     continue_on_error: true,
   },
@@ -736,8 +736,7 @@ const MOCK_PLAN_STEPS: components['schemas']['InvestigationPlanStep'][] = [
 function buildMockPlan(steps = MOCK_PLAN_STEPS): components['schemas']['InvestigationPlan'] {
   return {
     steps,
-    summary:
-      'Trois Ã©tapes forensiques permettent dâ€™Ã©tablir la chronologie de la compromission.',
+    summary: 'Trois étapes forensiques permettent d’établir la chronologie de la compromission.',
   }
 }
 
@@ -753,8 +752,8 @@ function buildMockInvestigationRun(caseId: string, simulation: string | null) {
     caseId === 'case-timeline-partial' ||
     simulation === 'partial-failure'
 
-  // Le contrat signale un rÃ©sultat partiel par une phase `failed` : aucun champ
-  // supplÃ©mentaire n'est inventÃ© pour dÃ©clencher le bandeau de la chronologie.
+  // Le contrat signale un résultat partiel par une phase `failed` : aucun champ
+  // supplémentaire n'est inventé pour déclencher le bandeau de la chronologie.
   const phases: readonly components['schemas']['PhaseOut'][] | undefined = isPartial
     ? [
         mockRunPhase(
@@ -771,7 +770,7 @@ function buildMockInvestigationRun(caseId: string, simulation: string | null) {
   return {
     id: MOCK_PLAN_RUN_ID,
     case_id: caseId,
-    // Un statut non rÃ©pertoriÃ© est dÃ©libÃ©rÃ©ment restituÃ© brut pour Ã©prouver la robustesse.
+    // Un statut non répertorié est délibérément restitué brut pour éprouver la robustesse.
     status: decisionState
       ? decisionState.status
       : isUnknown
@@ -818,10 +817,10 @@ function isPlanServerError(request: Request, caseId: string): boolean {
 }
 
 /**
- * DonnÃ©es simulÃ©es de la chronologie unifiÃ©e (Story F4.6).
- * Chaque objet respecte `ObservationRead` de openapi.json. Le volume simulÃ©
- * couvre plusieurs blocs complets (DP-01), y compris aprÃ¨s filtrage par source,
- * pour Ã©prouver la pagination serveur sans accumulation cÃ´tÃ© client.
+ * Données simulées de la chronologie unifiée (Story F4.6).
+ * Chaque objet respecte `ObservationRead` de openapi.json. Le volume simulé
+ * couvre plusieurs blocs complets (DP-01), y compris après filtrage par source,
+ * pour éprouver la pagination serveur sans accumulation côté client.
  */
 const TIMELINE_MOCK_TOOLS = ['Analyseur EVTX', 'regipy', 'Volatility 3', 'Prefetch'] as const
 const TIMELINE_MOCK_FILES = ['Security.evtx', 'auth.log', 'memory_dump.raw', 'NTUSER.DAT'] as const
@@ -837,7 +836,7 @@ function buildMockObservations(caseId: string): components['schemas']['Observati
     const line = index + 1
     const sourceId = `evi-00${(index % 4) + 1}`
     const timestamp = new Date(Date.UTC(2026, 10, 20, 9, 0, 0) + index * TIMELINE_MOCK_STEP_MS)
-    // Valeurs de simulation : champs libres de `normalized_content` autorisÃ©s par le contrat.
+    // Valeurs de simulation : champs libres de `normalized_content` autorisés par le contrat.
     const proofFingerprint = String(line).padStart(2, '0').repeat(32)
 
     return {
@@ -847,7 +846,7 @@ function buildMockObservations(caseId: string): components['schemas']['Observati
       tool_name: toolName,
       tool_execution_id: `exec-${sourceId}`,
       normalized_content: {
-        summary: `${toolName} â€” fait technique ${line}`,
+        summary: `${toolName} — fait technique ${line}`,
         file_name: file,
         event_id: `evt-${String(line).padStart(3, '0')}`,
         line,
@@ -860,6 +859,118 @@ function buildMockObservations(caseId: string): components['schemas']['Observati
       created_at: timestamp.toISOString(),
     }
   })
+}
+
+function buildMockTimelineEvents(caseId: string): components['schemas']['TimelineEventOut'][] {
+  return buildMockObservations(caseId).map((obs, index) => {
+    const content = obs.normalized_content ?? {}
+    const isCorrelated = index === 0 || index === 2 || index === 4
+    return {
+      observation_id: obs.id,
+      tool_name: obs.tool_name,
+      tool_execution_id: obs.tool_execution_id ?? null,
+      evidence_id: obs.source_id ?? null,
+      evidence_name: typeof content.file_name === 'string' ? content.file_name : null,
+      summary:
+        typeof content.summary === 'string' ? content.summary : `${obs.tool_name} — observation`,
+      source_location: obs.source_location ?? null,
+      details: content,
+      findings: isCorrelated
+        ? [
+            {
+              id: 'finding-001',
+              title: 'Exécution suspecte de PowerShell encodé',
+              severity: 'high',
+              confidence: 'high',
+              finding_type: 'fact',
+            },
+          ]
+        : [],
+      correlation_marker: isCorrelated ? 'corr-finding-001' : null,
+      correlation_id: isCorrelated ? 'corr-finding-001' : null,
+      correlation_markers: isCorrelated ? ['corr-finding-001'] : [],
+      is_correlated: isCorrelated,
+      timestamp_utc: obs.timestamp_utc ?? obs.created_at,
+    }
+  })
+}
+
+function buildMockCorrelationGroups(
+  caseId: string,
+): components['schemas']['CorrelationGroupOut'][] {
+  const events = buildMockTimelineEvents(caseId).slice(0, 3)
+  return [
+    {
+      correlation_marker: 'corr-finding-001',
+      correlation_id: 'corr-finding-001',
+      finding_id: 'finding-001',
+      finding_title: 'Exécution suspecte de PowerShell encodé',
+      finding: {
+        id: 'finding-001',
+        title: 'Exécution suspecte de PowerShell encodé',
+        severity: 'high',
+        confidence: 'high',
+        finding_type: 'fact',
+      },
+      events,
+      undated_events: [],
+      tools: ['Analyseur EVTX', 'Volatility 3'],
+      sources: ['evi-001', 'evi-003'],
+      evidence_ids: ['evi-001', 'evi-003'],
+      total_events: events.length,
+      events_count: events.length,
+      total_undated: 0,
+      start_time: events[0]?.timestamp_utc ?? null,
+      end_time: events[events.length - 1]?.timestamp_utc ?? null,
+      time_span_seconds: 6,
+      is_multi_tool: true,
+      is_multi_source: true,
+    },
+  ]
+}
+
+function buildMockToolExecutions(caseId: string): components['schemas']['ToolExecutionRead'][] {
+  return [
+    {
+      id: `${caseId}-exec-001`,
+      case_id: caseId,
+      tool_name: 'Analyseur EVTX',
+      tool_version: '1.4.0',
+      agent_role: 'executor',
+      parameters: { evidence_id: 'evi-001', filter_event_ids: [4624, 4688] },
+      result_sha256: 'a1b2c3d4e5f60718293a4b5c6d7e8f90123456789abcdef0123456789abcdef0',
+      duration_ms: 1420,
+      status: 'success',
+      error_message: null,
+      created_at: '2026-11-20T09:02:10Z',
+    },
+    {
+      id: `${caseId}-exec-002`,
+      case_id: caseId,
+      tool_name: 'Volatility 3',
+      tool_version: '2.7.0',
+      agent_role: 'executor',
+      parameters: { evidence_id: 'evi-002', plugin: 'windows.pslist' },
+      result_sha256: 'f0e1d2c3b4a5968778695a4b3c2d1e0f0123456789abcdef0123456789abcdef',
+      duration_ms: 4850,
+      status: 'success',
+      error_message: null,
+      created_at: '2026-11-20T09:04:30Z',
+    },
+    {
+      id: `${caseId}-exec-003`,
+      case_id: caseId,
+      tool_name: 'regipy',
+      tool_version: '3.2.1',
+      agent_role: 'executor',
+      parameters: { evidence_id: 'evi-004' },
+      result_sha256: null,
+      duration_ms: 310,
+      status: 'error',
+      error_message: 'Ruche registre tronquée ou illisible.',
+      created_at: '2026-11-20T09:05:12Z',
+    },
+  ]
 }
 
 function isTimelineForbidden(request: Request, caseId: string): boolean {
@@ -884,26 +995,26 @@ function isTimelineServerError(request: Request, caseId: string): boolean {
 }
 
 /**
- * Handlers MSW simulant les routes rÃ©seau de l'application IRYX.
+ * Handlers MSW simulant les routes réseau de l'application IRYX.
  *
- * Routes d'authentification simulÃ©es d'aprÃ¨s le contrat cible (Stories F1.2 et F1.4) :
- * - POST /api/v1/auth/login (simulÃ©e, contrat cible : auth-contrat-cible.yaml)
- * - POST /api/v1/auth/refresh (simulÃ©e, contrat cible : auth-contrat-cible.yaml)
- * - POST /api/v1/auth/logout (simulÃ©e, contrat cible : auth-contrat-cible.yaml)
+ * Routes d'authentification simulées d'après le contrat cible (Stories F1.2 et F1.4) :
+ * - POST /api/v1/auth/login (simulée, contrat cible : auth-contrat-cible.yaml)
+ * - POST /api/v1/auth/refresh (simulée, contrat cible : auth-contrat-cible.yaml)
+ * - POST /api/v1/auth/logout (simulée, contrat cible : auth-contrat-cible.yaml)
  *
- * Routes protÃ©gÃ©es simulÃ©es d'aprÃ¨s le contrat OpenAPI (Stories F1.3, F1.6 et F1.7) :
- * - GET /api/v1/auth/me (simulÃ©e, contrat cible : openapi.json)
- * - GET /api/v1/cases (simulÃ©e, contrat cible : openapi.json)
- * - POST /api/v1/cases (simulÃ©e, contrat cible : openapi.json)
+ * Routes protégées simulées d'après le contrat OpenAPI (Stories F1.3, F1.6 et F1.7) :
+ * - GET /api/v1/auth/me (simulée, contrat cible : openapi.json)
+ * - GET /api/v1/cases (simulée, contrat cible : openapi.json)
+ * - POST /api/v1/cases (simulée, contrat cible : openapi.json)
  */
 
 /**
- * Simulation de la gÃ©nÃ©ration du rapport (Story F5.1, RÃˆGLE CONTRAT).
+ * Simulation de la génération du rapport (Story F5.1, RÈGLE CONTRAT).
  *
  * Le contrat openapi.json ne contient aucune route de rapport : les routes ci-dessous
- * sont simulÃ©es depuis ADR-0004 (formats markdown/json) et ADR-0008 (tÃ¢che
- * asynchrone), sans champ inventÃ© au-delÃ  de ces formats. Statut documentÃ© dans
- * docs/frontend/14 : Â« simulÃ©e, contrat cible : Ã  rÃ©aligner avec E8 Â».
+ * sont simulées depuis ADR-0004 (formats markdown/json) et ADR-0008 (tâche
+ * asynchrone), sans champ inventé au-delà de ces formats. Statut documenté dans
+ * docs/frontend/14 : « simulée, contrat cible : à réaligner avec E8 ».
  */
 const REPORT_CHAPTERS = [
   'Résumé managérial',
@@ -934,11 +1045,52 @@ function buildMockReportContent(findingsLine: string): string {
 }
 
 export const MOCK_REPORT_CONTENT = buildMockReportContent(
-  'DÃ©tails des findings transmis par le back-end.',
+  'Détails des findings transmis par le back-end.',
 )
 export const MOCK_REPORT_NO_FINDINGS_CONTENT = buildMockReportContent(
   'Aucun finding validé en porte H2.',
 )
+export const MOCK_REPORT_SHA256_MD =
+  'cb280956a2a214a05f52141da50ab7287ebb3a09f2e786290c44561a12441e5b'
+export const MOCK_REPORT_SHA256_JSON =
+  '66ea182f966578a97a278b5db5d5f9accde062b6044de4e8d62ba6cf27352c68'
+
+export function buildMockReportsList(caseId: string): components['schemas']['ReportOut'][] {
+  return [
+    {
+      id: `${caseId}-rep-002`,
+      case_id: caseId,
+      generation_id: 'gen-002',
+      format: 'markdown',
+      version: 2,
+      status: 'validated',
+      sha256: MOCK_REPORT_SHA256_MD,
+      content: MOCK_REPORT_CONTENT,
+      created_at: '2026-11-20T12:30:00Z',
+    },
+    {
+      id: `${caseId}-rep-001`,
+      case_id: caseId,
+      generation_id: 'gen-001',
+      format: 'json',
+      version: 1,
+      status: 'exported',
+      sha256: MOCK_REPORT_SHA256_JSON,
+      content: JSON.stringify(
+        {
+          case_id: caseId,
+          version: 1,
+          status: 'exported',
+          findings_count: 1,
+          summary: 'Rapport structuré JSON scellé.',
+        },
+        null,
+        2,
+      ),
+      created_at: '2026-11-20T11:45:00Z',
+    },
+  ]
+}
 /**
  * Données simulées findings (Story F4.8, contrat openapi.json).
  * Route: GET /api/v1/cases/{case_id}/findings - simulée, contrat cible, à réaligner (E6 décision).
@@ -971,6 +1123,24 @@ export const MOCK_FINDINGS: FindingOut[] = [
     created_at: '2026-11-20T10:05:00Z',
   },
 ]
+
+const mockReviewFindingsByCase = new Map<string, FindingOut[]>()
+const mockH2Decisions = new Map<string, components['schemas']['H2DecisionResponse']>()
+const mockH3Decisions = new Map<string, components['schemas']['H3DecisionResponse']>()
+
+function getOrInitMockFindings(caseId: string): FindingOut[] {
+  const existing = mockReviewFindingsByCase.get(caseId)
+  if (existing) return existing
+  const seeded = MOCK_FINDINGS.map((f) => ({ ...f, case_id: caseId }))
+  mockReviewFindingsByCase.set(caseId, seeded)
+  return seeded
+}
+
+export function resetMockReview() {
+  mockReviewFindingsByCase.clear()
+  mockH2Decisions.clear()
+  mockH3Decisions.clear()
+}
 
 function buildMockReport(content: string) {
   return { status: 'validated', format: 'markdown', content } as const
@@ -1013,6 +1183,130 @@ function buildMockReportTask(caseId: string, status = 'pending', progress = 0) {
   }
 }
 
+function handleMockCasesListRequest(request: Request, orgIdFilter?: string) {
+  const authHeader = request.headers.get('Authorization')
+
+  if (!authHeader || !authHeader.startsWith('Bearer ')) {
+    return HttpResponse.json<ErrorResponse>(
+      { detail: "Jeton d'accès expiré ou absent." },
+      { status: 401 },
+    )
+  }
+
+  const token = authHeader.replace('Bearer ', '').trim()
+
+  if (token === 'mock-expired-token' || token.includes('expired')) {
+    return HttpResponse.json<ErrorResponse>(
+      { detail: "Jeton d'accès expiré ou absent." },
+      { status: 401 },
+    )
+  }
+
+  const simHeader = request.headers.get('X-Simulation-Cases')
+
+  if (token === 'mock-forbidden-token' || simHeader === 'forbidden') {
+    return HttpResponse.json<ErrorResponse>(
+      {
+        detail:
+          "Accès refusé. Vous n'avez pas accès aux dossiers de cette organisation. Veuillez contacter votre administrateur.",
+      },
+      { status: 403 },
+    )
+  }
+
+  if (
+    token === 'mock-server-error-token' ||
+    token.includes('server-error') ||
+    simHeader === 'server-error'
+  ) {
+    return HttpResponse.json<ErrorResponse>(
+      { detail: 'Erreur interne du serveur lors de la récupération des dossiers.' },
+      { status: 500 },
+    )
+  }
+
+  if (simHeader === 'empty') {
+    return HttpResponse.json(
+      {
+        items: [],
+        total: 0,
+        total_items: 0,
+        limit: 10,
+        offset: 0,
+        has_more: false,
+      },
+      { status: 200 },
+    )
+  }
+
+  const url = new URL(request.url)
+  const hasLimit = url.searchParams.has('limit')
+  const hasOffset = url.searchParams.has('offset')
+  const hasSearch = url.searchParams.has('search')
+
+  if (!orgIdFilter && !hasLimit && !hasOffset && !hasSearch) {
+    return HttpResponse.json(
+      {
+        items: [],
+        total: 0,
+        total_items: 0,
+        limit: 20,
+        offset: 0,
+        has_more: false,
+      },
+      { status: 200 },
+    )
+  }
+
+  const limitParam = parseInt(url.searchParams.get('limit') || '10', 10)
+  const limit = isNaN(limitParam) || limitParam <= 0 ? 10 : Math.min(limitParam, 100)
+  const offsetParam = parseInt(url.searchParams.get('offset') || '0', 10)
+  const offset = isNaN(offsetParam) || offsetParam < 0 ? 0 : offsetParam
+  const search = url.searchParams.get('search')?.trim().toLowerCase() || ''
+  const statusParam = url.searchParams.get('status')?.trim().toLowerCase() || ''
+  const sortParam = url.searchParams.get('sort')?.trim() || ''
+
+  let filtered = [...MOCK_CASES]
+  if (orgIdFilter) {
+    filtered = filtered.filter((c) => c.organization_id === orgIdFilter)
+  }
+  if (search) {
+    filtered = filtered.filter(
+      (c) =>
+        c.title.toLowerCase().includes(search) ||
+        (c.description && c.description.toLowerCase().includes(search)),
+    )
+  }
+  if (statusParam && statusParam !== 'all') {
+    filtered = filtered.filter((c) => c.status === statusParam)
+  }
+  if (sortParam === 'created_asc') {
+    filtered.sort((a, b) => a.created_at.localeCompare(b.created_at))
+  } else if (sortParam === 'created_desc') {
+    filtered.sort((a, b) => b.created_at.localeCompare(a.created_at))
+  } else if (sortParam === 'title_asc') {
+    filtered.sort((a, b) => a.title.localeCompare(b.title, 'fr'))
+  } else if (sortParam === 'evidence_desc') {
+    filtered.sort((a, b) => (b.evidence_count ?? 0) - (a.evidence_count ?? 0))
+  }
+
+  const total = filtered.length
+  const items = filtered.slice(offset, offset + limit)
+  const hasMore = offset + items.length < total
+
+  return HttpResponse.json(
+    {
+      items,
+      total,
+      total_items: total,
+      limit,
+      offset,
+      has_more: hasMore,
+    },
+    { status: 200 },
+  )
+}
+
 export const handlers = [
   http.get('*/api/test-simulation', () => {
     return HttpResponse.json({ status: 'ok', simulation: true })
@@ -1022,7 +1316,7 @@ export const handlers = [
     return HttpResponse.json({ status: 'healthy' })
   }),
 
-  // POST /api/v1/auth/login (simulÃ©e, contrat cible : auth-contrat-cible.yaml)
+  // POST /api/v1/auth/login (simulée, contrat cible : auth-contrat-cible.yaml)
   http.post('*/api/v1/auth/login', async ({ request }) => {
     try {
       const body = (await request.json()) as Partial<LoginRequest>
@@ -1035,10 +1329,10 @@ export const handlers = [
         )
       }
 
-      // Simulation compte inactif / rÃ©voquÃ© (403)
+      // Simulation compte inactif / révoqué (403)
       if (email === 'bloque@iryx.local') {
         return HttpResponse.json<ErrorResponse>(
-          { detail: 'Compte inactif ou accÃ¨s rÃ©voquÃ©. Contactez votre administrateur.' },
+          { detail: 'Compte inactif ou accès révoqué. Contactez votre administrateur.' },
           { status: 403 },
         )
       }
@@ -1063,7 +1357,7 @@ export const handlers = [
         )
       }
 
-      // Cas nominal (200) : dÃ©livrance de l'access token (15 min) et positionnement du cookie refresh (7 j)
+      // Cas nominal (200) : délivrance de l'access token (15 min) et positionnement du cookie refresh (7 j)
       const tokenResponse: TokenResponse = {
         access_token: 'mock-access-token-bearer-15min',
         token_type: 'bearer',
@@ -1078,19 +1372,16 @@ export const handlers = [
         },
       })
     } catch {
-      return HttpResponse.json<ErrorResponse>({ detail: 'RequÃªte malformÃ©e.' }, { status: 400 })
+      return HttpResponse.json<ErrorResponse>({ detail: 'Requête malformée.' }, { status: 400 })
     }
   }),
 
-  // POST /api/v1/auth/refresh (simulÃ©e, contrat cible : auth-contrat-cible.yaml)
+  // POST /api/v1/auth/refresh (simulée, contrat cible : auth-contrat-cible.yaml)
   http.post('*/api/v1/auth/refresh', async ({ request }) => {
     const origin = request.headers.get('Origin')
     // Simulation rejet anti-CSRF
     if (origin === 'http://malicious-site.local') {
-      return HttpResponse.json<ErrorResponse>(
-        { detail: 'Origine non autorisÃ©e.' },
-        { status: 403 },
-      )
+      return HttpResponse.json<ErrorResponse>({ detail: 'Origine non autorisée.' }, { status: 403 })
     }
 
     const simHeader = request.headers.get('X-Simulation-Refresh')
@@ -1105,7 +1396,7 @@ export const handlers = [
       cookieHeader?.includes('invalid')
     ) {
       return HttpResponse.json<ErrorResponse>(
-        { detail: 'Session expirÃ©e. Veuillez vous reconnecter.' },
+        { detail: 'Session expirée. Veuillez vous reconnecter.' },
         { status: 401 },
       )
     }
@@ -1119,10 +1410,10 @@ export const handlers = [
     return HttpResponse.json(tokenResponse, { status: 200 })
   }),
 
-  // POST /api/v1/auth/logout (simulÃ©e, contrat cible : auth-contrat-cible.yaml)
+  // POST /api/v1/auth/logout (simulée, contrat cible : auth-contrat-cible.yaml)
   http.post('*/api/v1/auth/logout', async () => {
     const logoutResponse: LogoutResponse = {
-      message: 'DÃ©connexion rÃ©ussie.',
+      message: 'Déconnexion réussie.',
     }
 
     return HttpResponse.json(logoutResponse, {
@@ -1134,7 +1425,7 @@ export const handlers = [
     })
   }),
 
-  // GET /api/v1/auth/me (simulÃ©e, contrat cible : openapi.json - Story F1.3)
+  // GET /api/v1/auth/me (simulée, contrat cible : openapi.json - Story F1.3)
   http.get('*/api/v1/auth/me', ({ request }) => {
     const authHeader = request.headers.get('Authorization')
 
@@ -1173,10 +1464,9 @@ export const handlers = [
     )
   }),
 
-  // GET /api/v1/cases (simulÃ©e, contrat cible : openapi.json - Stories F1.3 et F1.6)
-  http.get('*/api/v1/cases', ({ request }) => {
+  // GET /api/v1/organizations (contrat réel openapi.json - Story 11.2 / 12.2)
+  http.get('*/api/v1/organizations', ({ request }) => {
     const authHeader = request.headers.get('Authorization')
-
     if (!authHeader || !authHeader.startsWith('Bearer ')) {
       return HttpResponse.json<ErrorResponse>(
         { detail: "Jeton d'accès expiré ou absent." },
@@ -1185,6 +1475,7 @@ export const handlers = [
     }
 
     const token = authHeader.replace('Bearer ', '').trim()
+    const simHeader = request.headers.get('X-Simulation-Organizations')
 
     if (token === 'mock-expired-token' || token.includes('expired')) {
       return HttpResponse.json<ErrorResponse>(
@@ -1192,104 +1483,219 @@ export const handlers = [
         { status: 401 },
       )
     }
-
-    const simHeader = request.headers.get('X-Simulation-Cases')
-
-    // Simulation accÃ¨s refusÃ© 403 Forbidden (Story F1.6)
     if (token === 'mock-forbidden-token' || simHeader === 'forbidden') {
       return HttpResponse.json<ErrorResponse>(
-        {
-          detail:
-            "AccÃ¨s refusÃ©. Vous n'avez pas accÃ¨s aux dossiers de cette organisation. Veuillez contacter votre administrateur.",
-        },
+        { detail: 'Accès refusé aux organisations.' },
+        { status: 403 },
+      )
+    }
+    if (token === 'mock-server-error-token' || simHeader === 'server-error') {
+      return HttpResponse.json<ErrorResponse>(
+        { detail: 'Erreur serveur lors du chargement des organisations.' },
+        { status: 500 },
+      )
+    }
+    if (simHeader === 'empty') {
+      return HttpResponse.json({
+        items: [],
+        total: 0,
+        total_items: 0,
+        limit: 50,
+        offset: 0,
+        has_more: false,
+      })
+    }
+
+    const items =
+      simHeader === 'multiple'
+        ? [
+            {
+              id: 'org-001',
+              name: 'CERT National',
+              created_at: '2026-11-01T00:00:00Z',
+              updated_at: '2026-11-20T00:00:00Z',
+            },
+            {
+              id: 'org-002',
+              name: 'SOC Financier',
+              created_at: '2026-11-05T00:00:00Z',
+              updated_at: '2026-11-20T00:00:00Z',
+            },
+          ]
+        : [
+            {
+              id: 'org-001',
+              name: 'CERT National',
+              created_at: '2026-11-01T00:00:00Z',
+              updated_at: '2026-11-20T00:00:00Z',
+            },
+          ]
+
+    return HttpResponse.json({
+      items,
+      total: items.length,
+      total_items: items.length,
+      limit: 50,
+      offset: 0,
+      has_more: false,
+    })
+  }),
+
+  // GET /api/v1/organizations/:orgId/members (contrat réel openapi.json)
+  http.get('*/api/v1/organizations/:orgId/members', ({ request }) => {
+    const authHeader = request.headers.get('Authorization')
+    if (!authHeader || !authHeader.startsWith('Bearer ')) {
+      return HttpResponse.json<ErrorResponse>(
+        { detail: "Jeton d'accès expiré ou absent." },
+        { status: 401 },
+      )
+    }
+
+    const token = authHeader.replace('Bearer ', '').trim()
+    if (token === 'mock-expired-token' || token.includes('expired')) {
+      return HttpResponse.json<ErrorResponse>(
+        { detail: "Jeton d'accès expiré ou absent." },
+        { status: 401 },
+      )
+    }
+    if (token === 'mock-forbidden-token') {
+      return HttpResponse.json<ErrorResponse>(
+        { detail: 'Accès refusé aux membres de l’organisation.' },
         { status: 403 },
       )
     }
 
-    // Simulation erreur interne 500 (Story F1.6)
+    return HttpResponse.json({
+      items: MOCK_CASE_MEMBERS.map((m) => ({
+        user_id: m.id,
+        email: m.email,
+        role: m.role,
+        created_at: '2026-11-01T00:00:00Z',
+        updated_at: '2026-11-20T00:00:00Z',
+      })),
+      total: MOCK_CASE_MEMBERS.length,
+      total_items: MOCK_CASE_MEMBERS.length,
+      limit: 50,
+      offset: 0,
+      has_more: false,
+    })
+  }),
+
+  // GET /api/v1/organizations/:orgId/cases (contrat réel openapi.json)
+  http.get('*/api/v1/organizations/:orgId/cases', ({ params, request }) =>
+    handleMockCasesListRequest(request, String(params.orgId || '')),
+  ),
+
+  // GET /api/v1/cases (simulée, contrat cible : openapi.json - Stories F1.3 et F1.6)
+  http.get('*/api/v1/cases', ({ request }) => handleMockCasesListRequest(request)),
+
+  /**
+   * Création d'un nouveau dossier d'investigation rattaché à une organisation (Story 12.2 / E2).
+   * Route réelle : POST /api/v1/organizations/{org_id}/cases
+   */
+  http.post('*/api/v1/organizations/:orgId/cases', async ({ params, request }) => {
+    const authHeader = request.headers.get('Authorization')
+    if (!authHeader || !authHeader.startsWith('Bearer ')) {
+      return HttpResponse.json<ErrorResponse>(
+        { detail: "Jeton d'accès expiré ou absent." },
+        { status: 401 },
+      )
+    }
+
+    const token = authHeader.replace('Bearer ', '').trim()
+    if (token === 'mock-expired-token' || token.includes('expired')) {
+      return HttpResponse.json<ErrorResponse>(
+        { detail: "Jeton d'accès expiré ou absent." },
+        { status: 401 },
+      )
+    }
+
+    const simHeader =
+      request.headers.get('X-Simulation-Create-Case') || request.headers.get('X-Simulation-Cases')
+
+    if (token === 'mock-forbidden-token' || simHeader === 'forbidden') {
+      return HttpResponse.json<ErrorResponse>(
+        {
+          detail:
+            "Vous n'avez pas les autorisations nécessaires pour créer un dossier dans cette organisation.",
+        },
+        { status: 403 },
+      )
+    }
     if (
       token === 'mock-server-error-token' ||
       token.includes('server-error') ||
-      simHeader === 'server-error'
+      simHeader === 'server-error' ||
+      simHeader === '500'
     ) {
       return HttpResponse.json<ErrorResponse>(
-        { detail: 'Erreur interne du serveur lors de la rÃ©cupÃ©ration des dossiers.' },
+        { detail: 'Erreur interne du serveur lors de la création du dossier.' },
         { status: 500 },
       )
     }
-
-    // Simulation organisation sans dossier ou recherche infructueuse (Story F1.6)
-    if (simHeader === 'empty') {
+    if (simHeader === 'validation-error' || simHeader === '400') {
       return HttpResponse.json(
         {
-          items: [],
-          total: 0,
-          total_items: 0,
-          limit: 10,
-          offset: 0,
-          has_more: false,
+          detail: 'Données de dossier invalides.',
+          errors: {
+            title: 'Ce titre de dossier est déjà utilisé dans votre organisation.',
+          },
         },
-        { status: 200 },
+        { status: 400 },
       )
     }
 
-    const url = new URL(request.url)
-    const hasLimit = url.searchParams.has('limit')
-    const hasOffset = url.searchParams.has('offset')
-    const hasSearch = url.searchParams.has('search')
+    let body: Record<string, unknown> = {}
+    try {
+      body = (await request.json()) as Record<string, unknown>
+    } catch {
+      return HttpResponse.json<ErrorResponse>(
+        { detail: 'Format de corps de requête invalide.' },
+        { status: 400 },
+      )
+    }
 
-    // RÃ¨gle de compatibilitÃ© ascendante stricte avec les tests F1.3 et F1.4
-    // (qui appellent GET /api/v1/cases sans paramÃ¨tre de pagination et attendent items: [])
-    if (!hasLimit && !hasOffset && !hasSearch) {
+    const title = typeof body.title === 'string' ? body.title.trim() : ''
+    const description = typeof body.description === 'string' ? body.description.trim() : null
+    const incidentDate = typeof body.incident_date === 'string' ? body.incident_date.trim() : ''
+    const incidentType = typeof body.incident_type === 'string' ? body.incident_type.trim() : ''
+    const affectedSystems =
+      typeof body.affected_systems === 'string' ? body.affected_systems.trim() : ''
+
+    if (!title) {
       return HttpResponse.json(
         {
-          items: [],
-          total: 0,
-          total_items: 0,
-          limit: 20,
-          offset: 0,
-          has_more: false,
+          detail: 'Le titre du dossier est obligatoire.',
+          errors: { title: 'Le titre du dossier est obligatoire.' },
         },
-        { status: 200 },
+        { status: 422 },
       )
     }
 
-    const limitParam = parseInt(url.searchParams.get('limit') || '10', 10)
-    const limit = isNaN(limitParam) || limitParam <= 0 ? 10 : Math.min(limitParam, 100)
-    const offsetParam = parseInt(url.searchParams.get('offset') || '0', 10)
-    const offset = isNaN(offsetParam) || offsetParam < 0 ? 0 : offsetParam
-    const search = url.searchParams.get('search')?.trim().toLowerCase() || ''
-
-    let filtered = MOCK_CASES
-    if (search) {
-      filtered = MOCK_CASES.filter(
-        (c) =>
-          c.title.toLowerCase().includes(search) ||
-          (c.description && c.description.toLowerCase().includes(search)),
-      )
+    const newCase = {
+      id: `case-${Date.now()}`,
+      organization_id: String(params.orgId || 'org-001'),
+      title,
+      description: description || '',
+      status: 'open' as const,
+      created_by: 'analyste@iryx.local',
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+      evidence_count: 0,
+      incident_date: incidentDate || new Date().toISOString(),
+      incident_type: incidentType || 'a_decider',
+      affected_systems: affectedSystems,
+      members: MOCK_CASE_MEMBERS,
     }
 
-    const total = filtered.length
-    const items = filtered.slice(offset, offset + limit)
-    const hasMore = offset + items.length < total
-
-    return HttpResponse.json(
-      {
-        items,
-        total,
-        total_items: total,
-        limit,
-        offset,
-        has_more: hasMore,
-      },
-      { status: 200 },
-    )
+    MOCK_CASES.unshift(newCase)
+    return HttpResponse.json(newCase, { status: 201 })
   }),
 
   /**
-   * CrÃ©ation d'un nouveau dossier d'investigation en modale (Story F1.7).
+   * Création d'un nouveau dossier d'investigation en modale (Story F1.7).
    * Route cible : POST /api/v1/cases
-   * Contrat cible : openapi.json (simulÃ©e E2)
+   * Contrat cible : openapi.json (simulée E2)
    */
   http.post('*/api/v1/cases', async ({ request }) => {
     const authHeader = request.headers.get('Authorization')
@@ -1313,12 +1719,12 @@ export const handlers = [
     const simHeader =
       request.headers.get('X-Simulation-Create-Case') || request.headers.get('X-Simulation-Cases')
 
-    // Simulation accÃ¨s refusÃ© 403 Forbidden (Story F1.7)
+    // Simulation accès refusé 403 Forbidden (Story F1.7)
     if (token === 'mock-forbidden-token' || simHeader === 'forbidden') {
       return HttpResponse.json<ErrorResponse>(
         {
           detail:
-            "Vous n'avez pas les autorisations nÃ©cessaires pour crÃ©er un dossier dans cette organisation.",
+            "Vous n'avez pas les autorisations nécessaires pour créer un dossier dans cette organisation.",
         },
         { status: 403 },
       )
@@ -1332,7 +1738,7 @@ export const handlers = [
       simHeader === '500'
     ) {
       return HttpResponse.json<ErrorResponse>(
-        { detail: 'Erreur interne du serveur lors de la crÃ©ation du dossier.' },
+        { detail: 'Erreur interne du serveur lors de la création du dossier.' },
         { status: 500 },
       )
     }
@@ -1341,9 +1747,9 @@ export const handlers = [
     if (simHeader === 'validation-error' || simHeader === '400') {
       return HttpResponse.json(
         {
-          detail: 'DonnÃ©es de dossier invalides.',
+          detail: 'Données de dossier invalides.',
           errors: {
-            title: 'Ce titre de dossier est dÃ©jÃ  utilisÃ© dans votre organisation.',
+            title: 'Ce titre de dossier est déjà utilisé dans votre organisation.',
           },
         },
         { status: 400 },
@@ -1355,7 +1761,7 @@ export const handlers = [
       body = (await request.json()) as Record<string, unknown>
     } catch {
       return HttpResponse.json<ErrorResponse>(
-        { detail: 'Format de corps de requÃªte invalide.' },
+        { detail: 'Format de corps de requête invalide.' },
         { status: 400 },
       )
     }
@@ -1367,7 +1773,7 @@ export const handlers = [
     const affectedSystems =
       typeof body.affected_systems === 'string' ? body.affected_systems.trim() : ''
 
-    // Validation minimale cÃ´tÃ© serveur (Story F1.7)
+    // Validation minimale côté serveur (Story F1.7)
     if (!title) {
       return HttpResponse.json(
         {
@@ -1402,7 +1808,7 @@ export const handlers = [
   /**
    * Liste des sessions d'investigation du dossier (Story F4.1).
    * Route cible : GET /api/v1/cases/{case_id}/investigations
-   * Statut : simulÃ©e, contrat cible : openapi.json
+   * Statut : simulée, contrat cible : openapi.json
    */
   http.get('*/api/v1/cases/:caseId/investigations', ({ params, request }) => {
     const authHeader = request.headers.get('Authorization')
@@ -1418,19 +1824,19 @@ export const handlers = [
 
     if (isPlanForbidden(request, caseId)) {
       return HttpResponse.json<ErrorResponse>(
-        { detail: "Vous n'avez pas accÃ¨s Ã  ce dossier." },
+        { detail: "Vous n'avez pas accès à ce dossier." },
         { status: 403 },
       )
     }
 
     if (isPlanServerError(request, caseId)) {
       return HttpResponse.json<ErrorResponse>(
-        { detail: 'Erreur interne lors de la rÃ©cupÃ©ration des investigations.' },
+        { detail: 'Erreur interne lors de la récupération des investigations.' },
         { status: 500 },
       )
     }
 
-    // Aucune session : le Planner n'a pas encore dÃ©marrÃ© (scrutation selon Retry-After).
+    // Aucune session : le Planner n'a pas encore démarré (scrutation selon Retry-After).
     if (caseId === 'case-plan-pending') {
       return HttpResponse.json([], { headers: { 'Retry-After': '3' } })
     }
@@ -1441,11 +1847,45 @@ export const handlers = [
   }),
 
   /**
-   * Chronologie unifiÃ©e des faits techniques (Story F4.6).
+   * Lancement d'une session d'investigation forensique (Story 13.1).
+   * Route cible : POST /api/v1/cases/{case_id}/investigations
+   * Contrat : openapi.json (create_investigation_api_v1_cases__case_id__investigations_post)
+   */
+  http.post('*/api/v1/cases/:caseId/investigations', ({ params, request }) => {
+    const authHeader = request.headers.get('Authorization')
+    if (!authHeader || !authHeader.startsWith('Bearer ')) {
+      return HttpResponse.json<ErrorResponse>(
+        { detail: "Jeton d'accès expiré ou absent." },
+        { status: 401 },
+      )
+    }
+
+    const caseId = String(params.caseId)
+    const simulation = request.headers.get('X-Simulation-Plan')
+
+    if (isPlanForbidden(request, caseId)) {
+      return HttpResponse.json<ErrorResponse>(
+        { detail: "Vous n'avez pas l'autorisation de lancer une analyse sur ce dossier." },
+        { status: 403 },
+      )
+    }
+
+    if (isPlanServerError(request, caseId)) {
+      return HttpResponse.json<ErrorResponse>(
+        { detail: "Erreur interne lors du lancement de l'investigation." },
+        { status: 500 },
+      )
+    }
+
+    return HttpResponse.json(buildMockInvestigationRun(caseId, simulation), { status: 201 })
+  }),
+
+  /**
+   * Chronologie unifiée des faits techniques (Story F4.6).
    * Route cible : GET /api/v1/cases/{case_id}/observations
-   * Statut : simulÃ©e, contrat cible : openapi.json.
-   * Pagination serveur stricte : limit est plafonnÃ© Ã  100 (DP-01) et les
-   * filtres source_id / start_date / end_date sont appliquÃ©s cÃ´tÃ© serveur.
+   * Statut : simulée, contrat cible : openapi.json.
+   * Pagination serveur stricte : limit est plafonné à 100 (DP-01) et les
+   * filtres source_id / start_date / end_date sont appliqués côté serveur.
    */
   http.get('*/api/v1/cases/:caseId/observations', ({ params, request }) => {
     const authHeader = request.headers.get('Authorization')
@@ -1459,13 +1899,13 @@ export const handlers = [
     const caseId = String(params.caseId)
     if (isTimelineForbidden(request, caseId)) {
       return HttpResponse.json<ErrorResponse>(
-        { detail: "Vous n'avez pas accÃ¨s Ã  cette chronologie." },
+        { detail: "Vous n'avez pas accès à cette chronologie." },
         { status: 403 },
       )
     }
     if (isTimelineServerError(request, caseId)) {
       return HttpResponse.json<ErrorResponse>(
-        { detail: 'Erreur interne lors de la rÃ©cupÃ©ration de la chronologie.' },
+        { detail: 'Erreur interne lors de la récupération de la chronologie.' },
         { status: 500 },
       )
     }
@@ -1508,17 +1948,185 @@ export const handlers = [
   }),
 
   /**
-   * DÃ©tail d'une observation normalisÃ©e : panneau Â« Source Â» actif (Story F4.7).
+   * Timeline unifiée d'enquête (Story 14.1, contrat openapi.json).
+   * Route réelle : GET /api/v1/cases/{case_id}/timeline
+   * Pagination serveur stricte par blocs de 100 (DP-01).
+   */
+  http.get('*/api/v1/cases/:caseId/timeline', ({ params, request }) => {
+    const authHeader = request.headers.get('Authorization')
+    if (!authHeader || !authHeader.startsWith('Bearer ')) {
+      return HttpResponse.json<ErrorResponse>(
+        { detail: "Jeton d'accès expiré ou absent." },
+        { status: 401 },
+      )
+    }
+
+    const caseId = String(params.caseId)
+    if (isTimelineForbidden(request, caseId)) {
+      return HttpResponse.json<ErrorResponse>(
+        { detail: "Vous n'avez pas accès à cette chronologie." },
+        { status: 403 },
+      )
+    }
+    if (isTimelineServerError(request, caseId)) {
+      return HttpResponse.json<ErrorResponse>(
+        { detail: 'Erreur interne lors de la récupération de la chronologie.' },
+        { status: 500 },
+      )
+    }
+
+    const url = new URL(request.url)
+    const requestedLimit = Number(url.searchParams.get('limit') ?? String(TIMELINE_PAGE_SIZE))
+    const safeLimit = Number.isFinite(requestedLimit) ? requestedLimit : TIMELINE_PAGE_SIZE
+    const limit = Math.min(Math.max(safeLimit, 1), TIMELINE_PAGE_SIZE)
+    const requestedOffset = Number(url.searchParams.get('offset') ?? '0')
+    const offset = Number.isFinite(requestedOffset) ? Math.max(requestedOffset, 0) : 0
+    const evidenceId = url.searchParams.get('evidence_id') || url.searchParams.get('source_id')
+    const startTime = url.searchParams.get('start_time') || url.searchParams.get('start_date')
+    const endTime = url.searchParams.get('end_time') || url.searchParams.get('end_date')
+    const toolName = url.searchParams.get('tool_name')
+    const isCorrelatedParam = url.searchParams.get('is_correlated')
+    const parsedStart = startTime ? Date.parse(startTime) : NaN
+    const parsedEnd = endTime ? Date.parse(endTime) : NaN
+    const simulation = request.headers.get('X-Simulation-Timeline')
+
+    let items = buildMockTimelineEvents(caseId)
+    if (simulation === 'empty' || caseId === 'case-timeline-empty') {
+      items = []
+    } else {
+      if (evidenceId) items = items.filter((item) => item.evidence_id === evidenceId)
+      if (toolName) items = items.filter((item) => item.tool_name === toolName)
+      if (isCorrelatedParam === 'true') items = items.filter((item) => item.is_correlated)
+      if (Number.isFinite(parsedStart)) {
+        items = items.filter((item) => Date.parse(item.timestamp_utc) >= parsedStart)
+      }
+      if (Number.isFinite(parsedEnd)) {
+        items = items.filter((item) => Date.parse(item.timestamp_utc) <= parsedEnd)
+      }
+    }
+
+    const pagedItems = items.slice(offset, offset + limit)
+    return HttpResponse.json({
+      items: pagedItems,
+      events: pagedItems,
+      total: items.length,
+      total_items: items.length,
+      limit,
+      offset,
+      has_more: offset + pagedItems.length < items.length,
+    })
+  }),
+
+  /**
+   * Groupes de corrélation multi-sources (Story 14.1, contrat openapi.json).
+   * Route réelle : GET /api/v1/cases/{case_id}/timeline/correlations
+   */
+  http.get('*/api/v1/cases/:caseId/timeline/correlations', ({ params, request }) => {
+    const authHeader = request.headers.get('Authorization')
+    if (!authHeader || !authHeader.startsWith('Bearer ')) {
+      return HttpResponse.json<ErrorResponse>(
+        { detail: "Jeton d'accès expiré ou absent." },
+        { status: 401 },
+      )
+    }
+
+    const caseId = String(params.caseId)
+    const simulation = request.headers.get('X-Simulation-Correlations')
+    if (simulation === 'forbidden' || isTimelineForbidden(request, caseId)) {
+      return HttpResponse.json<ErrorResponse>(
+        { detail: 'Accès refusé aux corrélations de ce dossier.' },
+        { status: 403 },
+      )
+    }
+    if (simulation === 'server-error' || isTimelineServerError(request, caseId)) {
+      return HttpResponse.json<ErrorResponse>(
+        { detail: 'Erreur interne lors du calcul des corrélations.' },
+        { status: 500 },
+      )
+    }
+    if (simulation === 'empty' || caseId === 'case-timeline-empty') {
+      return HttpResponse.json({
+        case_id: caseId,
+        correlations: [],
+        groups: [],
+        items: [],
+        total: 0,
+        total_groups: 0,
+      })
+    }
+
+    const groups = buildMockCorrelationGroups(caseId)
+    return HttpResponse.json({
+      case_id: caseId,
+      correlations: groups,
+      groups,
+      items: groups,
+      total: groups.length,
+      total_groups: groups.length,
+    })
+  }),
+
+  /**
+   * Exécutions d'outils forensiques d'un dossier (Story 14.1, contrat openapi.json).
+   * Route réelle : GET /api/v1/cases/{case_id}/tool-executions
+   */
+  http.get('*/api/v1/cases/:caseId/tool-executions', ({ params, request }) => {
+    const authHeader = request.headers.get('Authorization')
+    if (!authHeader || !authHeader.startsWith('Bearer ')) {
+      return HttpResponse.json<ErrorResponse>(
+        { detail: "Jeton d'accès expiré ou absent." },
+        { status: 401 },
+      )
+    }
+
+    const caseId = String(params.caseId)
+    const simulation = request.headers.get('X-Simulation-Tool-Executions')
+    if (simulation === 'forbidden' || isTimelineForbidden(request, caseId)) {
+      return HttpResponse.json<ErrorResponse>(
+        { detail: "Accès refusé aux artefacts d'exécution de ce dossier." },
+        { status: 403 },
+      )
+    }
+    if (simulation === 'server-error' || isTimelineServerError(request, caseId)) {
+      return HttpResponse.json<ErrorResponse>(
+        { detail: "Erreur interne lors de la récupération des exécutions d'outils." },
+        { status: 500 },
+      )
+    }
+    if (simulation === 'empty' || caseId === 'case-timeline-empty') {
+      return HttpResponse.json({
+        items: [],
+        total: 0,
+        total_items: 0,
+        limit: 50,
+        offset: 0,
+        has_more: false,
+      })
+    }
+
+    const items = buildMockToolExecutions(caseId)
+    return HttpResponse.json({
+      items,
+      total: items.length,
+      total_items: items.length,
+      limit: 50,
+      offset: 0,
+      has_more: false,
+    })
+  }),
+
+  /**
+   * Détail d'une observation normalisée : panneau « Source » actif (Story F4.7).
    * Route cible : GET /api/v1/cases/{case_id}/observations/{observation_id}
-   * Statut : simulÃ©e, contrat cible : openapi.json.
-   * ScÃ©narios pilotÃ©s par l'en-tÃªte X-Simulation-Source :
-   *  - loading : rÃ©ponse diffÃ©rÃ©e pour Ã©prouver le squelette du tiroir ;
-   *  - empty : aucun texte brut complÃ©mentaire ;
+   * Statut : simulée, contrat cible : openapi.json.
+   * Scénarios pilotés par l'en-tête X-Simulation-Source :
+   *  - loading : réponse différée pour éprouver le squelette du tiroir ;
+   *  - empty : aucun texte brut complémentaire ;
    *  - truncated : extrait de 501 lignes (DP-04) ;
-   *  - unknown-status : statut libre non rÃ©pertoriÃ© ;
+   *  - unknown-status : statut libre non répertorié ;
    *  - forbidden / error / not-found : 403 / 500 / 404.
-   * Le paramÃ¨tre `download=full` simule le tÃ©lÃ©chargement direct DP-04,
-   * demandÃ© uniquement aprÃ¨s action explicite (route dÃ©finitive Ã  rÃ©aligner).
+   * Le paramètre `download=full` simule le téléchargement direct DP-04,
+   * demandé uniquement après action explicite (route définitive à réaligner).
    */
   http.get('*/api/v1/cases/:caseId/observations/:observationId', async ({ params, request }) => {
     const authHeader = request.headers.get('Authorization')
@@ -1537,13 +2145,13 @@ export const handlers = [
 
     if (simulation === 'forbidden' || isTimelineForbidden(request, caseId)) {
       return HttpResponse.json<ErrorResponse>(
-        { detail: "Vous n'avez pas accÃ¨s Ã  cette observation." },
+        { detail: "Vous n'avez pas accès à cette observation." },
         { status: 403 },
       )
     }
     if (simulation === 'error' || isTimelineServerError(request, caseId)) {
       return HttpResponse.json<ErrorResponse>(
-        { detail: 'Erreur interne lors de la rÃ©cupÃ©ration de lâ€™observation.' },
+        { detail: 'Erreur interne lors de la récupération de l’observation.' },
         { status: 500 },
       )
     }
@@ -1601,12 +2209,12 @@ export const handlers = [
   }),
 
   /**
-   * Plan proposÃ© par le Planner pour une session d'investigation (Story F4.1).
+   * Plan proposé par le Planner pour une session d'investigation (Story F4.1).
    * Route cible : GET /api/v1/cases/{case_id}/investigations/{run_id}/plan
-   * Statut : simulÃ©e, contrat cible : openapi.json
-   *  - 404 PLAN_NOT_FOUND : Ã©laboration asynchrone en cours, Retry-After: 3 (ADR-0008) ;
-   *  - Ã©tat vide : steps [] (Ã©cart volontaire Ã  minItems:1 du contrat, Ã  rÃ©aligner avec E5) ;
-   *  - scÃ©narios pilotÃ©s par l'en-tÃªte X-Simulation-Plan ou l'identifiant du dossier.
+   * Statut : simulée, contrat cible : openapi.json
+   *  - 404 PLAN_NOT_FOUND : élaboration asynchrone en cours, Retry-After: 3 (ADR-0008) ;
+   *  - état vide : steps [] (écart volontaire à minItems:1 du contrat, à réaligner avec E5) ;
+   *  - scénarios pilotés par l'en-tête X-Simulation-Plan ou l'identifiant du dossier.
    */
   http.get('*/api/v1/cases/:caseId/investigations/:runId/plan', ({ params, request }) => {
     const authHeader = request.headers.get('Authorization')
@@ -1624,19 +2232,19 @@ export const handlers = [
 
     if (isPlanForbidden(request, caseId)) {
       return HttpResponse.json<ErrorResponse>(
-        { detail: "Vous n'avez pas accÃ¨s Ã  ce plan." },
+        { detail: "Vous n'avez pas accès à ce plan." },
         { status: 403 },
       )
     }
 
     if (isPlanServerError(request, caseId)) {
       return HttpResponse.json<ErrorResponse>(
-        { detail: 'Ã‰chec de lâ€™agent Planner lors de lâ€™Ã©laboration du plan.' },
+        { detail: 'Échec de l’agent Planner lors de l’élaboration du plan.' },
         { status: 500 },
       )
     }
 
-    // Coupure de transport simulÃ©e : dÃ©clenche le recul exponentiel puis DP-05.
+    // Coupure de transport simulée : déclenche le recul exponentiel puis DP-05.
     if (simulation === 'network-error') {
       return HttpResponse.error()
     }
@@ -1647,7 +2255,7 @@ export const handlers = [
       if (mockPlanAttempts === 1) {
         return HttpResponse.json(
           {
-            detail: 'Le plan est en cours dâ€™Ã©laboration par le Planner.',
+            detail: 'Le plan est en cours d’élaboration par le Planner.',
             code: 'PLAN_NOT_FOUND',
           },
           { status: 404, headers: { 'Retry-After': '3' } },
@@ -1659,7 +2267,7 @@ export const handlers = [
     if (decisionState?.decision === 'reject') {
       return HttpResponse.json(
         {
-          detail: 'Le plan est en cours dâ€™Ã©laboration par le Planner.',
+          detail: 'Le plan est en cours d’élaboration par le Planner.',
           code: 'PLAN_NOT_FOUND',
         },
         { status: 404, headers: { 'Retry-After': '3' } },
@@ -1676,9 +2284,9 @@ export const handlers = [
   /**
    * Arbitrage formel de la porte H1 (Story F4.2).
    * Route cible : POST /api/v1/cases/{case_id}/investigations/{run_id}/gates/h1
-   * Statut : simulÃ©e, contrat cible : openapi.json (H1DecisionRequest / H1DecisionResponse).
-   * Le conflit 409 renvoie l'Ã©tat rÃ©el du serveur et n'est pas documentÃ© par le contrat
-   * actuel : scÃ©nario marquÃ© Â« Ã  rÃ©aligner Â» avec l'Ã©pic E5.
+   * Statut : simulée, contrat cible : openapi.json (H1DecisionRequest / H1DecisionResponse).
+   * Le conflit 409 renvoie l'état réel du serveur et n'est pas documenté par le contrat
+   * actuel : scénario marqué « à réaligner » avec l'épic E5.
    */
   http.post(
     '*/api/v1/cases/:caseId/investigations/:runId/gates/h1',
@@ -1704,7 +2312,7 @@ export const handlers = [
         return HttpResponse.json<ErrorResponse>(
           {
             detail:
-              "AccÃ¨s refusÃ©. Vous n'avez pas les autorisations nÃ©cessaires pour arbitrer la porte H1.",
+              "Accès refusé. Vous n'avez pas les autorisations nécessaires pour arbitrer la porte H1.",
           },
           { status: 403 },
         )
@@ -1721,7 +2329,7 @@ export const handlers = [
         isPlanServerError(request, caseId)
       ) {
         return HttpResponse.json<ErrorResponse>(
-          { detail: 'Erreur interne lors de la transmission de la dÃ©cision H1.' },
+          { detail: 'Erreur interne lors de la transmission de la décision H1.' },
           { status: 500 },
         )
       }
@@ -1731,14 +2339,14 @@ export const handlers = [
         body = (await request.json()) as MockH1DecisionRequest
       } catch {
         return HttpResponse.json<ErrorResponse>(
-          { detail: 'Format de corps de requÃªte invalide.' },
+          { detail: 'Format de corps de requête invalide.' },
           { status: 400 },
         )
       }
 
       if (!['approve', 'modify', 'reject'].includes(body.decision)) {
         return HttpResponse.json<ErrorResponse>(
-          { detail: 'DÃ©cision H1 inconnue.' },
+          { detail: 'Décision H1 inconnue.' },
           { status: 422 },
         )
       }
@@ -1753,12 +2361,12 @@ export const handlers = [
         (!body.modified_plan || !Array.isArray((body.modified_plan as { steps?: unknown }).steps))
       ) {
         return HttpResponse.json<ErrorResponse>(
-          { detail: 'Le plan modifiÃ© est obligatoire pour une modification.' },
+          { detail: 'Le plan modifié est obligatoire pour une modification.' },
           { status: 422 },
         )
       }
 
-      // Conflit : l'Ã©tat rÃ©el du serveur est renvoyÃ© et enregistrÃ© pour le prochain GET.
+      // Conflit : l'état réel du serveur est renvoyé et enregistré pour le prochain GET.
       if (simulation === 'conflict' || caseId === 'case-h1-conflict') {
         const conflictState: MockH1State = {
           decision: 'approve',
@@ -1766,7 +2374,7 @@ export const handlers = [
           status: 'completed',
           current_phase: 'executor',
           validated_plan: {},
-          message: 'Le plan a dÃ©jÃ  Ã©tÃ© validÃ© et la session a changÃ© de phase.',
+          message: 'Le plan a déjà été validé et la session a changé de phase.',
         }
         mockH1States.set(mockH1Key(caseId, runId), conflictState)
         return HttpResponse.json<MockH1DecisionResponse>(
@@ -1796,10 +2404,10 @@ export const handlers = [
         current_phase: isRefused ? 'planner' : 'executor',
         validated_plan: isRefused ? null : {},
         message: isRefused
-          ? 'Plan refusÃ©. Replanification engagÃ©e.'
+          ? 'Plan refusé. Replanification engagée.'
           : body.decision === 'modify'
-            ? 'Plan modifiÃ© validÃ©. Session dâ€™exÃ©cution lancÃ©e.'
-            : 'Plan validÃ©. Session dâ€™exÃ©cution lancÃ©e.',
+            ? 'Plan modifié validé. Session d’exécution lancée.'
+            : 'Plan validé. Session d’exécution lancée.',
       }
       mockH1States.set(mockH1Key(caseId, runId), decisionState)
 
@@ -1820,11 +2428,11 @@ export const handlers = [
   ),
 
   /**
-   * Supervision temps rÃ©el de l'orchestration des agents (Story F4.3).
+   * Supervision temps réel de l'orchestration des agents (Story F4.3).
    * Route cible : GET /api/v1/cases/{case_id}/investigations/{run_id}
-   * Statut : simulÃ©e, contrat cible : openapi.json.
-   * `phases` est le seul vecteur contractuel d'Ã©tat par agent : progression,
-   * messages, diagnostic et journal d'Ã©vÃ©nements restent Â« Ã  rÃ©aligner Â».
+   * Statut : simulée, contrat cible : openapi.json.
+   * `phases` est le seul vecteur contractuel d'état par agent : progression,
+   * messages, diagnostic et journal d'événements restent « à réaligner ».
    */
   http.get('*/api/v1/cases/:caseId/investigations/:runId', ({ params, request }) => {
     const authHeader = request.headers.get('Authorization')
@@ -1839,7 +2447,7 @@ export const handlers = [
     const runId = String(params.runId)
     if (isRunForbidden(request, caseId)) {
       return HttpResponse.json<ErrorResponse>(
-        { detail: "Vous n'avez pas accÃ¨s Ã  cette session." },
+        { detail: "Vous n'avez pas accès à cette session." },
         { status: 403 },
       )
     }
@@ -1862,7 +2470,7 @@ export const handlers = [
   /**
    * Reprise d'une session en pause (Story F4.3).
    * Route cible : POST /api/v1/cases/{case_id}/investigations/{run_id}/resume
-   * Statut : simulÃ©e, contrat cible : openapi.json (aucun corps de requÃªte).
+   * Statut : simulée, contrat cible : openapi.json (aucun corps de requête).
    */
   http.post('*/api/v1/cases/:caseId/investigations/:runId/resume', ({ params, request }) => {
     const authHeader = request.headers.get('Authorization')
@@ -1877,7 +2485,7 @@ export const handlers = [
     const runId = String(params.runId)
     if (isRunForbidden(request, caseId)) {
       return HttpResponse.json<ErrorResponse>(
-        { detail: "AccÃ¨s refusÃ©. Vous n'avez pas les autorisations nÃ©cessaires." },
+        { detail: "Accès refusé. Vous n'avez pas les autorisations nécessaires." },
         { status: 403 },
       )
     }
@@ -1893,7 +2501,7 @@ export const handlers = [
     const current = mockRunStates.get(key) ?? buildMockRunDetail(caseId, runId, null)
     if (current.status !== 'paused') {
       return HttpResponse.json<ErrorResponse>(
-        { detail: 'Seules les sessions en pause peuvent Ãªtre reprises.' },
+        { detail: 'Seules les sessions en pause peuvent être reprises.' },
         { status: 400 },
       )
     }
@@ -1913,7 +2521,7 @@ export const handlers = [
   /**
    * Consultation unitaire d'un dossier d'investigation (Story F2.1).
    * Route cible : GET /api/v1/cases/:caseId
-   * Statut : simulÃ©e, contrat cible : openapi.json
+   * Statut : simulée, contrat cible : openapi.json
    */
   http.get('*/api/v1/cases/:caseId', ({ params, request }) => {
     const authHeader = request.headers.get('Authorization')
@@ -1938,14 +2546,14 @@ export const handlers = [
     const simHeader =
       request.headers.get('X-Simulation-Case') || request.headers.get('X-Simulation-Cases')
 
-    // Simulation accÃ¨s refusÃ© 403 Forbidden
+    // Simulation accès refusé 403 Forbidden
     if (
       token === 'mock-forbidden-token' ||
       simHeader === 'forbidden' ||
       caseId === 'case-forbidden'
     ) {
       return HttpResponse.json<ErrorResponse>(
-        { detail: "Vous n'avez pas accÃ¨s Ã  ce dossier." },
+        { detail: "Vous n'avez pas accès à ce dossier." },
         { status: 403 },
       )
     }
@@ -1959,7 +2567,7 @@ export const handlers = [
       caseId === 'case-500'
     ) {
       return HttpResponse.json<ErrorResponse>(
-        { detail: 'Erreur interne du serveur lors de la rÃ©cupÃ©ration du dossier.' },
+        { detail: 'Erreur interne du serveur lors de la récupération du dossier.' },
         { status: 500 },
       )
     }
@@ -2002,8 +2610,8 @@ export const handlers = [
       affected_systems:
         (found as Record<string, unknown>).affected_systems ??
         (caseId === 'case-001'
-          ? 'ContrÃ´leur de domaine AD, Serveur Exchange, Postes analystes'
-          : 'ContrÃ´leur de domaine AD, Serveur Exchange'),
+          ? 'Contrôleur de domaine AD, Serveur Exchange, Postes analystes'
+          : 'Contrôleur de domaine AD, Serveur Exchange'),
       members: (found as Record<string, unknown>).members ?? MOCK_CASE_MEMBERS,
     }
 
@@ -2011,9 +2619,9 @@ export const handlers = [
   }),
 
   /**
-   * Ã‰volution du statut global d'un dossier d'investigation (Story F2.2).
+   * Évolution du statut global d'un dossier d'investigation (Story F2.2).
    * Route cible : PATCH /api/v1/cases/:caseId/status
-   * Statut : simulÃ©e, contrat cible : openapi.json
+   * Statut : simulée, contrat cible : openapi.json
    */
   http.patch('*/api/v1/cases/:caseId/status', async ({ params, request }) => {
     const authHeader = request.headers.get('Authorization')
@@ -2040,7 +2648,7 @@ export const handlers = [
       request.headers.get('X-Simulation-Update-Status') ||
       request.headers.get('X-Simulation-Case')
 
-    // Simulation accÃ¨s refusÃ© 403 Forbidden
+    // Simulation accès refusé 403 Forbidden
     if (
       token === 'mock-forbidden-token' ||
       token === 'mock-viewer-token' ||
@@ -2050,7 +2658,7 @@ export const handlers = [
       return HttpResponse.json<ErrorResponse>(
         {
           detail:
-            "AccÃ¨s refusÃ©. Vous n'avez pas les autorisations nÃ©cessaires pour modifier le statut de ce dossier.",
+            "Accès refusé. Vous n'avez pas les autorisations nécessaires pour modifier le statut de ce dossier.",
         },
         { status: 403 },
       )
@@ -2064,7 +2672,7 @@ export const handlers = [
       caseId === 'case-status-500'
     ) {
       return HttpResponse.json<ErrorResponse>(
-        { detail: 'Erreur interne du serveur lors de la mise Ã  jour du statut du dossier.' },
+        { detail: 'Erreur interne du serveur lors de la mise à jour du statut du dossier.' },
         { status: 500 },
       )
     }
@@ -2072,7 +2680,7 @@ export const handlers = [
     // Simulation conflit 409 Conflict
     if (simHeader === 'conflict' || simHeader === '409' || caseId === 'case-status-conflict') {
       return HttpResponse.json<ErrorResponse>(
-        { detail: 'Conflit de version ou transition concurrente dÃ©tectÃ©e sur le dossier.' },
+        { detail: 'Conflit de version ou transition concurrente détectée sur le dossier.' },
         { status: 409 },
       )
     }
@@ -2082,7 +2690,7 @@ export const handlers = [
       body = (await request.json()) as Record<string, unknown>
     } catch {
       return HttpResponse.json<ErrorResponse>(
-        { detail: 'Format de corps de requÃªte invalide.' },
+        { detail: 'Format de corps de requête invalide.' },
         { status: 400 },
       )
     }
@@ -2101,7 +2709,7 @@ export const handlers = [
       return HttpResponse.json<ErrorResponse>({ detail: 'Dossier introuvable.' }, { status: 404 })
     }
 
-    // Matrice stricte des transitions autorisÃ©es (openapi.json / E2)
+    // Matrice stricte des transitions autorisées (openapi.json / E2)
     const validTransitions: Record<string, string[]> = {
       open: ['in_progress', 'closed'],
       in_progress: ['review', 'open', 'closed'],
@@ -2112,7 +2720,7 @@ export const handlers = [
     // Simulation rejet de transition 400
     if (simHeader === 'invalid-transition' || simHeader === '400') {
       return HttpResponse.json<ErrorResponse>(
-        { detail: `Transition non autorisÃ©e du statut '${found.status}' vers '${newStatus}'.` },
+        { detail: `Transition non autorisée du statut '${found.status}' vers '${newStatus}'.` },
         { status: 400 },
       )
     }
@@ -2120,7 +2728,7 @@ export const handlers = [
     const allowed = validTransitions[found.status] || []
     if (!allowed.includes(newStatus)) {
       return HttpResponse.json<ErrorResponse>(
-        { detail: `Transition non autorisÃ©e du statut '${found.status}' vers '${newStatus}'.` },
+        { detail: `Transition non autorisée du statut '${found.status}' vers '${newStatus}'.` },
         { status: 400 },
       )
     }
@@ -2134,7 +2742,7 @@ export const handlers = [
       incident_type: (found as Record<string, unknown>).incident_type ?? 'a_decider',
       affected_systems:
         (found as Record<string, unknown>).affected_systems ??
-        'ContrÃ´leur de domaine AD, Serveur Exchange',
+        'Contrôleur de domaine AD, Serveur Exchange',
       members: (found as Record<string, unknown>).members ?? MOCK_CASE_MEMBERS,
     }
 
@@ -2142,9 +2750,9 @@ export const handlers = [
   }),
 
   /**
-   * Mise Ã  jour en ligne d'un dossier d'investigation (Story F2.1).
+   * Mise à jour en ligne d'un dossier d'investigation (Story F2.1).
    * Route cible : PATCH /api/v1/cases/:caseId
-   * Statut : simulÃ©e, contrat cible : Ã  rÃ©aligner
+   * Statut : simulée, contrat cible : à réaligner
    */
   http.patch('*/api/v1/cases/:caseId', async ({ params, request }) => {
     const authHeader = request.headers.get('Authorization')
@@ -2169,14 +2777,14 @@ export const handlers = [
     const simHeader =
       request.headers.get('X-Simulation-Update-Case') || request.headers.get('X-Simulation-Case')
 
-    // Simulation accÃ¨s refusÃ© 403 Forbidden
+    // Simulation accès refusé 403 Forbidden
     if (
       token === 'mock-forbidden-token' ||
       simHeader === 'forbidden' ||
       caseId === 'case-forbidden'
     ) {
       return HttpResponse.json<ErrorResponse>(
-        { detail: "Vous n'avez pas accÃ¨s Ã  ce dossier." },
+        { detail: "Vous n'avez pas accès à ce dossier." },
         { status: 403 },
       )
     }
@@ -2190,7 +2798,7 @@ export const handlers = [
       caseId === 'case-patch-500'
     ) {
       return HttpResponse.json<ErrorResponse>(
-        { detail: 'Erreur interne du serveur lors de la mise Ã  jour du dossier.' },
+        { detail: 'Erreur interne du serveur lors de la mise à jour du dossier.' },
         { status: 500 },
       )
     }
@@ -2198,7 +2806,7 @@ export const handlers = [
     // Simulation erreur de validation serveur 422
     if (simHeader === 'validation-error' || simHeader === '422') {
       return HttpResponse.json<ErrorResponse>(
-        { detail: 'Erreur de validation des donnÃ©es transmises.' },
+        { detail: 'Erreur de validation des données transmises.' },
         { status: 422 },
       )
     }
@@ -2208,7 +2816,7 @@ export const handlers = [
       body = (await request.json()) as Record<string, unknown>
     } catch {
       return HttpResponse.json<ErrorResponse>(
-        { detail: 'Format de corps de requÃªte invalide.' },
+        { detail: 'Format de corps de requête invalide.' },
         { status: 400 },
       )
     }
@@ -2246,8 +2854,8 @@ export const handlers = [
       affected_systems:
         (found as Record<string, unknown>).affected_systems ??
         (caseId === 'case-001'
-          ? 'ContrÃ´leur de domaine AD, Serveur Exchange, Postes analystes'
-          : 'ContrÃ´leur de domaine AD, Serveur Exchange'),
+          ? 'Contrôleur de domaine AD, Serveur Exchange, Postes analystes'
+          : 'Contrôleur de domaine AD, Serveur Exchange'),
       members: (found as Record<string, unknown>).members ?? MOCK_CASE_MEMBERS,
     }
 
@@ -2255,9 +2863,9 @@ export const handlers = [
   }),
 
   /**
-   * TÃ©lÃ©versement d'une preuve numÃ©rique (Story F3.1).
+   * Téléversement d'une preuve numérique (Story F3.1).
    * Route cible : POST /api/v1/cases/:caseId/evidences
-   * Statut : simulÃ©e, contrat cible : openapi.json
+   * Statut : simulée, contrat cible : openapi.json
    */
   http.post('*/api/v1/cases/:caseId/evidences', async ({ params, request }) => {
     const authHeader = request.headers.get('Authorization')
@@ -2281,14 +2889,14 @@ export const handlers = [
     const simHeader =
       request.headers.get('X-Simulation-Evidence') || request.headers.get('X-Simulation-Case')
 
-    // Simulation accÃ¨s refusÃ© 403 Forbidden
+    // Simulation accès refusé 403 Forbidden
     if (
       token === 'mock-forbidden-token' ||
       simHeader === 'forbidden' ||
       caseId === 'case-forbidden'
     ) {
       return HttpResponse.json<ErrorResponse>(
-        { detail: "Vous n'avez pas accÃ¨s Ã  ce dossier." },
+        { detail: "Vous n'avez pas accès à ce dossier." },
         { status: 403 },
       )
     }
@@ -2302,15 +2910,15 @@ export const handlers = [
       caseId === 'case-500'
     ) {
       return HttpResponse.json<ErrorResponse>(
-        { detail: 'Erreur interne du serveur lors du tÃ©lÃ©versement de la preuve.' },
+        { detail: 'Erreur interne du serveur lors du téléversement de la preuve.' },
         { status: 500 },
       )
     }
 
-    // Simulation rejet plafond volumÃ©trique 413 Payload Too Large (C3)
+    // Simulation rejet plafond volumétrique 413 Payload Too Large (C3)
     if (simHeader === 'payload-too-large' || simHeader === '413' || caseId === 'case-upload-413') {
       return HttpResponse.json<ErrorResponse>(
-        { detail: 'Fichier volumineux : dÃ©passement du plafond configurÃ© par le serveur.' },
+        { detail: 'Fichier volumineux : dépassement du plafond configuré par le serveur.' },
         { status: 413 },
       )
     }
@@ -2349,7 +2957,7 @@ export const handlers = [
         }
       }
     } catch {
-      // IgnorÃ© si le parsing multipart Ã©choue en environnement de test
+      // Ignoré si le parsing multipart échoue en environnement de test
     }
 
     const evidenceId = `evi-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`
@@ -2389,9 +2997,9 @@ export const handlers = [
   }),
 
   /**
-   * Consultation paginÃ©e de l'inventaire des preuves d'un dossier (Story F3.2).
+   * Consultation paginée de l'inventaire des preuves d'un dossier (Story F3.2).
    * Route cible : GET /api/v1/cases/:caseId/evidences
-   * Statut : simulÃ©e, contrat cible : openapi.json
+   * Statut : simulée, contrat cible : openapi.json
    */
   http.get('*/api/v1/cases/:caseId/evidences', ({ params, request }) => {
     const authHeader = request.headers.get('Authorization')
@@ -2414,7 +3022,7 @@ export const handlers = [
       caseId === 'case-forbidden'
     ) {
       return HttpResponse.json<ErrorResponse>(
-        { detail: "AccÃ¨s refusÃ©. Vous n'avez pas accÃ¨s aux preuves de ce dossier." },
+        { detail: "Accès refusé. Vous n'avez pas accès aux preuves de ce dossier." },
         { status: 403 },
       )
     }
@@ -2425,7 +3033,7 @@ export const handlers = [
       caseId === 'case-error'
     ) {
       return HttpResponse.json<ErrorResponse>(
-        { detail: 'Erreur interne du serveur lors de la rÃ©cupÃ©ration des preuves.' },
+        { detail: 'Erreur interne du serveur lors de la récupération des preuves.' },
         { status: 500 },
       )
     }
@@ -2463,9 +3071,9 @@ export const handlers = [
   }),
 
   /**
-   * Consultation de l'Ã©tat d'ingestion d'une preuve et scrutation avec Retry-After (Story F3.2).
+   * Consultation de l'état d'ingestion d'une preuve et scrutation avec Retry-After (Story F3.2).
    * Route cible : GET /api/v1/cases/:caseId/evidences/:evidenceId/ingestion-status
-   * Statut : simulÃ©e, contrat cible : openapi.json
+   * Statut : simulée, contrat cible : openapi.json
    */
   http.get(
     '*/api/v1/cases/:caseId/evidences/:evidenceId/ingestion-status',
@@ -2491,7 +3099,7 @@ export const handlers = [
         caseId === 'case-forbidden'
       ) {
         return HttpResponse.json<ErrorResponse>(
-          { detail: "AccÃ¨s refusÃ© lors de la vÃ©rification d'ingestion." },
+          { detail: "Accès refusé lors de la vérification d'ingestion." },
           { status: 403 },
         )
       }
@@ -2507,7 +3115,7 @@ export const handlers = [
         )
       }
 
-      // Simulation de statut inconnu (rÃ¨gle docs/frontend/12 section 4)
+      // Simulation de statut inconnu (règle docs/frontend/12 section 4)
       if (evidenceId === 'evi-unknown' || simHeader === 'unknown-status') {
         return HttpResponse.json({
           status: 'unrecognized_state_code',
@@ -2569,7 +3177,7 @@ export const handlers = [
         )
       }
 
-      // Simulation statut completed par dÃ©faut (intÃ¨gre)
+      // Simulation statut completed par défaut (intègre)
       const foundItem = (MOCK_CASE_EVIDENCES[caseId] || []).find((e) => e.id === evidenceId)
       return HttpResponse.json({
         status: 'completed',
@@ -2583,9 +3191,9 @@ export const handlers = [
   ),
 
   /**
-   * Consultation des mÃ©tadonnÃ©es dÃ©taillÃ©es d'une preuve (Story F3.3).
+   * Consultation des métadonnées détaillées d'une preuve (Story F3.3).
    * Route cible : GET /api/v1/cases/:caseId/evidences/:evidenceId
-   * Statut : simulÃ©e, contrat cible : openapi.json
+   * Statut : simulée, contrat cible : openapi.json
    */
   http.get('*/api/v1/cases/:caseId/evidences/:evidenceId', ({ params, request }) => {
     const authHeader = request.headers.get('Authorization')
@@ -2610,7 +3218,7 @@ export const handlers = [
       caseId === 'case-forbidden'
     ) {
       return HttpResponse.json<ErrorResponse>(
-        { detail: "AccÃ¨s refusÃ©. Vous n'avez pas accÃ¨s aux dÃ©tails de cette preuve." },
+        { detail: "Accès refusé. Vous n'avez pas accès aux détails de cette preuve." },
         { status: 403 },
       )
     }
@@ -2622,7 +3230,7 @@ export const handlers = [
       evidenceId === 'evi-error'
     ) {
       return HttpResponse.json<ErrorResponse>(
-        { detail: 'Erreur interne lors de la consultation des dÃ©tails de la preuve.' },
+        { detail: 'Erreur interne lors de la consultation des détails de la preuve.' },
         { status: 500 },
       )
     }
@@ -2640,9 +3248,150 @@ export const handlers = [
   }),
 
   /**
+   * Liste paginée des rapports scellés d'un dossier (Story 14.3, contrat openapi.json).
+   * Route réelle : GET /api/v1/cases/{case_id}/reports
+   */
+  http.get('*/api/v1/cases/:caseId/reports', ({ params, request }) => {
+    const authHeader = request.headers.get('Authorization')
+    if (!authHeader || !authHeader.startsWith('Bearer ')) {
+      return HttpResponse.json<ErrorResponse>(
+        { detail: "Jeton d'accès expiré ou absent." },
+        { status: 401 },
+      )
+    }
+
+    const caseId = String(params.caseId)
+    const simulation = request.headers.get('X-Simulation-Report')
+
+    if (isReportForbidden(request, caseId)) {
+      return HttpResponse.json<ErrorResponse>(
+        { detail: "Accès refusé. Vous n'avez pas accès aux rapports de ce dossier." },
+        { status: 403 },
+      )
+    }
+    if (isReportServerError(request, caseId)) {
+      return HttpResponse.json<ErrorResponse>(
+        { detail: 'Échec de la consultation des rapports.' },
+        { status: 500 },
+      )
+    }
+    if (isReportNetworkError(request, caseId)) {
+      return HttpResponse.error()
+    }
+
+    if (simulation === 'empty' || caseId === 'case-report-empty') {
+      return HttpResponse.json({
+        items: [],
+        total: 0,
+        total_items: 0,
+        limit: 50,
+        offset: 0,
+        has_more: false,
+      })
+    }
+
+    if (simulation === 'generating' || caseId === 'case-report-generating') {
+      mockReportTaskAttempts += 1
+      if (mockReportTaskAttempts < 2) {
+        return HttpResponse.json(
+          {
+            items: [
+              {
+                ...buildMockReportsList(caseId)[0]!,
+                status: 'draft',
+                content: '',
+              },
+            ],
+            total: 1,
+            total_items: 1,
+            limit: 50,
+            offset: 0,
+            has_more: false,
+          },
+          { headers: { 'Retry-After': '3' } },
+        )
+      }
+    }
+
+    let items = buildMockReportsList(caseId)
+    if (simulation === 'unknown-status' || caseId === 'case-report-unknown') {
+      items = items.map((item, i) =>
+        i === 0 ? { ...item, status: 'unrecognized_state_code' as never } : item,
+      )
+    }
+
+    const url = new URL(request.url)
+    const format = url.searchParams.get('format')
+    if (format === 'markdown' || format === 'json') {
+      items = items.filter((item) => item.format === format)
+    }
+
+    return HttpResponse.json({
+      items,
+      total: items.length,
+      total_items: items.length,
+      limit: 50,
+      offset: 0,
+      has_more: false,
+    })
+  }),
+
+  /**
+   * Téléchargement d'un rapport scellé (Story 14.3, contrat openapi.json).
+   * Route réelle : GET /api/v1/cases/{case_id}/reports/{report_id}/download
+   */
+  http.get('*/api/v1/cases/:caseId/reports/:reportId/download', ({ params, request }) => {
+    const authHeader = request.headers.get('Authorization')
+    if (!authHeader || !authHeader.startsWith('Bearer ')) {
+      return HttpResponse.json<ErrorResponse>(
+        { detail: "Jeton d'accès expiré ou absent." },
+        { status: 401 },
+      )
+    }
+
+    const caseId = String(params.caseId)
+    const reportId = String(params.reportId)
+    const simulation = request.headers.get('X-Simulation-Report')
+
+    if (isReportForbidden(request, caseId)) {
+      return HttpResponse.json<ErrorResponse>(
+        { detail: 'Accès refusé au téléchargement du rapport.' },
+        { status: 403 },
+      )
+    }
+    if (isReportServerError(request, caseId) || simulation === 'download-error') {
+      return HttpResponse.json<ErrorResponse>(
+        { detail: 'Échec du téléchargement du rapport scellé.' },
+        { status: 500 },
+      )
+    }
+    if (isReportNetworkError(request, caseId)) {
+      return HttpResponse.error()
+    }
+
+    const report = buildMockReportsList(caseId).find((item) => item.id === reportId)
+    if (!report) {
+      return HttpResponse.json<ErrorResponse>(
+        { detail: 'Rapport scellé introuvable.' },
+        { status: 404 },
+      )
+    }
+
+    const contentType =
+      report.format === 'json' ? 'application/json;charset=utf-8' : 'text/markdown;charset=utf-8'
+    return new HttpResponse(report.content, {
+      status: 200,
+      headers: {
+        'Content-Type': contentType,
+        'X-Report-SHA256': report.sha256,
+      },
+    })
+  }),
+
+  /**
    * Rapport courant (Story F5.1).
-   * Route simulÃ©e : GET /api/v1/cases/:caseId/report.
-   * Statut : simulÃ©e, contrat cible : ADR-0004 / ADR-0008, Ã  rÃ©aligner avec E8.
+   * Route simulée : GET /api/v1/cases/:caseId/report.
+   * Statut : simulée, contrat cible : ADR-0004 / ADR-0008, à réaligner avec E8.
    */
   http.get('*/api/v1/cases/:caseId/report', ({ params, request }) => {
     const authHeader = request.headers.get('Authorization')
@@ -2693,9 +3442,9 @@ export const handlers = [
 
   /**
    * Demande de compilation serveur (Story F5.1, DP-03).
-   * Route simulÃ©e : POST /api/v1/cases/:caseId/report/generate.
-   * Aucun chapitre n'est produit ici par le front : seule une tÃ¢che ADR-0008
-   * est renvoyÃ©e, avec Retry-After: 3.
+   * Route simulée : POST /api/v1/cases/:caseId/report/generate.
+   * Aucun chapitre n'est produit ici par le front : seule une tâche ADR-0008
+   * est renvoyée, avec Retry-After: 3.
    */
   http.post('*/api/v1/cases/:caseId/report/generate', ({ params, request }) => {
     const authHeader = request.headers.get('Authorization')
@@ -2711,14 +3460,14 @@ export const handlers = [
       return HttpResponse.json<ErrorResponse>(
         {
           detail:
-            "AccÃ¨s refusÃ©. Vous n'avez pas les autorisations nÃ©cessaires pour compiler ce rapport.",
+            "Accès refusé. Vous n'avez pas les autorisations nécessaires pour compiler ce rapport.",
         },
         { status: 403 },
       )
     }
     if (isReportServerError(request, caseId)) {
       return HttpResponse.json<ErrorResponse>(
-        { detail: 'Ã‰chec de la demande de compilation du rapport.' },
+        { detail: 'Échec de la demande de compilation du rapport.' },
         { status: 500 },
       )
     }
@@ -2734,10 +3483,10 @@ export const handlers = [
   }),
 
   /**
-   * Suivi de la tÃ¢che de compilation (Story F5.1, ADR-0008, DP-05).
-   * Route simulÃ©e : GET /api/v1/cases/:caseId/tasks/:taskId.
-   * Le motif d'Ã©chec est transmis dans l'enveloppe d'erreur `error_message`
-   * (Ã  rÃ©aligner avec E8), sans enrichir le document du rapport.
+   * Suivi de la tâche de compilation (Story F5.1, ADR-0008, DP-05).
+   * Route simulée : GET /api/v1/cases/:caseId/tasks/:taskId.
+   * Le motif d'échec est transmis dans l'enveloppe d'erreur `error_message`
+   * (à réaligner avec E8), sans enrichir le document du rapport.
    */
   http.get('*/api/v1/cases/:caseId/tasks/:taskId', ({ params, request }) => {
     const authHeader = request.headers.get('Authorization')
@@ -2829,7 +3578,7 @@ export const handlers = [
       return HttpResponse.error()
     }
 
-    let items = MOCK_FINDINGS.map((f) => ({ ...f, case_id: caseId }))
+    let items = getOrInitMockFindings(caseId).map((f) => ({ ...f }))
     if (simulation === 'empty' || caseId === 'case-findings-empty') {
       items = []
     } else if (simulation === 'has-validated' || caseId === 'case-findings-validated') {
@@ -2850,5 +3599,392 @@ export const handlers = [
       offset: 0,
       has_more: false,
     })
+  }),
+
+  /**
+   * Revue humaine unitaire d'un finding (Story 14.2, Gate H2).
+   * Route réelle : POST /api/v1/cases/{case_id}/findings/{finding_id}/review
+   */
+  http.post('*/api/v1/cases/:caseId/findings/:findingId/review', async ({ params, request }) => {
+    const authHeader = request.headers.get('Authorization')
+    if (!authHeader || !authHeader.startsWith('Bearer ')) {
+      return HttpResponse.json<ErrorResponse>(
+        { detail: "Jeton d'accès expiré ou absent." },
+        { status: 401 },
+      )
+    }
+
+    const token = authHeader.replace('Bearer ', '').trim()
+    const caseId = String(params.caseId)
+    const findingId = String(params.findingId)
+    const simulation = request.headers.get('X-Simulation-Findings')
+
+    if (
+      token === 'mock-forbidden-token' ||
+      simulation === 'forbidden' ||
+      caseId === 'case-forbidden'
+    ) {
+      return HttpResponse.json<ErrorResponse>(
+        { detail: "Accès refusé. Vous n'avez pas l'autorisation d'arbitrer ce constat." },
+        { status: 403 },
+      )
+    }
+    if (token === 'mock-server-error-token' || simulation === 'server-error') {
+      return HttpResponse.json<ErrorResponse>(
+        { detail: "Erreur serveur lors de l'enregistrement de la décision." },
+        { status: 500 },
+      )
+    }
+    if (simulation === 'network-error') {
+      return HttpResponse.error()
+    }
+
+    let body: components['schemas']['FindingReview']
+    try {
+      body = (await request.json()) as components['schemas']['FindingReview']
+    } catch {
+      return HttpResponse.json<ErrorResponse>(
+        { detail: 'Corps de requête invalide.' },
+        { status: 400 },
+      )
+    }
+
+    if (body.action !== 'validate' && body.action !== 'reject') {
+      return HttpResponse.json<ErrorResponse>(
+        { detail: 'Action de revue invalide.' },
+        { status: 422 },
+      )
+    }
+
+    const list = getOrInitMockFindings(caseId)
+    const idx = list.findIndex((f) => f.id === findingId)
+    if (idx === -1) {
+      return HttpResponse.json<ErrorResponse>({ detail: 'Constat introuvable.' }, { status: 404 })
+    }
+
+    const current = list[idx]!
+    const updated: FindingOut = {
+      ...current,
+      status: body.action === 'validate' ? 'validated' : 'rejected',
+      severity: body.severity ?? current.severity,
+      confidence: body.confidence ?? current.confidence,
+    }
+    list[idx] = updated
+    return HttpResponse.json(updated, { status: 200 })
+  }),
+
+  /**
+   * Clôture formelle de la porte H2 (Story 14.2).
+   * Route réelle : POST /api/v1/cases/{case_id}/investigations/{run_id}/gates/h2
+   */
+  http.post(
+    '*/api/v1/cases/:caseId/investigations/:runId/gates/h2',
+    async ({ params, request }) => {
+      const authHeader = request.headers.get('Authorization')
+      if (!authHeader || !authHeader.startsWith('Bearer ')) {
+        return HttpResponse.json<ErrorResponse>(
+          { detail: "Jeton d'accès expiré ou absent." },
+          { status: 401 },
+        )
+      }
+
+      const caseId = String(params.caseId)
+      const runId = String(params.runId)
+      const simulation = request.headers.get('X-Simulation-H2')
+
+      if (simulation === 'forbidden' || caseId === 'case-forbidden') {
+        return HttpResponse.json<ErrorResponse>(
+          { detail: 'Accès refusé à la porte H2.' },
+          { status: 403 },
+        )
+      }
+      if (simulation === 'server-error') {
+        return HttpResponse.json<ErrorResponse>(
+          { detail: 'Erreur interne lors de l’arbitrage H2.' },
+          { status: 500 },
+        )
+      }
+
+      let body: components['schemas']['H2DecisionRequest']
+      try {
+        body = (await request.json()) as components['schemas']['H2DecisionRequest']
+      } catch {
+        return HttpResponse.json<ErrorResponse>({ detail: 'Requête H2 invalide.' }, { status: 400 })
+      }
+
+      const findings = getOrInitMockFindings(caseId)
+      if (body.decision === 'proceed' && findings.some((f) => f.status === 'proposed')) {
+        return HttpResponse.json<ErrorResponse>(
+          { detail: 'Tous les constats doivent être arbitrés avant de poursuivre en porte H2.' },
+          { status: 400 },
+        )
+      }
+
+      const res: components['schemas']['H2DecisionResponse'] = {
+        run_id: runId,
+        case_id: caseId,
+        status: body.decision === 'proceed' ? 'running' : 'paused',
+        current_phase: body.decision === 'proceed' ? 'gate_h3' : 'analysis',
+        decision: body.decision,
+        message:
+          body.decision === 'proceed'
+            ? 'Porte H2 validée. Passage à la vérification de confidentialité H3.'
+            : 'Porte H2 rejetée. Reprise de l’analyse demandée.',
+        phases: [],
+      }
+      mockH2Decisions.set(`${caseId}::${runId}`, res)
+      return HttpResponse.json(res, { status: 200 })
+    },
+  ),
+
+  /**
+   * Aperçu pseudonymisé Presidio pour la porte H3 (Story 14.2).
+   * Route réelle : GET /api/v1/cases/{case_id}/investigations/{run_id}/anonymized-preview
+   */
+  http.get(
+    '*/api/v1/cases/:caseId/investigations/:runId/anonymized-preview',
+    ({ params, request }) => {
+      const authHeader = request.headers.get('Authorization')
+      if (!authHeader || !authHeader.startsWith('Bearer ')) {
+        return HttpResponse.json<ErrorResponse>(
+          { detail: "Jeton d'accès expiré ou absent." },
+          { status: 401 },
+        )
+      }
+
+      const caseId = String(params.caseId)
+      const runId = String(params.runId)
+      const simulation = request.headers.get('X-Simulation-H3')
+
+      if (simulation === 'forbidden' || caseId === 'case-forbidden') {
+        return HttpResponse.json<ErrorResponse>(
+          { detail: "Accès refusé à l'aperçu anonymisé." },
+          { status: 403 },
+        )
+      }
+      if (simulation === 'server-error') {
+        return HttpResponse.json<ErrorResponse>(
+          { detail: 'Erreur interne lors de la pseudonymisation Presidio.' },
+          { status: 500 },
+        )
+      }
+      if (simulation === 'empty') {
+        return HttpResponse.json({
+          run_id: runId,
+          case_id: caseId,
+          anonymized_text: '',
+          entity_count: 0,
+          has_entities: false,
+        })
+      }
+
+      return HttpResponse.json({
+        run_id: runId,
+        case_id: caseId,
+        anonymized_text:
+          'Synthèse pseudonymisée : exécution PowerShell détectée sur <HOSTNAME_1> par <PERSON_1> depuis <IP_ADDRESS_1>.',
+        entity_count: 3,
+        has_entities: true,
+      })
+    },
+  ),
+
+  /**
+   * Arbitrage de la porte de confidentialité H3 (Story 14.2).
+   * Route réelle : POST /api/v1/cases/{case_id}/investigations/{run_id}/gates/h3
+   */
+  http.post(
+    '*/api/v1/cases/:caseId/investigations/:runId/gates/h3',
+    async ({ params, request }) => {
+      const authHeader = request.headers.get('Authorization')
+      if (!authHeader || !authHeader.startsWith('Bearer ')) {
+        return HttpResponse.json<ErrorResponse>(
+          { detail: "Jeton d'accès expiré ou absent." },
+          { status: 401 },
+        )
+      }
+
+      const caseId = String(params.caseId)
+      const runId = String(params.runId)
+      const simulation = request.headers.get('X-Simulation-H3')
+
+      if (simulation === 'forbidden' || caseId === 'case-forbidden') {
+        return HttpResponse.json<ErrorResponse>(
+          { detail: 'Accès refusé à la porte H3.' },
+          { status: 403 },
+        )
+      }
+      if (simulation === 'server-error') {
+        return HttpResponse.json<ErrorResponse>(
+          { detail: "Erreur interne lors de l'arbitrage H3." },
+          { status: 500 },
+        )
+      }
+
+      let body: components['schemas']['H3DecisionRequest']
+      try {
+        body = (await request.json()) as components['schemas']['H3DecisionRequest']
+      } catch {
+        return HttpResponse.json<ErrorResponse>({ detail: 'Requête H3 invalide.' }, { status: 400 })
+      }
+
+      if (body.decision !== 'approve' && body.decision !== 'reject') {
+        return HttpResponse.json<ErrorResponse>(
+          { detail: 'Décision H3 invalide.' },
+          { status: 422 },
+        )
+      }
+
+      const res: components['schemas']['H3DecisionResponse'] = {
+        run_id: runId,
+        case_id: caseId,
+        status: 'running',
+        current_phase: 'reporting',
+        decision: body.decision,
+        message:
+          body.decision === 'approve'
+            ? 'Envoi de la synthèse pseudonymisée autorisé vers le LLM externe.'
+            : 'Envoi externe refusé : génération déterministe locale activée sans appel LLM.',
+        phases: [],
+      }
+      mockH3Decisions.set(`${caseId}::${runId}`, res)
+      return HttpResponse.json(res, { status: 200 })
+    },
+  ),
+
+  // =========================================================================
+  // Piste d'audit immuable RBAC (Story 15.1)
+  // =========================================================================
+  http.get('*/api/v1/cases/:caseId/audit-trail', ({ params, request }) => {
+    const authHeader = request.headers.get('Authorization')
+    if (
+      !authHeader ||
+      !authHeader.startsWith('Bearer ') ||
+      authHeader === 'Bearer mock-expired-token'
+    ) {
+      return HttpResponse.json<ErrorResponse>(
+        { detail: "Jeton d'accès expiré ou absent." },
+        { status: 401 },
+      )
+    }
+
+    const caseId = String(params.caseId)
+    const simulation = request.headers.get('X-Simulation-Audit')
+    if (
+      simulation === 'forbidden' ||
+      authHeader === 'Bearer mock-forbidden-token' ||
+      caseId === 'case-forbidden' ||
+      caseId === 'case-audit-forbidden'
+    ) {
+      return HttpResponse.json<ErrorResponse>(
+        { detail: "Accès refusé. Piste d'audit réservée aux rôles admin et investigator." },
+        { status: 403 },
+      )
+    }
+
+    if (simulation === 'server-error' || caseId === 'case-audit-error') {
+      return HttpResponse.json<ErrorResponse>(
+        { detail: "Erreur interne lors de la lecture de la piste d'audit." },
+        { status: 500 },
+      )
+    }
+
+    const url = new URL(request.url)
+    const limit = Math.max(1, Number(url.searchParams.get('limit') ?? '100'))
+    const offset = Math.max(0, Number(url.searchParams.get('offset') ?? '0'))
+
+    if (simulation === 'empty' || caseId === 'case-audit-empty') {
+      return HttpResponse.json(
+        {
+          items: [],
+          total: 0,
+          total_items: 0,
+          limit,
+          offset,
+          has_more: false,
+        },
+        { status: 200 },
+      )
+    }
+
+    const baseEvents: components['schemas']['AuditEventOut'][] =
+      simulation === 'paginated' || caseId === 'case-audit-paginated'
+        ? Array.from({ length: 105 }, (_, index) => {
+            const num = index + 1
+            const minute = String(index % 60).padStart(2, '0')
+            const hour = String(8 + Math.floor(index / 60)).padStart(2, '0')
+            return {
+              id: `audit-p-${String(num).padStart(3, '0')}`,
+              case_id: caseId,
+              actor_id: num % 2 === 0 ? 'investigator@iryx.local' : 'admin@iryx.local',
+              action: num % 3 === 0 ? 'gate.h2.validated' : 'evidence.uploaded',
+              target_type: num % 3 === 0 ? 'finding' : 'evidence',
+              target_id: `target-${String(num).padStart(3, '0')}`,
+              payload_hash: `${String(num).padStart(4, '0')}${'a'.repeat(60)}`,
+              details: {
+                sequence: num,
+                verified: true,
+                source: 'chain-audit',
+              },
+              created_at: `2026-11-20T${hour}:${minute}:00Z`,
+            }
+          })
+        : [
+            {
+              id: 'audit-001',
+              case_id: caseId,
+              actor_id: 'admin@iryx.local',
+              action: 'case.created',
+              target_type: 'case',
+              target_id: caseId,
+              payload_hash: 'aaaa1111bbbb2222cccc3333dddd4444eeee5555ffff66667777888899990000',
+              details: {
+                title: 'Incident Ransomware LockBit v3',
+                status: 'open',
+              },
+              created_at: '2026-11-20T08:15:00Z',
+            },
+            {
+              id: 'audit-002',
+              case_id: caseId,
+              actor_id: 'investigator@iryx.local',
+              action: 'evidence.uploaded',
+              target_type: 'evidence',
+              target_id: 'evi-001',
+              payload_hash: '1111222233334444555566667777888899990000aaaabbbbccccddddeeeeffff',
+              details: {
+                filename: 'Security.evtx',
+                size_bytes: 1048576,
+              },
+              created_at: '2026-11-20T08:30:00Z',
+            },
+            {
+              id: 'audit-003',
+              case_id: caseId,
+              actor_id: 'investigator@iryx.local',
+              action: 'gate.h1.approved',
+              target_type: 'investigation_run',
+              target_id: 'run-001',
+              payload_hash: '9999888877776666555544443333222211110000fedcba9876543210abcdef01',
+              details: {
+                decision: 'approve',
+                step_count: 3,
+              },
+              created_at: '2026-11-20T09:05:00Z',
+            },
+          ]
+
+    const slice = baseEvents.slice(offset, offset + limit)
+    return HttpResponse.json(
+      {
+        items: slice,
+        total: baseEvents.length,
+        total_items: baseEvents.length,
+        limit,
+        offset,
+        has_more: offset + slice.length < baseEvents.length,
+      },
+      { status: 200 },
+    )
   }),
 ]

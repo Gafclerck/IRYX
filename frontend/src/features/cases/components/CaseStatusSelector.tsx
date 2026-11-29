@@ -13,31 +13,19 @@ export interface CaseStatusSelectorProps {
   readonly isReadOnly?: boolean
 }
 
-/**
- * Sélecteur contrôlé d'évolution du statut global du dossier (Story F2.2).
- *
- * RÈGLES DE CONCEPTION :
- * 1. Valeurs et transitions : strictement restreintes à la matrice validée (openapi.json).
- *    Toute transition absente est « à décider » et n'est pas proposée.
- * 2. État de chargement : désactive le sélecteur avec un indicateur discret de synchronisation.
- * 3. État vide / non défini : rendu sous la mention textuelle « NON DÉFINI ».
- * 4. État d'accès refusé (lecture seule, ex. rôle viewer) : rendu en mode texte non modifiable sans contrôle interactif.
- * 5. Respect strict de la palette sans aucune couleur en dur.
- */
 export function CaseStatusSelector({
   currentStatus,
   onStatusChange,
   isUpdating = false,
   isReadOnly = false,
 }: CaseStatusSelectorProps) {
-  // 1. Accès en lecture seule (ex. profil viewer)
   if (isReadOnly) {
     return (
       <div className="flex items-center gap-2" data-testid="case-status-selector">
-        <span className="text-xs text-teal font-medium">Statut :</span>
+        <span className="text-small font-medium text-secondary">Statut :</span>
         <span
           data-testid="case-status-readonly"
-          className="text-xs text-mist font-medium px-2 py-1 rounded bg-deep/20 border border-deep"
+          className="rounded-sm border border-subtle bg-surface px-2.5 py-1 text-small font-semibold text-primary"
         >
           Lecture seule
         </span>
@@ -45,14 +33,13 @@ export function CaseStatusSelector({
     )
   }
 
-  // 2. Statut non défini ou inconnu
   if (!currentStatus || !(currentStatus in VALID_CASE_STATUS_TRANSITIONS)) {
     return (
       <div className="flex items-center gap-2" data-testid="case-status-selector">
-        <span className="text-xs text-teal font-medium">Statut :</span>
+        <span className="text-small font-medium text-secondary">Statut :</span>
         <span
           data-testid="case-status-undefined-selector"
-          className="text-xs text-teal italic px-2 py-1 rounded bg-deep/20 border border-deep"
+          className="rounded-sm border border-subtle bg-surface px-2.5 py-1 text-small text-secondary"
         >
           {CASE_STATUS_UNDEFINED_LABEL}
         </span>
@@ -63,11 +50,10 @@ export function CaseStatusSelector({
   const validCurrentStatus = currentStatus as CaseStatus
   const availableTransitions = VALID_CASE_STATUS_TRANSITIONS[validCurrentStatus] ?? []
 
-  // 3. Statut terminal (aucune transition autorisée, ex. closed)
   if (availableTransitions.length === 0) {
     return (
       <div className="flex items-center gap-2" data-testid="case-status-selector">
-        <label htmlFor="case-status-select" className="text-xs font-medium text-teal sr-only">
+        <label htmlFor="case-status-select" className="sr-only">
           Statut du dossier
         </label>
         <select
@@ -77,7 +63,7 @@ export function CaseStatusSelector({
           disabled
           value={validCurrentStatus}
           onChange={() => {}}
-          className="bg-ink border border-deep text-mist text-xs rounded px-2.5 py-1.5 opacity-60 cursor-not-allowed focus:outline-none"
+          className="h-8 cursor-not-allowed rounded-md border border-subtle bg-raised px-2.5 text-small text-secondary opacity-60 focus:outline-none"
         >
           <option value={validCurrentStatus}>
             {CASE_STATUS_LABELS[validCurrentStatus]} (Aucune transition autorisée)
@@ -87,10 +73,9 @@ export function CaseStatusSelector({
     )
   }
 
-  // 4. État nominal interactif
   return (
     <div className="flex items-center gap-2" data-testid="case-status-selector">
-      <label htmlFor="case-status-select" className="text-xs font-medium text-teal sr-only">
+      <label htmlFor="case-status-select" className="sr-only">
         Modifier le statut du dossier
       </label>
       <div className="relative inline-flex items-center">
@@ -103,10 +88,10 @@ export function CaseStatusSelector({
           onChange={(e) => {
             const nextStatus = e.target.value as CaseStatus
             if (nextStatus && nextStatus !== validCurrentStatus) {
-              onStatusChange(nextStatus)
+              void onStatusChange(nextStatus)
             }
           }}
-          className="bg-ink border border-deep text-mist text-xs rounded px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-cyan disabled:opacity-50 transition-colors"
+          className="h-8 rounded-md border border-control bg-surface px-2.5 text-small text-primary transition-colors duration-fast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-text focus-visible:ring-offset-2 focus-visible:ring-offset-canvas disabled:cursor-not-allowed disabled:opacity-50"
         >
           <option value={validCurrentStatus} disabled>
             {CASE_STATUS_LABELS[validCurrentStatus]} (Statut actuel)
@@ -122,11 +107,15 @@ export function CaseStatusSelector({
       {isUpdating && (
         <span
           data-testid="status-sync-indicator"
-          className="inline-flex items-center gap-1.5 text-xs text-teal animate-pulse"
+          className="inline-flex animate-pulse items-center gap-1.5 text-small text-secondary"
           role="status"
           aria-live="polite"
         >
-          <Loader2 className="w-3.5 h-3.5 text-cyan animate-spin" aria-hidden="true" />
+          <Loader2
+            className="h-3.5 w-3.5 animate-spin text-primary-text"
+            strokeWidth={1.5}
+            aria-hidden="true"
+          />
           <span>Synchronisation...</span>
         </span>
       )}

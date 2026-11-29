@@ -52,20 +52,34 @@ export class CaseCreationError extends CasesError {
  * 4. En cas d'erreur HTTP 5xx : lève une CasesError avec le statut correspondant.
  */
 export async function getCases(params: GetCasesParams = {}): Promise<CaseListResponse> {
+  const orgId = params.orgId?.trim() || null
   const limit = params.limit ?? DEFAULT_PAGE_SIZE
   const page = params.page && params.page > 0 ? params.page : 1
   const offset = params.offset !== undefined ? params.offset : (page - 1) * limit
   const search = params.search?.trim() || undefined
+  const statusFilter = params.status && params.status !== 'all' ? params.status : undefined
+  const sort = params.sort && params.sort !== 'updated_desc' ? params.sort : undefined
 
-  const { data, response, error } = await apiClient.GET('/api/v1/cases', {
-    params: {
-      query: {
-        limit,
-        offset,
-        ...(search ? { search } : {}),
-      } as never,
-    },
-  })
+  const extraQuery = {
+    limit,
+    offset,
+    ...(search ? { search } : {}),
+    ...(statusFilter ? { status: statusFilter } : {}),
+    ...(sort ? { sort } : {}),
+  }
+
+  const { data, response, error } = orgId
+    ? await apiClient.GET('/api/v1/organizations/{org_id}/cases', {
+        params: {
+          path: { org_id: orgId },
+          query: extraQuery as { limit?: number; offset?: number },
+        },
+      })
+    : await apiClient.GET('/api/v1/cases', {
+        params: {
+          query: extraQuery as { limit?: number; offset?: number },
+        },
+      })
 
   if (response.status === 403) {
     throw new CasesError(
@@ -127,16 +141,24 @@ export async function getCases(params: GetCasesParams = {}): Promise<CaseListRes
  * 3. En cas de rejet 400/422 de validation serveur : renvoi des erreurs ciblées par champ.
  * 4. En cas d'erreur 5xx ou réseau : levée d'une erreur typée permettant le réessai.
  */
-export async function createCase(payload: CreateCasePayload): Promise<CreateCaseResponse> {
+export async function createCase(
+  payload: CreateCasePayload,
+  orgId?: string | null,
+): Promise<CreateCaseResponse> {
   try {
     const postFn = apiClient.POST as unknown as (
       url: string,
-      options: { body: unknown },
+      options: { params?: { path: { org_id: string } }; body: unknown },
     ) => Promise<{ data?: unknown; response: Response; error?: unknown }>
 
-    const { data, response, error } = await postFn('/api/v1/cases', {
-      body: payload,
-    })
+    const { data, response, error } = orgId
+      ? await postFn('/api/v1/organizations/{org_id}/cases', {
+          params: { path: { org_id: orgId } },
+          body: payload,
+        })
+      : await postFn('/api/v1/cases', {
+          body: payload,
+        })
 
     if (response.status === 403) {
       throw new CaseCreationError(
@@ -384,12 +406,8 @@ export async function updateCaseStatus(
   const validated = updateCaseStatusSchema.parse(payload)
 
   try {
-    const patchFn = apiClient.PATCH as unknown as (
-      url: string,
-      options: { body: unknown },
-    ) => Promise<{ data?: unknown; response: Response; error?: unknown }>
-
-    const { data, response, error } = await patchFn(`/api/v1/cases/${caseId}/status`, {
+    const { data, response, error } = await apiClient.PATCH('/api/v1/cases/{case_id}/status', {
+      params: { path: { case_id: caseId } },
       body: validated,
     })
 
@@ -435,7 +453,10 @@ export async function updateCaseStatus(
     }
 
     if (!data) {
-      throw new CasesError('Réponse de mise à jour de statut indisponible.', response.status)
+      throw new CasesError(
+        'Réponse de mise à jour de statut indisponible.',
+        (response as Response).status || 500,
+      )
     }
 
     const raw = data as unknown as Partial<CaseDetail>

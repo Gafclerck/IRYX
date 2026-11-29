@@ -1,9 +1,11 @@
 import { useCallback, useRef, useState } from 'react'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { queryKeys } from '../../../app/queryKeys'
 import { PlanApiError, submitH1Decision } from '../services/planService'
-import type { H1DecisionRequest } from '../types'
+import type { H1DecisionRequest, H1DecisionResponse } from '../types'
 
 /**
- * Résultats locaux d'un arbitrage de la porte H1 (Story F4.2).
+ * Résultats locaux d'un arbitrage de la porte H1 (Story 13.2 / F4.2).
  * Aucun de ces états ne persiste hors mémoire vive : aucun localStorage/sessionStorage.
  */
 export type H1DecisionOutcome =
@@ -33,36 +35,37 @@ export interface UseH1DecisionReturn {
 }
 
 /**
- * Gestion de la mutation POST gates/h1.
- *
- * RÈGLES STRICTES :
- * 1. Une garde référentielle interdit deux envois concurrents, même avant que l'état
- *    React « isSubmitting » ne soit appliqué.
- * 2. Le plan reste « prêt » sur erreur réseau ou 5xx : aucun succès n'est déduit ;
- *    la décision confirmée est conservée en mémoire pour un nouveau « Réessayer ».
- * 3. Sur 409, l'état réel renvoyé par le serveur est conservé sans validation locale.
- * 4. Aucune action n'est déclenchée ici : toute soumission passe par une confirmation
- *    explicite au niveau de l'interface.
+ * Gestion de la mutation POST gates/h1 via TanStack Query `useMutation` (Story 13.2).
+ * Invalide `queryKeys.run.byCase(caseId)` et `queryKeys.cases.detail(caseId)` sur succès.
  */
 export function useH1Decision({ caseId, runId }: UseH1DecisionOptions): UseH1DecisionReturn {
+  const queryClient = useQueryClient()
   const [outcome, setOutcome] = useState<H1DecisionOutcome>({ kind: 'idle' })
-  const [isSubmitting, setIsSubmitting] = useState(false)
   const inFlightRef = useRef(false)
+
+  const {
+    mutateAsync: executeH1,
+    isPending: isSubmitting,
+    reset: resetMutation,
+  } = useMutation<H1DecisionResponse, PlanApiError, H1DecisionRequest>({
+    mutationFn: (payload) => submitH1Decision(caseId, runId, payload),
+  })
 
   const submit = useCallback(
     async (payload: H1DecisionRequest): Promise<boolean> => {
       if (inFlightRef.current) return false
-
       inFlightRef.current = true
-      setIsSubmitting(true)
 
       try {
-        const response = await submitH1Decision(caseId, runId, payload)
+        const response = await executeH1(payload)
         setOutcome(
           response.decision === 'reject'
             ? { kind: 'refused', message: response.message ?? null }
             : { kind: 'validated', message: response.message ?? null },
         )
+        void queryClient.invalidateQueries({ queryKey: queryKeys.run.byCase(caseId) })
+        void queryClient.invalidateQueries({ queryKey: queryKeys.plan.byCase(caseId) })
+        void queryClient.invalidateQueries({ queryKey: queryKeys.cases.detail(caseId) })
         return true
       } catch (err) {
         const apiError = err as PlanApiError
@@ -79,15 +82,15 @@ export function useH1Decision({ caseId, runId }: UseH1DecisionOptions): UseH1Dec
         return false
       } finally {
         inFlightRef.current = false
-        setIsSubmitting(false)
       }
     },
-    [caseId, runId],
+    [caseId, executeH1, queryClient],
   )
 
   const reset = useCallback(() => {
     setOutcome({ kind: 'idle' })
-  }, [])
+    resetMutation()
+  }, [resetMutation])
 
   return { outcome, isSubmitting, submit, reset }
 }

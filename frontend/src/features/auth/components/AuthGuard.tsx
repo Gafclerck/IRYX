@@ -4,6 +4,7 @@ import { hasAuthSession } from '../../../api/auth-memory'
 import {
   executeSilentRefresh,
   hasAttemptedInitialRefresh,
+  isRefreshInFlight,
   setAttemptedInitialRefresh,
   onAuthEviction,
   enableSilentRefresh,
@@ -51,35 +52,47 @@ interface DynamicAuthGuardProps {
 
 function DynamicAuthGuard({ children, location }: DynamicAuthGuardProps) {
   const [sessionActive, setSessionActive] = useState(() => hasAuthSession())
+  const [evictionMessage, setEvictionMessage] = useState<string | undefined>(undefined)
   const [isCheckingInitialSession, setIsCheckingInitialSession] = useState(() => {
-    // Si aucun jeton en mémoire et tentative DP-06 non encore exécutée
-    return !hasAuthSession() && !hasAttemptedInitialRefresh()
+    // Si aucun jeton en mémoire et tentative DP-06 non encore exécutée (ou en vol)
+    return !hasAuthSession() && (!hasAttemptedInitialRefresh() || isRefreshInFlight())
   })
 
   useEffect(() => {
     // S'assurer que le renouvellement silencieux est activé pour l'application
     enableSilentRefresh()
 
+    const hadSessionAtMount = hasAuthSession()
+
     // Écoute des évictions de session (expiration du refresh token ou déconnexion)
-    const unsubscribeEviction = onAuthEviction(() => {
+    const unsubscribeEviction = onAuthEviction((payload) => {
       setSessionActive(false)
+      if (hadSessionAtMount) {
+        setEvictionMessage(payload.reason)
+      }
     })
 
     // DP-06 : Renouvellement silencieux unique au chargement
-    if (!hasAuthSession() && !hasAttemptedInitialRefresh()) {
+    if (!hasAuthSession() && (!hasAttemptedInitialRefresh() || isRefreshInFlight())) {
+      let cancelled = false
       setAttemptedInitialRefresh(true)
       setIsCheckingInitialSession(true)
 
       executeSilentRefresh()
         .then(() => {
-          setSessionActive(true)
+          if (!cancelled) setSessionActive(true)
         })
         .catch(() => {
-          setSessionActive(false)
+          if (!cancelled) setSessionActive(false)
         })
         .finally(() => {
-          setIsCheckingInitialSession(false)
+          if (!cancelled) setIsCheckingInitialSession(false)
         })
+
+      return () => {
+        cancelled = true
+        unsubscribeEviction()
+      }
     }
 
     return () => {
@@ -97,9 +110,7 @@ function DynamicAuthGuard({ children, location }: DynamicAuthGuardProps) {
         to="/login"
         state={{
           from: location,
-          message: hasAttemptedInitialRefresh()
-            ? 'Session expirée. Veuillez vous reconnecter.'
-            : undefined,
+          ...(evictionMessage ? { message: evictionMessage } : {}),
         }}
         replace
       />

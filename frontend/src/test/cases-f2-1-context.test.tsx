@@ -5,9 +5,14 @@ import { MemoryRouter, Routes, Route } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { http, HttpResponse } from 'msw'
 import { server } from './mocks/server'
+import { CaseShellLayout } from '../components/layout/CaseShellLayout'
 import { CaseContextPage } from '../pages/CaseContextPage'
-import { setAccessToken, clearAccessToken } from '../api/auth-memory'
-import { CONTRACT_ALIGNMENT_REQUIRED_LABEL } from '../api/cases-types'
+import {
+  setAccessToken,
+  clearAccessToken,
+  setSessionUser,
+  clearSessionUser,
+} from '../api/auth-memory'
 
 // `delay: null` supprime le délai artificiel entre deux frappes userEvent.
 // Sous la charge parallèle de la suite, le délai par défaut faisait dépasser
@@ -41,7 +46,9 @@ function renderCaseContextPage(initialCaseId = 'case-001') {
               path="/cases"
               element={<div data-testid="cases-list-page">Liste des dossiers</div>}
             />
-            <Route path="/cases/:caseId" element={<CaseContextPage />} />
+            <Route path="/cases/:caseId" element={<CaseShellLayout />}>
+              <Route index element={<CaseContextPage />} />
+            </Route>
           </Routes>
         </MemoryRouter>
       </QueryClientProvider>,
@@ -60,6 +67,7 @@ describe('Story F2.1 : Consultation et édition du contexte du dossier (E2, open
 
   afterEach(() => {
     clearAccessToken()
+    clearSessionUser()
     window.localStorage.clear()
     window.sessionStorage.clear()
   })
@@ -107,29 +115,29 @@ describe('Story F2.1 : Consultation et édition du contexte du dossier (E2, open
       expect(screen.getByTestId('edit-case-btn')).toBeInTheDocument()
     })
 
-    it('affiche les mentions « à réaligner » pour les champs absents du contrat OpenAPI cible', async () => {
+    it('affiche la carte État de l’investigation & Prochaine action sans jargon interne « à réaligner » (Story 12.3)', async () => {
       renderCaseContextPage('case-001')
 
       await waitFor(() => {
         expect(screen.getByTestId('case-view-title')).toBeInTheDocument()
       })
 
-      // Mentions « à réaligner »
-      const tags = screen.getAllByText(CONTRACT_ALIGNMENT_REQUIRED_LABEL)
-      expect(tags.length).toBeGreaterThanOrEqual(3)
-
-      expect(screen.getByTestId('incident-date-alignment-tag')).toHaveTextContent(
-        CONTRACT_ALIGNMENT_REQUIRED_LABEL,
-      )
-      expect(screen.getByTestId('affected-systems-alignment-tag')).toHaveTextContent(
-        CONTRACT_ALIGNMENT_REQUIRED_LABEL,
-      )
-      expect(screen.getByTestId('case-members-alignment-tag')).toHaveTextContent(
-        CONTRACT_ALIGNMENT_REQUIRED_LABEL,
-      )
+      expect(screen.getByTestId('case-next-action-card')).toBeInTheDocument()
+      expect(screen.getByTestId('case-next-action-link')).toBeInTheDocument()
+      expect(screen.queryByText(/à réaligner/i)).not.toBeInTheDocument()
     })
 
-    it('affiche la barre latérale du dossier avec les 5 étapes et l identifiant copiable', async () => {
+    it('désactive les actions d’édition pour un profil viewer (lecture seule)', async () => {
+      setSessionUser({ userName: 'lecteur@iryx.local', role: 'viewer' })
+      renderCaseContextPage('case-001')
+
+      await waitFor(() => {
+        expect(screen.getByTestId('edit-case-btn')).toBeDisabled()
+      })
+      expect(screen.getByTestId('case-status-readonly')).toBeInTheDocument()
+    })
+
+    it('affiche la barre latérale du dossier avec les 7 étapes et l identifiant copiable', async () => {
       renderCaseContextPage('case-001')
 
       await waitFor(() => {
@@ -142,21 +150,20 @@ describe('Story F2.1 : Consultation et édition du contexte du dossier (E2, open
       )
       expect(screen.getByTestId('sidebar-case-id')).toHaveTextContent('case-001')
 
-      // Les 5 étapes numérotées du canevas
+      // Les 7 étapes distinctes du cycle d'investigation
       expect(screen.getByTestId('sidebar-step-1')).toHaveTextContent(/1.*Contexte/i)
       expect(screen.getByTestId('sidebar-step-2')).toHaveTextContent(/2.*Preuves/i)
-      expect(screen.getByTestId('sidebar-step-3')).toHaveTextContent(/3.*Plan et agents/i)
-      expect(screen.getByTestId('sidebar-step-4')).toHaveTextContent(/4.*Résultats/i)
-      expect(screen.getByTestId('sidebar-step-5')).toHaveTextContent(/5.*Revue et rapport/i)
+      expect(screen.getByTestId('sidebar-step-3')).toHaveTextContent(/3.*Plan H1/i)
+      expect(screen.getByTestId('sidebar-step-4')).toHaveTextContent(/4.*Agents/i)
+      expect(screen.getByTestId('sidebar-step-5')).toHaveTextContent(/5.*Résultats/i)
+      expect(screen.getByTestId('sidebar-step-6')).toHaveTextContent(/6.*Revue H2\/H3/i)
+      expect(screen.getByTestId('sidebar-step-7')).toHaveTextContent(/7.*Rapports/i)
 
       // Étape 1 active
       expect(screen.getByTestId('sidebar-step-1')).toHaveAttribute('aria-current', 'page')
 
-      // Encart institutionnel de confidentialité
-      expect(screen.getByText(/Sécurité locale/i)).toBeInTheDocument()
-      expect(
-        screen.getByText(/Traitement sécurisé et préservation des preuves/i),
-      ).toBeInTheDocument()
+      // Encart environnement contrôlé
+      expect(screen.getByText(/Environnement contrôlé/i)).toBeInTheDocument()
 
       // Bouton de copie d identifiant
       const copyBtn = screen.getByTestId('copy-case-id-btn')
@@ -174,15 +181,15 @@ describe('Story F2.1 : Consultation et édition du contexte du dossier (E2, open
 
       const descElement = screen.getByTestId('case-view-description')
       expect(descElement).toHaveTextContent('Aucune description fournie')
-      expect(descElement.className).toContain('text-teal')
+      expect(descElement.className).toContain('text-secondary')
 
       const systemsElement = screen.getByTestId('case-view-affected-systems')
       expect(systemsElement).toHaveTextContent('Aucun système spécifié')
-      expect(systemsElement.className).toContain('text-teal')
+      expect(systemsElement.className).toContain('text-secondary')
 
       const emptyMembers = screen.getByTestId('empty-members-msg')
       expect(emptyMembers).toHaveTextContent('Aucun membre rattaché à ce dossier.')
-      expect(emptyMembers.className).toContain('text-teal')
+      expect(emptyMembers.className).toContain('text-secondary')
     })
   })
 
@@ -341,7 +348,8 @@ describe('Story F2.1 : Consultation et édition du contexte du dossier (E2, open
   })
 
   describe('5. État d accès refusé (HTTP 403 Forbidden)', () => {
-    it('bloque l affichage des informations sensibles, affiche la notification et redirige vers /cases', async () => {
+    it('bloque l affichage des informations sensibles, affiche la notification et permet le retour vers /cases', async () => {
+      const user = userEvent.setup({ delay: null })
       renderCaseContextPage('case-forbidden')
 
       await waitFor(() => {
@@ -354,13 +362,10 @@ describe('Story F2.1 : Consultation et édition du contexte du dossier (E2, open
       expect(screen.queryByTestId('case-context-view')).not.toBeInTheDocument()
       expect(screen.queryByTestId('case-view-title')).not.toBeInTheDocument()
 
-      // Redirection automatique vérifiée après temporisation
-      await waitFor(
-        () => {
-          expect(screen.getByTestId('cases-list-page')).toBeInTheDocument()
-        },
-        { timeout: 3000 },
-      )
+      await user.click(screen.getByTestId('forbidden-back-btn'))
+      await waitFor(() => {
+        expect(screen.getByTestId('cases-list-page')).toBeInTheDocument()
+      })
     })
   })
 

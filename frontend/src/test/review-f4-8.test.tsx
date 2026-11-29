@@ -1,9 +1,11 @@
-﻿import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { clearAccessToken, setAccessToken } from '../api/auth-memory'
+import { clearAccessToken, setAccessToken, setSessionUser } from '../api/auth-memory'
 import { ReviewPage } from '../pages/ReviewPage'
+import { resetMockCases, resetMockReview } from './mocks/handlers'
 import { server } from './mocks/server'
 
 function createTestQueryClient() {
@@ -21,6 +23,7 @@ function renderReviewPage(caseId = 'case-001') {
       <MemoryRouter initialEntries={[`/cases/${caseId}/review`]}>
         <Routes>
           <Route path="/cases/:caseId/review" element={<ReviewPage />} />
+          <Route path="/cases/:caseId/report" element={<div>Rapport</div>} />
           <Route path="/cases" element={<div>Liste des dossiers</div>} />
         </Routes>
       </MemoryRouter>
@@ -28,13 +31,16 @@ function renderReviewPage(caseId = 'case-001') {
   )
 }
 
-describe('Story F4.8 - Arbitrage qualitatif des findings en porte H2', () => {
+describe('Story F4.8 / 14.2 - Arbitrage qualitatif des findings en porte H2', () => {
   let originalFetch: typeof globalThis.fetch
   let simulation: string | null
   let decisionRequests: { method: string; pathname: string }[]
 
   beforeEach(() => {
     setAccessToken('mock-valid-token')
+    setSessionUser({ userName: 'Analyste Forensique', role: 'analyst' })
+    resetMockCases()
+    resetMockReview()
     simulation = null
     decisionRequests = []
     originalFetch = globalThis.fetch
@@ -70,26 +76,29 @@ describe('Story F4.8 - Arbitrage qualitatif des findings en porte H2', () => {
     const reportLink = screen.getByTestId('review-generate-report-link')
     expect(reportLink).toBeDisabled()
     expect(screen.getByTestId('review-report-blocked-note')).toHaveTextContent(
-      'Le rapport reste indisponible tant qu’aucun finding n’est validé.',
+      'Le rapport reste indisponible tant qu’aucun constat n’est validé.',
     )
+    expect(screen.queryByText(/à réaligner/i)).not.toBeInTheDocument()
   })
 
-  it("n'envoie aucune décision H2 sans clic explicite et actions désactivées à réaligner (E6)", async () => {
+  it("n'envoie aucune décision H2 sans clic explicite et active les boutons pour l'analyste", async () => {
     renderReviewPage()
     await screen.findByTestId('review-findings-list')
-    expect(screen.getByTestId('finding-validate-finding-001')).toBeDisabled()
-    expect(screen.getByTestId('finding-reject-finding-001')).toBeDisabled()
-    expect(screen.getByTestId('finding-comment-finding-001')).toBeDisabled()
-    expect(screen.getAllByText(/à réaligner \(E6\)/i).length).toBeGreaterThan(0)
+    expect(screen.getByTestId('finding-validate-finding-001')).toBeEnabled()
+    expect(screen.getByTestId('finding-reject-finding-001')).toBeEnabled()
     expect(decisionRequests).toHaveLength(0)
   })
 
-  it('rejeter exige un motif obligatoire en français et n’envoie rien sans contrat', async () => {
+  it('rejeter exige un motif obligatoire en français (Zod) avant d’envoyer la requête', async () => {
+    const user = userEvent.setup()
     renderReviewPage()
     await screen.findByTestId('review-findings-list')
-    const rejectBtn = screen.getByTestId('finding-reject-finding-001')
-    expect(rejectBtn).toBeDisabled()
-    // Aucun clic possible sur bouton désactivé ; aucune décision envoyée.
+
+    await user.click(screen.getByTestId('finding-reject-finding-001'))
+    await user.click(screen.getByTestId('finding-reject-confirm-finding-001'))
+    expect(await screen.findByTestId('finding-reject-error-finding-001')).toHaveTextContent(
+      'Le motif du refus est obligatoire.',
+    )
     expect(decisionRequests).toHaveLength(0)
   })
 
@@ -97,7 +106,7 @@ describe('Story F4.8 - Arbitrage qualitatif des findings en porte H2', () => {
     simulation = 'empty'
     renderReviewPage()
     expect(await screen.findByTestId('review-empty-state')).toHaveTextContent(
-      'Aucun finding à examiner.',
+      'Aucun constat à examiner.',
     )
   })
 
@@ -124,12 +133,13 @@ describe('Story F4.8 - Arbitrage qualitatif des findings en porte H2', () => {
     expect(reportLink).toHaveAttribute('href', '/cases/case-001/report')
   })
 
-  it('affiche un statut inconnu sans bloquer la page', async () => {
+  it('affiche un statut inconnu sans bloquer la page et désactive ses actions', async () => {
     simulation = 'unknown-status'
     renderReviewPage()
     await screen.findByTestId('review-findings-list')
     expect(screen.getByTestId('finding-status-finding-001')).toHaveTextContent(
       'État inconnu (unrecognized_finding_state)',
     )
+    expect(screen.getByTestId('finding-validate-finding-001')).toBeDisabled()
   })
 })

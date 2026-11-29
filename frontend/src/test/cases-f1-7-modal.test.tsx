@@ -7,6 +7,7 @@ import { http, HttpResponse } from 'msw'
 import { server } from './mocks/server'
 import { resetMockCases } from './mocks/handlers'
 import { CasesPage } from '../pages/CasesPage'
+import { Toaster, clearToasts } from '../components/ui'
 import { setAccessToken, clearAccessToken } from '../api/auth-memory'
 import { INCIDENT_TYPE_POLICY, INCIDENT_TYPE_OPTIONS } from '../api/cases-types'
 
@@ -49,6 +50,7 @@ function renderCasesPage(initialRoute = '/cases') {
             />
           </Routes>
         </MemoryRouter>
+        <Toaster />
       </QueryClientProvider>,
     ),
   }
@@ -57,6 +59,7 @@ function renderCasesPage(initialRoute = '/cases') {
 describe('Story F1.7 : Création d un nouveau dossier d investigation en modale (E2, openapi.json)', () => {
   beforeEach(() => {
     clearAccessToken()
+    clearToasts()
     setAccessToken('mock-access-token-bearer-15min')
     window.localStorage.clear()
     window.sessionStorage.clear()
@@ -66,13 +69,14 @@ describe('Story F1.7 : Création d un nouveau dossier d investigation en modale 
 
   afterEach(() => {
     cleanup()
+    clearToasts()
     clearAccessToken()
     resetMockCases()
     vi.restoreAllMocks()
   })
 
   describe('1. Ouverture, initialisation et accessibilité de la modale', () => {
-    it('affiche le bouton « Nouveau dossier » sur la vue /cases', async () => {
+    it('affiche le bouton « Nouvelle enquête » sur la vue /cases', async () => {
       renderCasesPage()
 
       await waitFor(() => {
@@ -80,7 +84,7 @@ describe('Story F1.7 : Création d un nouveau dossier d investigation en modale 
       })
 
       const createButton = screen.getByTestId('create-case-button')
-      expect(createButton).toHaveTextContent('Nouveau dossier')
+      expect(createButton).toHaveTextContent('Nouvelle enquête')
     })
 
     it('ouvre la modale au clic avec focus sur le titre et date courante pré-remplie', async () => {
@@ -244,18 +248,12 @@ describe('Story F1.7 : Création d un nouveau dossier d investigation en modale 
         expect(screen.queryByTestId('create-case-modal')).not.toBeInTheDocument()
       })
 
-      // Vérification 2 : Notification de confirmation affichée
-      expect(screen.getByTestId('cases-success-notification')).toBeInTheDocument()
-      expect(screen.getByTestId('cases-success-notification')).toHaveTextContent(
-        "Dossier d'investigation créé avec succès.",
-      )
-
-      // Vérification 3 : Retour à la page 1 de la pagination
-      expect(screen.getByTestId('pagination-page-indicator')).toHaveTextContent('Page 1')
-
-      // Vérification 4 : Le nouveau dossier est présent dans la liste
+      // Vérification 2 : Toast de confirmation affiché et bascule vers /cases/:caseId
+      expect(
+        await screen.findByText("Dossier d'investigation créé avec succès."),
+      ).toBeInTheDocument()
       await waitFor(() => {
-        expect(screen.getByText('Nouvelle Intrusion APT découverte')).toBeInTheDocument()
+        expect(screen.getByTestId('case-detail-mock')).toBeInTheDocument()
       })
     })
   })
@@ -385,11 +383,13 @@ describe('Story F1.7 : Création d un nouveau dossier d investigation en modale 
       // Clic sur Réessayer
       await user.click(retryButton)
 
-      // Succès post-réessai : modale fermée et notification affichée
+      // Succès post-réessai : modale fermée et Toast affiché
       await waitFor(() => {
         expect(screen.queryByTestId('create-case-modal')).not.toBeInTheDocument()
       })
-      expect(screen.getByTestId('cases-success-notification')).toBeInTheDocument()
+      expect(
+        await screen.findByText("Dossier d'investigation créé avec succès."),
+      ).toBeInTheDocument()
     })
 
     it('gère une erreur réseau avec message clair, bouton Réessayer et conservation des données', async () => {
@@ -452,7 +452,9 @@ describe('Story F1.7 : Création d un nouveau dossier d investigation en modale 
       await waitFor(() => {
         expect(screen.queryByTestId('create-case-modal')).not.toBeInTheDocument()
       })
-      expect(screen.getByTestId('cases-success-notification')).toBeInTheDocument()
+      expect(
+        await screen.findByText("Dossier d'investigation créé avec succès."),
+      ).toBeInTheDocument()
     })
   })
 

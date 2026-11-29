@@ -1,4 +1,5 @@
 import { getAccessToken } from '../../../api/auth-memory'
+import { executeSilentRefresh, isSilentRefreshEnabled } from '../../../api/auth-session'
 import { emitAuthSignal } from '../../../api/auth-signal'
 import type { EvidenceUploadResponse } from '../types'
 
@@ -53,6 +54,7 @@ export function uploadEvidenceFileXHR({
   onProgress,
 }: UploadXHROptions): UploadXHRHandle {
   const xhr = new XMLHttpRequest()
+  let activeXhr: XMLHttpRequest = xhr
   let aborted = false
   let rejectFn: ((reason?: unknown) => void) | null = null
 
@@ -78,7 +80,7 @@ export function uploadEvidenceFileXHR({
       }
     }
 
-    xhr.onload = () => {
+    xhr.onload = async () => {
       if (aborted) return
 
       if (xhr.status >= 200 && xhr.status < 300) {
@@ -94,6 +96,60 @@ export function uploadEvidenceFileXHR({
       } else {
         if (xhr.status === 401) {
           emitAuthSignal({ url: targetUrl })
+          if (isSilentRefreshEnabled()) {
+            try {
+              const refreshedToken = await executeSilentRefresh()
+              if (aborted) return
+              const retryXhr = new XMLHttpRequest()
+              activeXhr = retryXhr
+              retryXhr.open('POST', targetUrl, true)
+              retryXhr.setRequestHeader('Authorization', `Bearer ${refreshedToken}`)
+              if (retryXhr.upload && onProgress) {
+                retryXhr.upload.onprogress = xhr.upload.onprogress
+              }
+              retryXhr.onload = () => {
+                if (aborted) return
+                if (retryXhr.status >= 200 && retryXhr.status < 300) {
+                  try {
+                    const data = JSON.parse(retryXhr.responseText) as EvidenceUploadResponse
+                    if (onProgress) onProgress(100, file.size, file.size)
+                    resolve(data)
+                  } catch {
+                    resolve({ evidence_id: '', ingestion_run_id: '' })
+                  }
+                } else {
+                  reject(
+                    new UploadError(
+                      retryXhr.status === 401
+                        ? 'Session expirée lors du téléversement.'
+                        : `Erreur lors du téléversement (HTTP ${retryXhr.status}).`,
+                      retryXhr.status,
+                    ),
+                  )
+                }
+              }
+              retryXhr.onerror = () => {
+                if (!aborted) {
+                  reject(
+                    new UploadError(
+                      'Connexion réseau interrompue pendant le transfert. Veuillez réessayer.',
+                      0,
+                    ),
+                  )
+                }
+              }
+              retryXhr.onabort = () => {
+                aborted = true
+                reject(new UploadAbortError())
+              }
+              const retryFormData = new FormData()
+              retryFormData.append('file', file, file.name)
+              retryXhr.send(retryFormData)
+              return
+            } catch {
+              // Échec du refresh : laisse remonter l'erreur 401 initiale
+            }
+          }
         }
 
         let detail = ''
@@ -149,7 +205,7 @@ export function uploadEvidenceFileXHR({
       if (!aborted) {
         aborted = true
         try {
-          xhr.abort()
+          activeXhr.abort()
         } catch {
           // Ignoré
         }

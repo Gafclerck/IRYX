@@ -1,22 +1,66 @@
-import { FolderX } from 'lucide-react'
+import { FolderPlus, RotateCcw } from 'lucide-react'
+import { EmptyState } from '../../../components/feedback'
+import { Button } from '../../../components/ui'
 
-/**
- * État vide affiché lorsqu'aucun dossier n'est enregistré ou lors d'une recherche infructueuse (Story F1.6).
- * RÈGLE F1.6 : Aucun bouton de création affiché pour l'instant (la création relève de la story F1.7).
- */
-export function CasesEmptyState() {
+export interface CasesEmptyStateProps {
+  readonly hasActiveFilters?: boolean
+  readonly canCreate?: boolean
+  readonly onCreate?: () => void
+  readonly onResetFilters?: () => void
+}
+
+export function CasesEmptyState({
+  hasActiveFilters = false,
+  canCreate = true,
+  onCreate,
+  onResetFilters,
+}: CasesEmptyStateProps) {
+  if (hasActiveFilters) {
+    return (
+      <EmptyState
+        title="Aucun dossier correspondant"
+        description="Aucun dossier d'investigation ne correspond aux filtres ou à la recherche en cours."
+        data-testid="cases-empty-state"
+        action={
+          onResetFilters ? (
+            <Button
+              variant="outline"
+              size="md"
+              onClick={onResetFilters}
+              data-testid="cases-reset-filters-btn"
+            >
+              <RotateCcw className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
+              <span>Réinitialiser les filtres</span>
+            </Button>
+          ) : undefined
+        }
+      />
+    )
+  }
+
   return (
-    <div
-      className="flex flex-col items-center justify-center rounded border border-deep bg-ink py-16 px-4 text-center"
-      data-testid="cases-empty-state"
-    >
-      <FolderX className="h-10 w-10 text-teal mb-3" aria-hidden="true" />
-      <p className="text-base font-medium text-mist" data-testid="cases-empty-message">
+    <div data-testid="cases-empty-state">
+      <EmptyState
+        title="Aucun dossier. Créez le premier."
+        description="Votre organisation ne comporte encore aucun dossier d'investigation."
+        data-testid="cases-empty-inner"
+        action={
+          canCreate && onCreate ? (
+            <Button
+              variant="primary"
+              size="md"
+              onClick={onCreate}
+              data-testid="empty-create-case-btn"
+            >
+              <FolderPlus className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
+              <span>Créer votre première enquête</span>
+            </Button>
+          ) : undefined
+        }
+      />
+      <span className="sr-only" data-testid="cases-empty-message">
         Aucun dossier. Créez le premier.
-      </p>
-      <p className="mt-1 text-xs text-teal max-w-sm">
-        Aucun dossier d'investigation ne correspond à votre recherche ou votre organisation.
-      </p>
+      </span>
     </div>
   )
 }

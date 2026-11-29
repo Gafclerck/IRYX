@@ -1,4 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { queryKeys } from '../../../app/queryKeys'
 import { updateCase, CasesError } from '../../../api/cases'
 import type { CaseDetail, UpdateCasePayload } from '../../../api/cases-types'
 
@@ -18,9 +19,9 @@ export function useUpdateCase() {
     mutationFn: ({ caseId, payload }) => updateCase(caseId, payload),
     onSuccess: (updatedCase) => {
       // Met à jour immédiatement le cache du dossier unitaire
-      queryClient.setQueryData(['cases', updatedCase.id], updatedCase)
+      queryClient.setQueryData(queryKeys.cases.detail(updatedCase.id), updatedCase)
       // Invalide la liste des dossiers pour refléter les modifications de titre
-      queryClient.invalidateQueries({ queryKey: ['cases'] })
+      queryClient.invalidateQueries({ queryKey: queryKeys.cases.all })
     },
   })
 }

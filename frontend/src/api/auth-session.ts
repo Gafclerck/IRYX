@@ -120,6 +120,13 @@ export function clearAuthEvictionListeners(): void {
 }
 
 /**
+ * Indique si un renouvellement silencieux est actuellement en vol.
+ */
+export function isRefreshInFlight(): boolean {
+  return refreshPromise !== null
+}
+
+/**
  * Exécute un renouvellement silencieux unique de l'access token.
  * Si un appel est déjà en cours d'exécution, toutes les requêtes concurrentes
  * attendent la même promesse (mutualisation stricte d'un appel unique).

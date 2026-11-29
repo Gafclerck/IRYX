@@ -1,8 +1,28 @@
-import { useState } from 'react'
-import { CheckCircle2, FolderPlus, X } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { FolderPlus } from 'lucide-react'
 import { useCases } from '../features/cases/hooks/useCases'
 import { useDebounce } from '../features/cases/hooks/useDebounce'
-import { SEARCH_DEBOUNCE_DELAY_MS, DEFAULT_PAGE_SIZE } from '../api/cases-types'
+import { useSessionUser } from '../features/auth/hooks/useSessionUser'
+import { useActiveOrganization } from '../components/layout/organization-context'
+import {
+  SEARCH_DEBOUNCE_DELAY_MS,
+  DEFAULT_PAGE_SIZE,
+  type CaseSortOption,
+  type CaseStatus,
+  type CreateCaseResponse,
+} from '../api/cases-types'
+import {
+  Button,
+  Card,
+  CardContent,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+  toast,
+} from '../components/ui'
 import {
   CasesSearchBar,
   CasesTable,
@@ -13,110 +33,241 @@ import {
   CasesLoadingSkeleton,
   CreateCaseModal,
 } from '../features/cases/components'
+import { cn } from '../lib/cn'
 
-/**
- * Écran de consultation paginée, recherche et création des dossiers d'investigation (Stories F1.6 et F1.7).
- * Route : /cases (dans AuthenticatedLayout avec TopBar permanente).
- *
- * RÈGLES DE CONCEPTION :
- * 1. Pagination côté serveur stricte : transmet la page et la taille demandées.
- * 2. Recherche textuelle différée : requête déclenchée après une courte pause de frappe.
- * 3. Interaction : un changement de recherche réinitialise systématiquement la vue à la page 1.
- * 4. Bouton « Nouveau dossier » ouvrant la modale de création (Story F1.7).
- * 5. Succès de création : fermeture modale, retour page 1, rafraîchissement cache et notification.
- * 6. Les cinq états obligatoires : chargement, vide, erreur, accès refusé, nominal.
- * 7. Aucune écriture dans localStorage ni sessionStorage.
- */
+const STATUS_FILTERS: ReadonlyArray<{
+  readonly value: CaseStatus | 'all'
+  readonly label: string
+}> = [
+  { value: 'all', label: 'Tous' },
+  { value: 'open', label: 'Ouvert' },
+  { value: 'in_progress', label: 'En cours' },
+  { value: 'review', label: 'En revue' },
+  { value: 'closed', label: 'Clôturé' },
+]
+
+const SORT_OPTIONS: ReadonlyArray<{ readonly value: CaseSortOption; readonly label: string }> = [
+  { value: 'updated_desc', label: 'Plus récentes' },
+  { value: 'created_desc', label: 'Création récente' },
+  { value: 'created_asc', label: 'Plus anciennes' },
+  { value: 'title_asc', label: 'Titre A–Z' },
+  { value: 'evidence_desc', label: 'Preuves décroissantes' },
+]
+
 export function CasesPage() {
+  const navigate = useNavigate()
+  const sessionUser = useSessionUser()
+  const { activeOrgId, activeOrgRole } = useActiveOrganization()
   const [searchInput, setSearchInput] = useState('')
+  const [statusFilter, setStatusFilter] = useState<CaseStatus | 'all'>('all')
+  const [sortOption, setSortOption] = useState<CaseSortOption>('updated_desc')
   const [page, setPage] = useState(1)
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false)
-  const [successNotification, setSuccessNotification] = useState<string | null>(null)
+  const prevOrgIdRef = useRef(activeOrgId)
 
-  // Durée de temporisation de frappe (paramètre d'architecture à décider)
+  useEffect(() => {
+    if (prevOrgIdRef.current !== activeOrgId) {
+      prevOrgIdRef.current = activeOrgId
+      setPage(1)
+    }
+  }, [activeOrgId])
+
   const debouncedSearch = useDebounce(searchInput, SEARCH_DEBOUNCE_DELAY_MS)
 
-  // Règle d'interaction : un changement de recherche revient à la page 1
   const handleSearchChange = (value: string) => {
     setSearchInput(value)
     setPage(1)
   }
 
+  const handleStatusChange = (value: CaseStatus | 'all') => {
+    setStatusFilter(value)
+    setPage(1)
+  }
+
+  const handleSortChange = (value: CaseSortOption) => {
+    setSortOption(value)
+    setPage(1)
+  }
+
+  const handleResetFilters = () => {
+    setSearchInput('')
+    setStatusFilter('all')
+    setSortOption('updated_desc')
+    setPage(1)
+  }
+
   const { data, isLoading, isError, error, refetch, isFetching } = useCases({
+    orgId: activeOrgId,
     page,
     limit: DEFAULT_PAGE_SIZE,
     search: debouncedSearch,
+    status: statusFilter,
+    sort: sortOption,
   })
 
   const isForbidden = error?.status === 403
+  const isReadOnly = (sessionUser?.role ?? activeOrgRole)?.toLowerCase() === 'viewer'
+  const canCreate = !isForbidden && !isReadOnly
 
-  const handleCreateSuccess = () => {
+  const kpis = useMemo(() => {
+    const items = data?.items ?? []
+    const total = data?.total ?? items.length
+    const openCount = items.filter((item) => item.status === 'open').length
+    const inProgressCount = items.filter((item) => item.status === 'in_progress').length
+    const reviewOrClosedCount = items.filter(
+      (item) => item.status === 'review' || item.status === 'closed',
+    ).length
+    return { total, openCount, inProgressCount, reviewOrClosedCount }
+  }, [data])
+
+  const hasActiveFilters = Boolean(debouncedSearch.trim()) || statusFilter !== 'all'
+
+  const handleCreateSuccess = (createdCase: CreateCaseResponse) => {
     setIsCreateModalOpen(false)
     setPage(1)
-    setSuccessNotification("Dossier d'investigation créé avec succès.")
+    toast({
+      title: "Dossier d'investigation créé avec succès.",
+      description: createdCase.title,
+      variant: 'success',
+    })
+    navigate(`/cases/${createdCase.id}`)
   }
 
-  // Présence du bouton « Nouveau dossier » dans la barre d'outils
-  const showCreateButton = !isForbidden && (!data || data.items.length > 0)
-
   return (
-    <div className="w-full px-4 py-6 sm:px-6 lg:px-8 space-y-6" data-testid="cases-page">
-      {/* Notification de confirmation après création réussie (Story F1.7) */}
-      {successNotification && (
-        <div
-          role="status"
-          aria-live="polite"
-          className="flex items-center justify-between p-3 rounded bg-cyan text-ink text-sm font-medium"
-          data-testid="cases-success-notification"
-        >
-          <div className="flex items-center gap-2">
-            <CheckCircle2 className="w-5 h-5 flex-shrink-0" aria-hidden="true" />
-            <span>{successNotification}</span>
-          </div>
-          <button
-            type="button"
-            onClick={() => setSuccessNotification(null)}
-            className="rounded p-1 text-ink hover:text-deep focus:outline-none"
-            aria-label="Fermer la notification"
-          >
-            <X className="w-4 h-4" aria-hidden="true" />
-          </button>
-        </div>
-      )}
-
-      {/* En-tête de section et barre d'outils */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+    <div
+      className="mx-auto w-full max-w-7xl space-y-6 px-4 py-6 sm:px-6 lg:px-8"
+      data-testid="cases-page"
+    >
+      {/* En-tête de section et action principale */}
+      <div className="flex flex-col gap-4 border-b border-subtle pb-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-xl font-bold tracking-tight text-mist">Dossiers d'investigation</h1>
-          <p className="text-xs text-teal mt-1">
-            Panorama et gestion des affaires ouvertes au sein de l'organisation
+          <h1 className="font-display text-h1 text-primary">Tableau de bord des enquêtes</h1>
+          <p className="mt-1 text-body text-secondary">
+            Panorama et pilotage des dossiers d'investigation au sein de l'organisation
           </p>
         </div>
 
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
-          {/* Champ de recherche textuelle */}
+        {canCreate && (
+          <Button
+            variant="primary"
+            size="md"
+            onClick={() => setIsCreateModalOpen(true)}
+            data-testid="create-case-button"
+          >
+            <FolderPlus className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
+            <span>Nouvelle enquête</span>
+          </Button>
+        )}
+      </div>
+
+      {/* Cartes de synthèse KPI */}
+      {!isForbidden && !isError && (
+        <section
+          aria-label="Synthèse des enquêtes"
+          className="grid grid-cols-2 gap-4 lg:grid-cols-4"
+          data-testid="cases-kpi-grid"
+        >
+          <Card>
+            <CardContent className="p-4">
+              <p className="text-small font-semibold uppercase tracking-wider text-secondary">
+                Total enquêtes
+              </p>
+              <p className="mt-1 font-mono text-display text-primary" data-testid="kpi-total">
+                {kpis.total}
+              </p>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardContent className="p-4">
+              <p className="text-small font-semibold uppercase tracking-wider text-secondary">
+                Ouverts (page)
+              </p>
+              <p className="mt-1 font-mono text-display text-primary-text" data-testid="kpi-open">
+                {kpis.openCount}
+              </p>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardContent className="p-4">
+              <p className="text-small font-semibold uppercase tracking-wider text-secondary">
+                En cours (page)
+              </p>
+              <p className="mt-1 font-mono text-display text-primary" data-testid="kpi-in-progress">
+                {kpis.inProgressCount}
+              </p>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardContent className="p-4">
+              <p className="text-small font-semibold uppercase tracking-wider text-secondary">
+                Revue &amp; clôturés (page)
+              </p>
+              <p
+                className="mt-1 font-mono text-display text-success"
+                data-testid="kpi-review-closed"
+              >
+                {kpis.reviewOrClosedCount}
+              </p>
+            </CardContent>
+          </Card>
+        </section>
+      )}
+
+      {/* Barre d'outils : recherche, filtres par statut et tri */}
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <div
+          className="flex flex-wrap items-center gap-1.5"
+          role="group"
+          aria-label="Filtrer par statut"
+        >
+          {STATUS_FILTERS.map((filter) => {
+            const active = statusFilter === filter.value
+            return (
+              <button
+                key={filter.value}
+                type="button"
+                onClick={() => handleStatusChange(filter.value)}
+                disabled={isForbidden}
+                aria-pressed={active}
+                data-testid={`filter-status-${filter.value}`}
+                className={cn(
+                  'rounded-md border px-3 py-1.5 text-small font-semibold transition-colors duration-fast',
+                  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-text focus-visible:ring-offset-2 focus-visible:ring-offset-canvas',
+                  active
+                    ? 'border-primary-text bg-canvas text-primary-text'
+                    : 'border-subtle bg-surface text-secondary hover:bg-raised hover:text-primary',
+                )}
+              >
+                {filter.label}
+              </button>
+            )
+          })}
+        </div>
+
+        <div className="flex flex-col items-stretch gap-3 sm:flex-row sm:items-center">
           <CasesSearchBar
             value={searchInput}
             onChange={handleSearchChange}
             disabled={isForbidden}
           />
-
-          {/* Bouton Nouveau dossier (Story F1.7) */}
-          {showCreateButton && (
-            <button
-              type="button"
-              onClick={() => {
-                setSuccessNotification(null)
-                setIsCreateModalOpen(true)
-              }}
+          <div className="w-full sm:w-48">
+            <Select
+              value={sortOption}
+              onValueChange={(val) => handleSortChange(val as CaseSortOption)}
               disabled={isForbidden}
-              className="inline-flex items-center justify-center gap-2 px-4 py-2 bg-cyan text-ink text-sm font-semibold rounded hover:bg-mist focus:outline-none focus:ring-2 focus:ring-cyan disabled:bg-deep disabled:text-teal disabled:cursor-not-allowed transition-colors"
-              data-testid="create-case-button"
             >
-              <FolderPlus className="w-4 h-4" aria-hidden="true" />
-              <span>Nouveau dossier</span>
-            </button>
-          )}
+              <SelectTrigger aria-label="Trier les enquêtes" data-testid="cases-sort-select">
+                <SelectValue placeholder="Trier par" />
+              </SelectTrigger>
+              <SelectContent>
+                {SORT_OPTIONS.map((option) => (
+                  <SelectItem key={option.value} value={option.value}>
+                    {option.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
         </div>
       </div>
 
@@ -126,12 +277,17 @@ export function CasesPage() {
       ) : isError ? (
         <CasesErrorBanner
           message={error?.message || 'Échec du chargement des dossiers.'}
-          onRetry={() => refetch()}
+          onRetry={() => void refetch()}
         />
       ) : isLoading ? (
         <CasesLoadingSkeleton rowCount={DEFAULT_PAGE_SIZE} />
       ) : !data || data.items.length === 0 ? (
-        <CasesEmptyState />
+        <CasesEmptyState
+          hasActiveFilters={hasActiveFilters}
+          canCreate={canCreate}
+          onCreate={() => setIsCreateModalOpen(true)}
+          onResetFilters={handleResetFilters}
+        />
       ) : (
         <div className="space-y-4">
           <CasesTable items={data.items} />
@@ -146,7 +302,6 @@ export function CasesPage() {
         </div>
       )}
 
-      {/* Modale de création d'un dossier (Story F1.7) */}
       <CreateCaseModal
         isOpen={isCreateModalOpen}
         onClose={() => setIsCreateModalOpen(false)}

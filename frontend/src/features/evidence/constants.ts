@@ -77,12 +77,19 @@ export const EVIDENCE_CAPACITY_NOTE =
 export const EVIDENCE_ACCEPTED_FORMATS_SUMMARY =
   'EVTX, logs texte, ruches de registre, Prefetch, images RAM'
 
-/**
- * Constantes de scrutation selon ADR-0008 (Option A : Retry-After: 3, cadence 3 à 5 secondes).
- */
-export const ADR0008_POLLING_DEFAULT_INTERVAL_SECONDS = 3
-export const ADR0008_POLLING_DEFAULT_INTERVAL_MS = 3000
-export const ADR0008_POLLING_MAX_BACKOFF_MS = 15000
+import {
+  ADR0008_POLLING_DEFAULT_INTERVAL_MS,
+  ADR0008_POLLING_DEFAULT_INTERVAL_SECONDS,
+  ADR0008_POLLING_MAX_BACKOFF_MS,
+  DP05_MAX_CONSECUTIVE_NETWORK_ERRORS,
+} from '../../api/polling'
+
+export {
+  ADR0008_POLLING_DEFAULT_INTERVAL_MS,
+  ADR0008_POLLING_DEFAULT_INTERVAL_SECONDS,
+  ADR0008_POLLING_MAX_BACKOFF_MS,
+  DP05_MAX_CONSECUTIVE_NETWORK_ERRORS,
+}
 
 /**
  * Décision DP-05 : arrêt de l'interrogation en cas de coupure prolongée avec bouton « Réessayer la connexion ».
@@ -92,8 +99,6 @@ export const ADR0008_POLLING_MAX_BACKOFF_MS = 15000
  * mais la valeur n'est plus présentée comme acquise.
  */
 export const DP05_NETWORK_CUTOFF_NOTE = 'Seuil de coupure réseau prolongée : à décider (DP-05)'
-/** Valeur technique de repli : seuil « à décider » (DP-05, docs/frontend/15-decisions-ouvertes.md). */
-export const DP05_MAX_CONSECUTIVE_NETWORK_ERRORS = 3
 
 /**
  * Décision DP-04 : troncature volumétrique des artefacts et observations.
