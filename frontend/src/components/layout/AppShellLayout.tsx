@@ -14,15 +14,7 @@ import { IRIX_LOGO_ASSETS } from '../../assets/logos'
 import { performLogout } from '../../api/auth-session'
 import { useSessionUser } from '../../features/auth/hooks/useSessionUser'
 import { cn } from '../../lib/cn'
-import {
-  Badge,
-  Button,
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '../ui'
+import { Badge, Button, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui'
 import { OrganizationProvider } from './OrganizationContext'
 import { useActiveOrganization } from './organization-context'
 
@@ -123,9 +115,17 @@ function AppShellInner({ children, initialCollapsed = false }: AppShellLayoutPro
               data-testid="sidebar-collapse-toggle"
             >
               {isCollapsed ? (
-                <PanelLeftOpen className="h-4 w-4 text-secondary" strokeWidth={1.5} aria-hidden="true" />
+                <PanelLeftOpen
+                  className="h-4 w-4 text-secondary"
+                  strokeWidth={1.5}
+                  aria-hidden="true"
+                />
               ) : (
-                <PanelLeftClose className="h-4 w-4 text-secondary" strokeWidth={1.5} aria-hidden="true" />
+                <PanelLeftClose
+                  className="h-4 w-4 text-secondary"
+                  strokeWidth={1.5}
+                  aria-hidden="true"
+                />
               )}
             </Button>
           </div>
@@ -186,7 +186,10 @@ function AppShellInner({ children, initialCollapsed = false }: AppShellLayoutPro
                 </div>
               ) : (
                 <Select value={activeOrgId ?? undefined} onValueChange={setActiveOrgId}>
-                  <SelectTrigger aria-label="Sélectionner l'organisation active" data-testid="org-select-trigger">
+                  <SelectTrigger
+                    aria-label="Sélectionner l'organisation active"
+                    data-testid="org-select-trigger"
+                  >
                     <SelectValue placeholder="Sélectionner une organisation" />
                   </SelectTrigger>
                   <SelectContent>
@@ -214,7 +217,7 @@ function AppShellInner({ children, initialCollapsed = false }: AppShellLayoutPro
                     'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-text focus-visible:ring-offset-2 focus-visible:ring-offset-canvas',
                     isCollapsed && 'justify-center px-2',
                     isCasesActive
-                      ? 'bg-raised text-primary-text'
+                      ? 'border-l-2 border-primary-text bg-canvas text-primary-text'
                       : 'text-secondary hover:bg-raised hover:text-primary',
                   )}
                   data-testid="global-nav-cases"
@@ -232,13 +235,23 @@ function AppShellInner({ children, initialCollapsed = false }: AppShellLayoutPro
           {!isCollapsed && (
             <div className="flex items-center justify-between gap-2 rounded-md bg-canvas px-2.5 py-2">
               <div className="flex min-w-0 items-center gap-2">
-                <User className="h-4 w-4 shrink-0 text-secondary" strokeWidth={1.5} aria-hidden="true" />
+                <User
+                  className="h-4 w-4 shrink-0 text-secondary"
+                  strokeWidth={1.5}
+                  aria-hidden="true"
+                />
                 <div className="min-w-0">
-                  <p className="truncate text-small font-semibold text-primary" data-testid="sidebar-user-name">
+                  <p
+                    className="truncate text-small font-semibold text-primary"
+                    data-testid="sidebar-user-name"
+                  >
                     {userName}
                   </p>
                   {role && (
-                    <p className="truncate font-mono text-small text-secondary" data-testid="sidebar-user-role">
+                    <p
+                      className="truncate font-mono text-small text-secondary"
+                      data-testid="sidebar-user-role"
+                    >
                       {role}
                     </p>
                   )}
@@ -258,9 +271,7 @@ function AppShellInner({ children, initialCollapsed = false }: AppShellLayoutPro
             data-testid="logout-button"
           >
             <LogOut className="h-4 w-4 shrink-0" strokeWidth={1.5} aria-hidden="true" />
-            {!isCollapsed && (
-              <span>{isLoggingOut ? 'Déconnexion...' : 'Se déconnecter'}</span>
-            )}
+            {!isCollapsed && <span>{isLoggingOut ? 'Déconnexion...' : 'Se déconnecter'}</span>}
           </Button>
         </div>
       </aside>
@@ -273,7 +284,10 @@ function AppShellInner({ children, initialCollapsed = false }: AppShellLayoutPro
           className="flex h-14 min-h-[56px] max-h-[56px] w-full items-center justify-between gap-4 border-b border-subtle bg-surface px-4 sm:px-6"
         >
           <div className="flex min-w-0 items-center gap-3">
-            <span className="truncate text-body font-semibold text-primary" data-testid="header-org">
+            <span
+              className="truncate text-body font-semibold text-primary"
+              data-testid="header-org"
+            >
               {orgDisplayName}
             </span>
           </div>

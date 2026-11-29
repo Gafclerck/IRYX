@@ -38,16 +38,13 @@ export interface CaseListResponse {
 }
 
 export type CaseSortOption =
-  | 'updated_desc'
-  | 'created_desc'
-  | 'created_asc'
-  | 'title_asc'
-  | 'evidence_desc'
+  'updated_desc' | 'created_desc' | 'created_asc' | 'title_asc' | 'evidence_desc'
 
 /**
  * Paramètres de requête transmis pour la pagination et la recherche côté serveur.
  */
 export interface GetCasesParams {
+  orgId?: string | null
   page?: number
   limit?: number
   offset?: number

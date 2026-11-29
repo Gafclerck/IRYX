@@ -15,7 +15,8 @@ import {
   ScrollText,
   UserCheck,
 } from 'lucide-react'
-import { apiClient } from '../../api/client'
+import { getCurrentUser } from '../../api/auth'
+import { getLatestCaseInvestigationRun } from '../../api/investigations'
 import type { components } from '../../api/schema'
 import { queryKeys } from '../../app/queryKeys'
 import { useSessionUser } from '../../features/auth/hooks/useSessionUser'
@@ -25,6 +26,7 @@ import { cn } from '../../lib/cn'
 import { Button, Card, CardContent, toast } from '../ui'
 import { ErrorState, ForbiddenState, LoadingSkeleton } from '../feedback'
 import { CaseShellContext, type CaseShellContextValue } from './case-shell-context'
+import { useActiveOrganization } from './organization-context'
 
 type InvestigationRunOut = components['schemas']['InvestigationRunOut']
 
@@ -48,6 +50,7 @@ export function CaseShellLayout({ children }: CaseShellLayoutProps) {
   const location = useLocation()
   const navigate = useNavigate()
   const sessionUser = useSessionUser()
+  const { activeOrgRole } = useActiveOrganization()
   const [copiedId, setCopiedId] = useState(false)
   const forbiddenToastedRef = useRef<string | null>(null)
 
@@ -70,52 +73,41 @@ export function CaseShellLayout({ children }: CaseShellLayoutProps) {
 
   // Récupération légère du run actif pour refléter l'avancement dynamique dans la sidebar
   const runsQuery = useQuery<InvestigationRunOut | null>({
-    queryKey: queryKeys.run.list(safeCaseId),
+    queryKey: queryKeys.run.latest(safeCaseId),
     enabled: Boolean(safeCaseId && caseData && !isForbidden && !isNotFound),
     retry: false,
-    queryFn: async () => {
-      const { data, response } = await apiClient.GET('/api/v1/cases/{case_id}/investigations', {
-        params: { path: { case_id: safeCaseId } },
-      })
-      if (!response.ok || !data) return null
-      const items = (data as { items?: InvestigationRunOut[] }).items ?? []
-      return (
-        [...items].sort((a, b) => String(b.started_at).localeCompare(String(a.started_at)))[0] ??
-        null
-      )
-    },
+    queryFn: () => getLatestCaseInvestigationRun(safeCaseId),
   })
 
   const latestRun = runsQuery.data ?? null
 
   const meQuery = useQuery<string | null>({
-    queryKey: ['auth', 'me', 'email'],
+    queryKey: queryKeys.organizations.me(),
     enabled: Boolean(
       safeCaseId && !sessionUser?.userName && caseData && !isForbidden && !isNotFound,
     ),
     retry: false,
     queryFn: async () => {
-      const { data, response } = await apiClient.GET('/api/v1/auth/me')
-      if (!response.ok || !data?.email) return null
-      return data.email
+      const me = await getCurrentUser()
+      return me?.email ?? null
     },
   })
 
   const effectiveUserName = sessionUser?.userName ?? meQuery.data ?? undefined
+  const effectiveRole = (sessionUser?.role ?? activeOrgRole)?.toLowerCase()
 
   const isReadOnly = useMemo(() => {
-    const roleLower = sessionUser?.role?.toLowerCase()
-    if (roleLower === 'viewer') return true
+    if (effectiveRole === 'viewer') return true
     if (!caseData?.members || !effectiveUserName) return false
     return caseData.members.some(
       (m) =>
-        (m.email === effectiveUserName || m.name === effectiveUserName) && m.role === 'viewer',
+        (m.email === effectiveUserName || m.name === effectiveUserName) &&
+        m.role.toLowerCase() === 'viewer',
     )
-  }, [caseData?.members, effectiveUserName, sessionUser?.role])
+  }, [caseData?.members, effectiveRole, effectiveUserName])
 
   const canViewAuditTrail = useMemo(() => {
-    const roleLower = sessionUser?.role?.toLowerCase()
-    if (roleLower === 'admin' || roleLower === 'investigator') return true
+    if (effectiveRole === 'admin' || effectiveRole === 'investigator') return true
     if (!caseData?.members || !effectiveUserName) return false
     return caseData.members.some((m) => {
       const memberRole = m.role.toLowerCase()
@@ -124,7 +116,7 @@ export function CaseShellLayout({ children }: CaseShellLayoutProps) {
         (memberRole === 'admin' || memberRole === 'investigator')
       )
     })
-  }, [caseData?.members, effectiveUserName, sessionUser?.role])
+  }, [caseData?.members, effectiveRole, effectiveUserName])
 
   const handleCopyCaseId = async () => {
     try {
@@ -369,7 +361,11 @@ export function CaseShellLayout({ children }: CaseShellLayoutProps) {
                   className="rounded-sm p-0.5 text-secondary transition-colors duration-fast hover:text-primary-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-text"
                 >
                   {copiedId ? (
-                    <Check className="h-3.5 w-3.5 text-success" strokeWidth={1.5} aria-hidden="true" />
+                    <Check
+                      className="h-3.5 w-3.5 text-success"
+                      strokeWidth={1.5}
+                      aria-hidden="true"
+                    />
                   ) : (
                     <Copy className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
                   )}
@@ -392,7 +388,7 @@ export function CaseShellLayout({ children }: CaseShellLayoutProps) {
                           'flex items-center justify-between gap-2 rounded-md px-3 py-2 text-body font-semibold transition-colors duration-fast',
                           'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-text focus-visible:ring-offset-2 focus-visible:ring-offset-canvas',
                           active
-                            ? 'border-l-2 border-primary-text bg-raised text-primary-text'
+                            ? 'border-l-2 border-primary-text bg-canvas text-primary-text'
                             : 'text-secondary hover:bg-raised hover:text-primary',
                         )}
                       >
@@ -440,9 +436,7 @@ export function CaseShellLayout({ children }: CaseShellLayoutProps) {
           </div>
         </aside>
 
-        <div className="min-w-0 flex-1 overflow-y-auto p-4 md:p-6">
-          {children ?? <Outlet />}
-        </div>
+        <div className="min-w-0 flex-1 overflow-y-auto p-4 md:p-6">{children ?? <Outlet />}</div>
       </div>
     </CaseShellContext.Provider>
   )

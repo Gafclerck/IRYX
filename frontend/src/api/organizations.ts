@@ -3,6 +3,8 @@ import type { components } from './schema'
 
 export type OrganizationItem = components['schemas']['OrganizationResponse']
 export type OrganizationListResponse = components['schemas']['OrganizationListResponse']
+export type OrganizationMemberItem = components['schemas']['MemberOut']
+export type OrganizationMemberListResponse = components['schemas']['MemberListResponse']
 
 export class OrganizationsError extends Error {
   readonly status: number
@@ -51,9 +53,30 @@ export async function getOrganizations(): Promise<OrganizationListResponse> {
     return data
   } catch (err) {
     if (err instanceof OrganizationsError) throw err
-    throw new OrganizationsError(
-      'Erreur réseau : impossible de récupérer les organisations.',
-      0,
-    )
+    throw new OrganizationsError('Erreur réseau : impossible de récupérer les organisations.', 0)
+  }
+}
+
+/**
+ * Charge la liste paginée des membres d'une organisation pour résoudre le rôle RBAC effectif.
+ * Route réelle OpenAPI : GET /api/v1/organizations/{org_id}/members
+ */
+export async function getOrganizationMembers(
+  orgId: string,
+): Promise<OrganizationMemberListResponse | null> {
+  try {
+    const { data, response } = await apiClient.GET('/api/v1/organizations/{org_id}/members', {
+      params: {
+        path: { org_id: orgId },
+        query: {
+          limit: 100,
+          offset: 0,
+        },
+      },
+    })
+    if (!response.ok || !data) return null
+    return data
+  } catch {
+    return null
   }
 }

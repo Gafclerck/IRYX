@@ -5,6 +5,7 @@ export interface OrganizationContextValue {
   readonly organizations: readonly OrganizationItem[]
   readonly activeOrganization: OrganizationItem | null
   readonly activeOrgId: string | null
+  readonly activeOrgRole: string | null
   readonly setActiveOrgId: (orgId: string) => void
   readonly isLoading: boolean
   readonly isError: boolean
@@ -22,6 +23,7 @@ export function useActiveOrganization(): OrganizationContextValue {
       organizations: [],
       activeOrganization: null,
       activeOrgId: null,
+      activeOrgRole: null,
       setActiveOrgId: () => {},
       isLoading: false,
       isError: false,

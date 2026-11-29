@@ -32,7 +32,8 @@ export function useLaunchInvestigation({
   const mutation = useMutation<LaunchInvestigationResponse, EvidenceApiError | Error, void>({
     mutationFn: () => launchInvestigation(caseId),
     onSuccess: (run) => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.plan.byCase(caseId) })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.plan.byCase(caseId) })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.run.byCase(caseId) })
       onSuccess?.(run)
     },
   })

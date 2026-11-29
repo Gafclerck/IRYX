@@ -1,5 +1,9 @@
+import { apiClient } from './client'
 import type { LoginRequest, TokenResponse, LogoutResponse, ErrorResponse } from './auth-types'
+import type { components } from './schema'
 import { setAccessToken, clearAccessToken, setSessionUser } from './auth-memory'
+
+export type CurrentUserResponse = components['schemas']['UserResponse']
 
 /**
  * Erreur spécifique liée à l'authentification.
@@ -130,5 +134,19 @@ export async function logoutApi(): Promise<LogoutResponse> {
   } catch {
     clearAccessToken()
     return { message: 'Déconnexion effectuée.' }
+  }
+}
+
+/**
+ * Récupère l'identité de l'utilisateur authentifié courant.
+ * Route réelle OpenAPI : GET /api/v1/auth/me
+ */
+export async function getCurrentUser(): Promise<CurrentUserResponse | null> {
+  try {
+    const { data, response } = await apiClient.GET('/api/v1/auth/me')
+    if (!response.ok || !data) return null
+    return data
+  } catch {
+    return null
   }
 }

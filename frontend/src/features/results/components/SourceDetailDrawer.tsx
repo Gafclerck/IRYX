@@ -1,10 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Check, Copy, Download, FileText, FolderX, X } from 'lucide-react'
-import {
-  ErrorState,
-  ForbiddenState,
-  LoadingSkeleton,
-} from '../../../components/feedback/StateView'
+import { ErrorState, ForbiddenState, LoadingSkeleton } from '../../../components/feedback/StateView'
 import { Button } from '../../../components/ui/Button'
 import {
   Sheet,
@@ -23,7 +19,7 @@ import {
   SOURCE_UNAVAILABLE_MESSAGE,
 } from '../constants'
 import { useSourceDetail } from '../hooks/useSourceDetail'
-import { buildSourceDownloadUrl } from '../services/sourcePanelService'
+import { downloadObservationSource } from '../services/sourcePanelService'
 import type { TimelineEntry } from '../types'
 import { buildSourceExcerpt, readSourceProof, readSourceStatus } from '../utils/sourcePanel'
 
@@ -47,6 +43,8 @@ export function SourceDetailDrawer({
 }: SourceDetailDrawerProps) {
   const [copiedExcerpt, setCopiedExcerpt] = useState(false)
   const [copiedProof, setCopiedProof] = useState(false)
+  const [isDownloadingFull, setIsDownloadingFull] = useState(false)
+  const [downloadError, setDownloadError] = useState<string | null>(null)
   const closeButtonRef = useRef<HTMLButtonElement>(null)
 
   const observationId = entry?.id
@@ -60,6 +58,7 @@ export function SourceDetailDrawer({
   useEffect(() => {
     setCopiedExcerpt(false)
     setCopiedProof(false)
+    setDownloadError(null)
   }, [observationId])
 
   if (!isOpen || !entry) return null
@@ -68,6 +67,33 @@ export function SourceDetailDrawer({
   const proof = observation ? readSourceProof(observation) : null
   const status = observation ? readSourceStatus(observation) : null
   const actionsDisabled = Boolean(status?.isUnknown)
+
+  const handleDownloadFull = async () => {
+    if (actionsDisabled || !observation || isDownloadingFull) return
+    setIsDownloadingFull(true)
+    setDownloadError(null)
+    try {
+      const blob = await downloadObservationSource(caseId, observation.id)
+      const url = URL.createObjectURL(blob)
+      const link = document.createElement('a')
+      try {
+        link.href = url
+        link.download = `${observation.id}.txt`
+        link.rel = 'noopener'
+        document.body.appendChild(link)
+        link.click()
+      } finally {
+        link.remove()
+        URL.revokeObjectURL(url)
+      }
+    } catch (err) {
+      setDownloadError(
+        err instanceof Error ? err.message : "Impossible de télécharger l'extrait complet.",
+      )
+    } finally {
+      setIsDownloadingFull(false)
+    }
+  }
 
   const copyToClipboard = async (value: string, which: 'excerpt' | 'proof') => {
     if (actionsDisabled || !value || !navigator.clipboard) return
@@ -156,7 +182,11 @@ export function SourceDetailDrawer({
               className="space-y-3 rounded-lg border border-subtle bg-canvas p-5 text-center"
               data-testid="source-drawer-not-found"
             >
-              <FolderX className="mx-auto h-8 w-8 text-secondary" strokeWidth={1.5} aria-hidden="true" />
+              <FolderX
+                className="mx-auto h-8 w-8 text-secondary"
+                strokeWidth={1.5}
+                aria-hidden="true"
+              />
               <p className="text-body text-secondary">{SOURCE_NOT_FOUND_MESSAGE}</p>
             </div>
           )}
@@ -193,7 +223,10 @@ export function SourceDetailDrawer({
                 <dl className="space-y-3 rounded-lg border border-subtle bg-canvas p-4 text-small">
                   <div className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2">
                     <dt className="font-semibold text-secondary">Fichier source</dt>
-                    <dd className="break-all font-mono text-mono text-primary" data-testid="source-file-name">
+                    <dd
+                      className="break-all font-mono text-mono text-primary"
+                      data-testid="source-file-name"
+                    >
                       {entry.fileNameLabel}
                     </dd>
                     <dt className="font-semibold text-secondary">Identifiant d’événement</dt>
@@ -204,7 +237,10 @@ export function SourceDetailDrawer({
                       {entry.eventIdLabel}
                     </dd>
                     <dt className="font-semibold text-secondary">Ligne / offset interne</dt>
-                    <dd className="break-all font-mono text-mono text-primary" data-testid="source-line">
+                    <dd
+                      className="break-all font-mono text-mono text-primary"
+                      data-testid="source-line"
+                    >
                       {entry.lineLabel}
                     </dd>
                     <dt className="font-semibold text-secondary">Empreinte de preuve</dt>
@@ -237,7 +273,11 @@ export function SourceDetailDrawer({
                         data-testid="source-copy-excerpt"
                       >
                         {copiedExcerpt ? (
-                          <Check className="h-3.5 w-3.5 text-success" strokeWidth={1.5} aria-hidden="true" />
+                          <Check
+                            className="h-3.5 w-3.5 text-success"
+                            strokeWidth={1.5}
+                            aria-hidden="true"
+                          />
                         ) : (
                           <Copy className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
                         )}
@@ -258,7 +298,11 @@ export function SourceDetailDrawer({
                         data-testid="source-copy-proof"
                       >
                         {copiedProof ? (
-                          <Check className="h-3.5 w-3.5 text-success" strokeWidth={1.5} aria-hidden="true" />
+                          <Check
+                            className="h-3.5 w-3.5 text-success"
+                            strokeWidth={1.5}
+                            aria-hidden="true"
+                          />
                         ) : (
                           <Copy className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
                         )}
@@ -288,28 +332,36 @@ export function SourceDetailDrawer({
 
                   {excerpt.isTruncated && (
                     <div
-                      className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-warning/60 bg-canvas p-3 text-small text-primary"
+                      className="space-y-2 rounded-md border border-warning/60 bg-canvas p-3 text-small text-primary"
                       role="status"
                       data-testid="source-truncation-banner"
                     >
-                      <span className="text-warning" data-testid="source-truncation-message">
-                        {SOURCE_TRUNCATION_MESSAGE}
-                      </span>
-                      <a
-                        href={buildSourceDownloadUrl(caseId, observation.id)}
-                        download
-                        aria-disabled={actionsDisabled}
-                        className={`inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-small font-semibold transition-colors duration-fast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-text ${
-                          actionsDisabled
-                            ? 'pointer-events-none border-subtle bg-surface text-secondary opacity-50'
-                            : 'border-primary-fill bg-primary-fill text-on-primary hover:bg-primary-fill-hover'
-                        }`}
-                        data-testid="source-download-full"
-                        title={actionsDisabled ? 'Action désactivée : état inconnu' : undefined}
-                      >
-                        <Download className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
-                        <span>Télécharger l'extrait complet</span>
-                      </a>
+                      <div className="flex flex-wrap items-center justify-between gap-3">
+                        <span className="text-warning" data-testid="source-truncation-message">
+                          {SOURCE_TRUNCATION_MESSAGE}
+                        </span>
+                        <Button
+                          type="button"
+                          variant="primary"
+                          size="sm"
+                          disabled={actionsDisabled || isDownloadingFull}
+                          onClick={() => void handleDownloadFull()}
+                          data-testid="source-download-full"
+                          title={actionsDisabled ? 'Action désactivée : état inconnu' : undefined}
+                        >
+                          <Download className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
+                          <span>
+                            {isDownloadingFull
+                              ? 'Téléchargement...'
+                              : "Télécharger l'extrait complet"}
+                          </span>
+                        </Button>
+                      </div>
+                      {downloadError && (
+                        <p className="text-small text-primary" role="alert">
+                          {downloadError}
+                        </p>
+                      )}
                     </div>
                   )}
                 </div>

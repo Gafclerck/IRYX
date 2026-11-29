@@ -1,6 +1,7 @@
 import { DEFAULT_PAGE_SIZE, type CaseSortOption, type CaseStatus } from '../api/cases-types'
 
 export interface CaseListKeyParams {
+  readonly orgId?: string | null
   readonly page?: number
   readonly limit?: number
   readonly search?: string
@@ -42,6 +43,7 @@ export const queryKeys = {
   organizations: {
     all: ['organizations'] as const,
     list: () => ['organizations', 'list'] as const,
+    me: () => ['organizations', 'me'] as const,
     detail: (orgId: string) => ['organizations', 'detail', orgId] as const,
     members: (orgId: string) => ['organizations', 'members', orgId] as const,
   },
@@ -53,6 +55,7 @@ export const queryKeys = {
         'cases',
         'list',
         {
+          ...(params.orgId ? { orgId: params.orgId } : {}),
           page: params.page && params.page > 0 ? params.page : 1,
           limit: params.limit ?? DEFAULT_PAGE_SIZE,
           search: (params.search ?? '').trim(),
@@ -80,17 +83,22 @@ export const queryKeys = {
       ['evidence', caseId, 'detail', evidenceId] as const,
     ingestionStatus: (caseId: string, evidenceId: string) =>
       ['evidence', caseId, 'ingestion-status', evidenceId] as const,
+    ingestionPoll: (caseId: string, pendingIds: readonly string[]) =>
+      ['evidence', caseId, 'ingestion-poll', pendingIds] as const,
   },
   plan: {
     all: ['plan'] as const,
     byCase: (caseId: string) => ['plan', caseId] as const,
     runs: (caseId: string) => ['plan', caseId, 'runs'] as const,
+    active: (caseId: string) => ['plan', caseId, 'active-plan'] as const,
     detail: (caseId: string, runId: string) => ['plan', caseId, 'detail', runId] as const,
   },
   run: {
     all: ['run'] as const,
     byCase: (caseId: string) => ['run', caseId] as const,
     list: (caseId: string) => ['run', caseId, 'list'] as const,
+    latest: (caseId: string) => ['run', caseId, 'latest'] as const,
+    supervision: (caseId: string) => ['run', caseId, 'supervision'] as const,
     detail: (caseId: string, runId: string) => ['run', caseId, 'detail', runId] as const,
   },
   results: {
@@ -121,6 +129,8 @@ export const queryKeys = {
     byCase: (caseId: string) => ['report', caseId] as const,
     current: (caseId: string) => ['report', caseId, 'current'] as const,
     list: (caseId: string) => ['report', caseId, 'list'] as const,
+    filteredList: (caseId: string, format: string) =>
+      ['report', caseId, 'list', { format }] as const,
     task: (caseId: string, taskId: string) => ['report', caseId, 'task', taskId] as const,
   },
   audit: {

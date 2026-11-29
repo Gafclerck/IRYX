@@ -1,9 +1,10 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { FolderPlus } from 'lucide-react'
 import { useCases } from '../features/cases/hooks/useCases'
 import { useDebounce } from '../features/cases/hooks/useDebounce'
 import { useSessionUser } from '../features/auth/hooks/useSessionUser'
+import { useActiveOrganization } from '../components/layout/organization-context'
 import {
   SEARCH_DEBOUNCE_DELAY_MS,
   DEFAULT_PAGE_SIZE,
@@ -34,7 +35,10 @@ import {
 } from '../features/cases/components'
 import { cn } from '../lib/cn'
 
-const STATUS_FILTERS: ReadonlyArray<{ readonly value: CaseStatus | 'all'; readonly label: string }> = [
+const STATUS_FILTERS: ReadonlyArray<{
+  readonly value: CaseStatus | 'all'
+  readonly label: string
+}> = [
   { value: 'all', label: 'Tous' },
   { value: 'open', label: 'Ouvert' },
   { value: 'in_progress', label: 'En cours' },
@@ -53,11 +57,20 @@ const SORT_OPTIONS: ReadonlyArray<{ readonly value: CaseSortOption; readonly lab
 export function CasesPage() {
   const navigate = useNavigate()
   const sessionUser = useSessionUser()
+  const { activeOrgId, activeOrgRole } = useActiveOrganization()
   const [searchInput, setSearchInput] = useState('')
   const [statusFilter, setStatusFilter] = useState<CaseStatus | 'all'>('all')
   const [sortOption, setSortOption] = useState<CaseSortOption>('updated_desc')
   const [page, setPage] = useState(1)
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false)
+  const prevOrgIdRef = useRef(activeOrgId)
+
+  useEffect(() => {
+    if (prevOrgIdRef.current !== activeOrgId) {
+      prevOrgIdRef.current = activeOrgId
+      setPage(1)
+    }
+  }, [activeOrgId])
 
   const debouncedSearch = useDebounce(searchInput, SEARCH_DEBOUNCE_DELAY_MS)
 
@@ -84,6 +97,7 @@ export function CasesPage() {
   }
 
   const { data, isLoading, isError, error, refetch, isFetching } = useCases({
+    orgId: activeOrgId,
     page,
     limit: DEFAULT_PAGE_SIZE,
     search: debouncedSearch,
@@ -92,7 +106,7 @@ export function CasesPage() {
   })
 
   const isForbidden = error?.status === 403
-  const isReadOnly = sessionUser?.role?.toLowerCase() === 'viewer'
+  const isReadOnly = (sessionUser?.role ?? activeOrgRole)?.toLowerCase() === 'viewer'
   const canCreate = !isForbidden && !isReadOnly
 
   const kpis = useMemo(() => {
@@ -120,7 +134,10 @@ export function CasesPage() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-7xl space-y-6 px-4 py-6 sm:px-6 lg:px-8" data-testid="cases-page">
+    <div
+      className="mx-auto w-full max-w-7xl space-y-6 px-4 py-6 sm:px-6 lg:px-8"
+      data-testid="cases-page"
+    >
       {/* En-tête de section et action principale */}
       <div className="flex flex-col gap-4 border-b border-subtle pb-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
@@ -175,10 +192,7 @@ export function CasesPage() {
               <p className="text-small font-semibold uppercase tracking-wider text-secondary">
                 En cours (page)
               </p>
-              <p
-                className="mt-1 font-mono text-display text-primary"
-                data-testid="kpi-in-progress"
-              >
+              <p className="mt-1 font-mono text-display text-primary" data-testid="kpi-in-progress">
                 {kpis.inProgressCount}
               </p>
             </CardContent>
@@ -201,7 +215,11 @@ export function CasesPage() {
 
       {/* Barre d'outils : recherche, filtres par statut et tri */}
       <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-        <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filtrer par statut">
+        <div
+          className="flex flex-wrap items-center gap-1.5"
+          role="group"
+          aria-label="Filtrer par statut"
+        >
           {STATUS_FILTERS.map((filter) => {
             const active = statusFilter === filter.value
             return (
@@ -216,7 +234,7 @@ export function CasesPage() {
                   'rounded-md border px-3 py-1.5 text-small font-semibold transition-colors duration-fast',
                   'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-text focus-visible:ring-offset-2 focus-visible:ring-offset-canvas',
                   active
-                    ? 'border-primary-text bg-raised text-primary-text'
+                    ? 'border-primary-text bg-canvas text-primary-text'
                     : 'border-subtle bg-surface text-secondary hover:bg-raised hover:text-primary',
                 )}
               >

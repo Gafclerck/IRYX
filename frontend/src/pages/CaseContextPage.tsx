@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query'
 import { AlertTriangle, CheckCircle2, X } from 'lucide-react'
 import type { UpdateCasePayload, CaseStatus } from '../api/cases-types'
 import { CASE_STATUS_UPPERCASE_LABELS } from '../api/cases-types'
-import { apiClient } from '../api/client'
+import { getLatestCaseInvestigationRun } from '../api/investigations'
 import type { components } from '../api/schema'
 import { queryKeys } from '../app/queryKeys'
 import { useCaseShellContext } from '../components/layout/case-shell-context'
@@ -36,20 +36,10 @@ export function CaseContextPage() {
   const caseData = shell?.caseData ?? standaloneDetail.data
 
   const latestRunQuery = useQuery<InvestigationRunOut | null>({
-    queryKey: queryKeys.run.list(safeCaseId),
+    queryKey: queryKeys.run.latest(safeCaseId),
     enabled: Boolean(safeCaseId && caseData),
     retry: false,
-    queryFn: async () => {
-      const { data, response } = await apiClient.GET('/api/v1/cases/{case_id}/investigations', {
-        params: { path: { case_id: safeCaseId } },
-      })
-      if (!response.ok || !data) return null
-      const items = (data as { items?: InvestigationRunOut[] }).items ?? []
-      return (
-        [...items].sort((a, b) => String(b.started_at).localeCompare(String(a.started_at)))[0] ??
-        null
-      )
-    },
+    queryFn: () => getLatestCaseInvestigationRun(safeCaseId),
   })
 
   const {
@@ -67,12 +57,12 @@ export function CaseContextPage() {
     (sessionUser?.role === 'viewer' ||
       Boolean(
         caseData?.members &&
-          sessionUser?.userName &&
-          caseData.members.some(
-            (m) =>
-              (m.email === sessionUser.userName || m.name === sessionUser.userName) &&
-              m.role === 'viewer',
-          ),
+        sessionUser?.userName &&
+        caseData.members.some(
+          (m) =>
+            (m.email === sessionUser.userName || m.name === sessionUser.userName) &&
+            m.role === 'viewer',
+        ),
       ))
 
   const handleSave = async (payload: UpdateCasePayload) => {
@@ -145,7 +135,11 @@ export function CaseContextPage() {
           data-testid="case-update-success-notification"
         >
           <div className="flex items-center gap-2">
-            <CheckCircle2 className="h-5 w-5 shrink-0 text-success" strokeWidth={1.5} aria-hidden="true" />
+            <CheckCircle2
+              className="h-5 w-5 shrink-0 text-success"
+              strokeWidth={1.5}
+              aria-hidden="true"
+            />
             <span>{successNotification}</span>
           </div>
           <button
@@ -167,7 +161,11 @@ export function CaseContextPage() {
           data-testid="case-status-error-notification"
         >
           <div className="flex items-center gap-2">
-            <AlertTriangle className="h-4 w-4 shrink-0 text-critical" strokeWidth={1.5} aria-hidden="true" />
+            <AlertTriangle
+              className="h-4 w-4 shrink-0 text-critical"
+              strokeWidth={1.5}
+              aria-hidden="true"
+            />
             <span>{statusErrorNotification}</span>
           </div>
           <button
