@@ -72,14 +72,27 @@ describe('LandingPage publique IRYX', () => {
     expect(screen.getByText(/observations extraites et normalisées/i)).toBeInTheDocument()
   })
 
-  it('bascule les offres entre facturation mensuelle et annuelle', async () => {
+  it('bascule les offres entre facturation mensuelle et annuelle et précise les offres non encore disponibles', async () => {
     const user = userEvent.setup()
     renderLandingPage()
 
-    expect(screen.getByText('Abonnement Annuel (-20 %)')).toBeInTheDocument()
+    expect(screen.getByText('Abonnement annuel')).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'Mensuel' }))
-    expect(screen.getByText('Abonnement Organisation')).toBeInTheDocument()
+    expect(screen.getByText('Abonnement mensuel')).toBeInTheDocument()
+
+    expect(screen.getByTestId('pricing-tier-pilot')).toHaveTextContent('Disponible')
+    expect(screen.getByTestId('pricing-tier-cloud')).toHaveTextContent('Non encore disponible')
+    expect(screen.getByTestId('pricing-tier-private')).toHaveTextContent('Non encore disponible')
+    expect(screen.getByTestId('complementary-offer-pay-per-case')).toHaveTextContent(
+      'Non encore disponible',
+    )
+    expect(screen.getByTestId('complementary-offer-services')).toHaveTextContent(
+      'Non encore disponible',
+    )
+    expect(screen.getByTestId('complementary-offer-api-integrations')).toHaveTextContent(
+      'Non encore disponible',
+    )
   })
 
   it('ouvre et valide la modale de demande de démonstration', async () => {

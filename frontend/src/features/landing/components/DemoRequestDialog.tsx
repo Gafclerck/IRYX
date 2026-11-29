@@ -164,7 +164,7 @@ export function DemoRequestDialog({ open, onOpenChange }: DemoRequestDialogProps
                 rows={3}
                 value={context}
                 onChange={(e) => setContext(e.target.value)}
-                placeholder="Ex. Cloud managé, déploiement Docker On-Premise, analyse EVTX / Volatility 3..."
+                placeholder="Ex. Pilote IRYX Cloud, intérêt IRYX Private On-Premise, analyse EVTX / Volatility 3..."
               />
             </div>
 

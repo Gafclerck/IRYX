@@ -67,6 +67,9 @@ export interface PricingTierItem {
   readonly name: string
   readonly audience: string
   readonly deployment: string
+  readonly availabilityLabel: string
+  readonly availabilityVariant: 'success' | 'warning'
+  readonly isAvailable: boolean
   readonly monthlyLabel: string
   readonly annualLabel: string
   readonly priceNote: string
@@ -74,6 +77,19 @@ export interface PricingTierItem {
   readonly features: readonly string[]
   readonly ctaLabel: string
   readonly ctaAction: 'register' | 'demo'
+}
+
+export interface BusinessModelSummaryItem {
+  readonly id: string
+  readonly title: string
+  readonly description: string
+}
+
+export interface ComplementaryOfferItem {
+  readonly id: string
+  readonly name: string
+  readonly availabilityLabel: string
+  readonly description: string
 }
 
 export interface RoadmapHorizonItem {
@@ -468,61 +484,106 @@ export const SECURITY_PILLARS: readonly SecurityPillarItem[] = [
   },
 ]
 
+export const BUSINESS_MODEL_SUMMARIES: readonly BusinessModelSummaryItem[] = [
+  {
+    id: 'open-core-cloud',
+    title: 'Édition Open Core : Cloud & Private',
+    description:
+      'Un socle open source exploitable (IRYX Core) complété par des modules avancés (IRYX Professional), proposé en SaaS managé avec quotas stockage/traitement distincts ou en licence dédiée chez le client.',
+  },
+  {
+    id: 'services-expertise',
+    title: 'Services professionnels & Expertise',
+    description:
+      'En complément du logiciel, IRYX Services accompagnera vos équipes pour le déploiement, l’intégration, la formation SOC/CSIRT et la conduite d’investigations numériques encadrées.',
+  },
+]
+
 export const PRICING_TIERS: readonly PricingTierItem[] = [
   {
-    id: 'discovery',
-    name: 'Analyste & Découverte',
-    audience: 'Pour découvrir IRYX et évaluer le workflow sur vos premiers dossiers.',
-    deployment: 'Cloud managé',
-    monthlyLabel: 'Accès évaluation',
-    annualLabel: 'Accès évaluation',
-    priceNote: 'Démarrage rapide sans engagement',
-    features: [
-      '1 espace personnel ou organisation pilote',
-      'Ingestion SHA-256 et stockage lecture seule',
-      'Parseurs Logs, EVTX, Registre et Prefetch',
-      'Workflow guidé avec portes H1, H2 et H3',
-      'Export de rapports Markdown et JSON',
-    ],
-    ctaLabel: 'Tester gratuitement',
-    ctaAction: 'register',
-  },
-  {
-    id: 'organization',
-    name: 'Organisation & SOC',
-    audience: 'Pour les équipes SOC, fintechs, banques et cellules de réponse à incident.',
-    deployment: 'Cloud managé ou Docker dédié',
-    monthlyLabel: 'Abonnement Organisation',
-    annualLabel: 'Abonnement Annuel (-20 %)',
-    priceNote: 'Tarification adaptée au nombre de sièges et volume de preuves',
+    id: 'pilot',
+    name: 'Évaluation & Pilotes',
+    audience: 'Découvrez IRYX sur données de test ou lors d’un pilote encadré.',
+    deployment: 'Cloud d’évaluation · IRYX Core',
+    availabilityLabel: 'Disponible',
+    availabilityVariant: 'success',
+    isAvailable: true,
+    monthlyLabel: 'Accès pilote gratuit',
+    annualLabel: 'Accès pilote gratuit',
+    priceNote: 'Démarrage immédiat sans engagement',
     highlighted: true,
     features: [
-      'Multi-utilisateurs et rôles RBAC complets',
-      'Analyse mémoire vive Volatility 3 hors ligne',
-      'Orchestration LangGraph et reprise sur incident',
-      'Pseudonymisation Microsoft Presidio intégrée',
-      'Piste d’audit immuable et support prioritaire',
+      'Espace organisation et dossiers isolés (RBAC)',
+      'Ingestion SHA-256 et preuves en lecture seule',
+      'Parseurs EVTX, Registre, Prefetch, Logs et RAM',
+      'Portes humaines H1/H2/H3 et rapports scellés',
     ],
-    ctaLabel: 'Créer une organisation',
+    ctaLabel: 'Tester la plateforme',
     ctaAction: 'register',
   },
   {
-    id: 'enterprise',
-    name: 'Souverain & MSSP',
-    audience: 'Pour les environnements réglementés, CERT nationaux et opérateurs critiques.',
-    deployment: 'On-Premise Air-Gapped',
-    monthlyLabel: 'Licence Sur Devis',
-    annualLabel: 'Licence Annuelle Sur Devis',
-    priceNote: 'Option BYOK (votre propre LLM local ou privé)',
+    id: 'cloud',
+    name: 'IRYX Cloud',
+    audience: 'Pour consultants, petites équipes et organisations en mode SaaS managé.',
+    deployment: 'SaaS managé · Stockage & traitement dissociés',
+    availabilityLabel: 'Non encore disponible',
+    availabilityVariant: 'warning',
+    isAvailable: false,
+    monthlyLabel: 'Abonnement mensuel',
+    annualLabel: 'Abonnement annuel',
+    priceNote: 'Non encore disponible · Tarifs finalisés après pilotes',
     features: [
-      'Déploiement Docker Compose hors ligne sur site',
-      'Multi-organisations pour cabinets MSSP et CERT',
-      'Connecteur LLM privé ou hébergé localement',
-      'Tables de symboles ISF et politiques personnalisées',
-      'Accompagnement déploiement et SLA dédié',
+      'Quotas distincts stockage et traitement (CPU, RAM, IA)',
+      'Estimation du coût avant et après chaque analyse',
+      'Packs complémentaires en cas de dépassement',
+      'Collaboration avancée et reporting IRYX Professional',
     ],
-    ctaLabel: 'Demander une démonstration',
+    ctaLabel: 'Rejoindre la liste pilote',
     ctaAction: 'demo',
+  },
+  {
+    id: 'private',
+    name: 'IRYX Private',
+    audience: 'Pour banques, CERT/CSIRT, administrations et grandes entreprises.',
+    deployment: 'Déploiement On-Premise ou environnement dédié',
+    availabilityLabel: 'Non encore disponible',
+    availabilityVariant: 'warning',
+    isAvailable: false,
+    monthlyLabel: 'Licence annuelle',
+    annualLabel: 'Licence annuelle',
+    priceNote: 'Non encore disponible · Licence, installation et maintenance',
+    features: [
+      'Hébergement souverain dans votre infrastructure',
+      'Installation, paramétrage et tests de recette',
+      'Mises à jour, support et engagements SLA dédiés',
+      'Options haute disponibilité, hors ligne et BYOK',
+    ],
+    ctaLabel: 'Être informé du lancement',
+    ctaAction: 'demo',
+  },
+]
+
+export const COMPLEMENTARY_OFFERS: readonly ComplementaryOfferItem[] = [
+  {
+    id: 'pay-per-case',
+    name: 'Paiement à l’investigation',
+    availabilityLabel: 'Non encore disponible',
+    description:
+      'Crédits prépayés ou forfait ponctuel dans IRYX Cloud pour les besoins occasionnels.',
+  },
+  {
+    id: 'services',
+    name: 'IRYX Services',
+    availabilityLabel: 'Non encore disponible',
+    description:
+      'Déploiement, intégration, formation SOC/CSIRT et missions d’investigation sur devis.',
+  },
+  {
+    id: 'api-integrations',
+    name: 'API & Intégrations',
+    availabilityLabel: 'Non encore disponible',
+    description:
+      'Abonnement API et connecteurs pour intégrer IRYX à vos outils SIEM, SOAR ou internes.',
   },
 ]
 
@@ -531,36 +592,36 @@ export const ROADMAP_HORIZONS: readonly RoadmapHorizonItem[] = [
     phase: 'V1 Actuelle',
     statusLabel: 'Disponible',
     statusVariant: 'success',
-    title: 'Socle d’investigation certifiée',
+    title: 'Socle Core & Pilotes Cloud',
     items: [
       'Gestion multi-organisations, dossiers et RBAC',
-      'Scellement SHA-256 et parseurs EVTX, Registre, Prefetch, Logs',
-      'Analyse RAM Volatility 3 hors ligne avec symboles ISF',
-      'Orchestration LangGraph, Verifier Zéro LLM, Presidio et Audit',
+      'Scellement SHA-256 et parseurs EVTX, Registre, Prefetch, Logs, RAM',
+      'Orchestration LangGraph, Verifier zéro LLM, Presidio et Audit',
+      'Première version Cloud d’évaluation et cadrage Open Core',
     ],
   },
   {
     phase: 'Horizon Court Terme',
-    statusLabel: 'En préparation',
+    statusLabel: 'Non encore disponible',
     statusVariant: 'primary',
-    title: 'Extension de l’arsenal forensique',
+    title: 'Offre Cloud & Arsenal forensique',
     items: [
-      'Extraction de systèmes de fichiers complets via Sleuth Kit (pytsk3)',
-      'Détection par signatures de menaces via moteur YARA (yara-python)',
+      'Ouverture d’IRYX Cloud avec quotas stockage / traitement',
+      'Option Paiement à l’investigation pour besoins ponctuels',
+      'Extraction de systèmes de fichiers (pytsk3) et détection YARA',
       'Extracteur automatique d’indicateurs de compromission (IOC)',
-      'Enrichissement des scénarios de corrélation multi-artefacts',
     ],
   },
   {
     phase: 'Horizon Moyen Terme',
-    statusLabel: 'Vision produit',
+    statusLabel: 'Non encore disponible',
     statusVariant: 'outline',
-    title: 'Poste enquêteur et passage à l’échelle',
+    title: 'IRYX Private, Services & Échelle',
     items: [
-      'Application de bureau dédiée (Tauri) pour interventions hors ligne',
-      'Intégration de moteurs spécialisés (Plaso, Zeek, Suricata)',
-      'Orchestration distribuée Kubernetes / Helm pour très grands volumes',
-      'Isolation physique dédiée par client critique',
+      'Lancement d’IRYX Private On-Premise avec SLA dédié',
+      'Offres IRYX Services (formation, intégration, investigations) et API',
+      'Application de bureau hors ligne (Tauri) et moteurs Plaso, Zeek, Suricata',
+      'Orchestration distribuée Kubernetes / Helm',
     ],
   },
 ]

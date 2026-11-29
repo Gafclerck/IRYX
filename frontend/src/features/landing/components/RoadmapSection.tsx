@@ -18,8 +18,9 @@ export function RoadmapSection() {
             Une trajectoire claire, bâtie sur un socle déjà opérationnel
           </h2>
           <p className="text-body leading-relaxed text-secondary sm:text-base">
-            IRYX s&apos;appuie aujourd&apos;hui sur une architecture modulaire complète et prépare
-            l&apos;intégration de nouveaux moteurs d&apos;extraction et de déploiement distribué.
+            IRYX s&apos;appuie aujourd&apos;hui sur un socle V1 opérationnel et déploie
+            progressivement ses offres Cloud, Private, Services ainsi que de nouveaux moteurs
+            forensiques.
           </p>
         </div>
 

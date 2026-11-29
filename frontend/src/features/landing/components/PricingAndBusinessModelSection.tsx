@@ -1,14 +1,16 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowRight, Check, HardDrive, Layers } from 'lucide-react'
+import { ArrowRight, Briefcase, Check, Clock, Layers } from 'lucide-react'
 import { Badge, Button, Card, CardContent } from '../../../components/ui'
 import { cn } from '../../../lib/cn'
-import { PRICING_TIERS } from '../data/landingData'
+import { BUSINESS_MODEL_SUMMARIES, COMPLEMENTARY_OFFERS, PRICING_TIERS } from '../data/landingData'
 
 export interface PricingAndBusinessModelSectionProps {
   readonly isAuthenticated: boolean
   readonly onOpenDemoModal: () => void
 }
+
+const SUMMARY_ICONS = [Layers, Briefcase] as const
 
 export function PricingAndBusinessModelSection({
   isAuthenticated,
@@ -22,18 +24,19 @@ export function PricingAndBusinessModelSection({
       className="border-b border-subtle bg-canvas py-16 sm:py-20"
       data-testid="landing-pricing-section"
     >
-      <div className="mx-auto max-w-7xl space-y-12 px-4 sm:px-6 lg:px-8">
+      <div className="mx-auto max-w-7xl space-y-10 px-4 sm:px-6 lg:px-8">
         <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
           <div className="max-w-3xl space-y-3">
             <p className="font-mono text-small font-semibold uppercase tracking-widest text-primary-text">
-              Plans &amp; Modèles Économiques
+              Plans &amp; Modèle Économique
             </p>
             <h2 className="font-display text-2xl font-bold tracking-tight text-primary sm:text-display">
-              Des formules adaptées à votre maturité et à vos impératifs de souveraineté
+              Des formules progressives, du pilote Cloud au déploiement souverain
             </h2>
             <p className="text-body leading-relaxed text-secondary sm:text-base">
-              Choisissez entre un démarrage immédiat dans le cloud ou un déploiement souverain sur
-              votre infrastructure interne, avec maîtrise complète des appels LLM.
+              IRYX associe une stratégie Open Core (Cloud managé ou déploiement privé) et des
+              services d&apos;expertise. Démarrez dès maintenant sur l&apos;environnement
+              d&apos;évaluation.
             </p>
           </div>
 
@@ -74,45 +77,26 @@ export function PricingAndBusinessModelSection({
         </div>
 
         <div className="grid gap-5 md:grid-cols-2">
-          <Card className="bg-surface">
-            <CardContent className="flex items-start gap-4 p-5">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-subtle bg-canvas">
-                <Layers
-                  className="h-4 w-4 text-primary-text"
-                  strokeWidth={1.5}
-                  aria-hidden="true"
-                />
-              </div>
-              <div className="space-y-1">
-                <h3 className="font-display text-h3 text-primary">Modèle SaaS Cloud Managé</h3>
-                <p className="text-body text-secondary">
-                  Abonnement par organisation et nombre de sièges. Idéal pour démarrer en quelques
-                  minutes sans gestion d&apos;infrastructure.
-                </p>
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card className="bg-surface">
-            <CardContent className="flex items-start gap-4 p-5">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-subtle bg-canvas">
-                <HardDrive
-                  className="h-4 w-4 text-primary-text"
-                  strokeWidth={1.5}
-                  aria-hidden="true"
-                />
-              </div>
-              <div className="space-y-1">
-                <h3 className="font-display text-h3 text-primary">
-                  Modèle Licence On-Premise &amp; BYOK
-                </h3>
-                <p className="text-body text-secondary">
-                  Licence annuelle Docker Compose en réseau isolé avec option BYOK pour connecter
-                  directement votre propre modèle LLM privé ou local.
-                </p>
-              </div>
-            </CardContent>
-          </Card>
+          {BUSINESS_MODEL_SUMMARIES.map((item, index) => {
+            const Icon = SUMMARY_ICONS[index] ?? Layers
+            return (
+              <Card key={item.id} className="bg-surface">
+                <CardContent className="flex items-start gap-4 p-5">
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-subtle bg-canvas">
+                    <Icon
+                      className="h-4 w-4 text-primary-text"
+                      strokeWidth={1.5}
+                      aria-hidden="true"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <h3 className="font-display text-h3 text-primary">{item.title}</h3>
+                    <p className="text-body text-secondary">{item.description}</p>
+                  </div>
+                </CardContent>
+              </Card>
+            )
+          })}
         </div>
 
         <div className="grid gap-5 lg:grid-cols-3">
@@ -121,6 +105,7 @@ export function PricingAndBusinessModelSection({
             return (
               <Card
                 key={tier.id}
+                data-testid={`pricing-tier-${tier.id}`}
                 className={cn(
                   'flex flex-col justify-between bg-surface',
                   tier.highlighted ? 'border-primary-text' : 'border-subtle',
@@ -128,9 +113,9 @@ export function PricingAndBusinessModelSection({
               >
                 <CardContent className="flex h-full flex-col justify-between gap-6 p-6">
                   <div className="space-y-4">
-                    <div className="flex items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
                       <h3 className="font-display text-h2 text-primary">{tier.name}</h3>
-                      {tier.highlighted && <Badge variant="primary">Recommandé</Badge>}
+                      <Badge variant={tier.availabilityVariant}>{tier.availabilityLabel}</Badge>
                     </div>
 
                     <p className="text-body text-secondary">{tier.audience}</p>
@@ -147,11 +132,19 @@ export function PricingAndBusinessModelSection({
                           key={feature}
                           className="flex items-start gap-2.5 text-body text-primary"
                         >
-                          <Check
-                            className="mt-0.5 h-4 w-4 shrink-0 text-success"
-                            strokeWidth={1.5}
-                            aria-hidden="true"
-                          />
+                          {tier.isAvailable ? (
+                            <Check
+                              className="mt-0.5 h-4 w-4 shrink-0 text-success"
+                              strokeWidth={1.5}
+                              aria-hidden="true"
+                            />
+                          ) : (
+                            <Clock
+                              className="mt-0.5 h-4 w-4 shrink-0 text-warning"
+                              strokeWidth={1.5}
+                              aria-hidden="true"
+                            />
+                          )}
                           <span>{feature}</span>
                         </li>
                       ))}
@@ -185,6 +178,33 @@ export function PricingAndBusinessModelSection({
               </Card>
             )
           })}
+        </div>
+
+        <div className="rounded-lg border border-subtle bg-surface p-5 sm:p-6">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-subtle pb-3">
+            <h3 className="font-display text-h3 text-primary">
+              Options complémentaires &amp; Services
+            </h3>
+            <span className="font-mono text-small text-secondary">
+              Ouverture progressive après la phase pilote
+            </span>
+          </div>
+
+          <div className="grid gap-4 md:grid-cols-3">
+            {COMPLEMENTARY_OFFERS.map((offer) => (
+              <div
+                key={offer.id}
+                data-testid={`complementary-offer-${offer.id}`}
+                className="space-y-2 rounded-md border border-subtle bg-canvas p-4"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-display text-body-strong text-primary">{offer.name}</span>
+                  <Badge variant="warning">{offer.availabilityLabel}</Badge>
+                </div>
+                <p className="text-small leading-relaxed text-secondary">{offer.description}</p>
+              </div>
+            ))}
+          </div>
         </div>
       </div>
     </section>
