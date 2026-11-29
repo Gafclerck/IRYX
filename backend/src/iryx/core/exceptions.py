@@ -164,6 +164,51 @@ class InvalidTokenException(UnauthorizedException):
         )
 
 
+class RateLimitExceededException(IryxException):
+    """Raised when an authentication endpoint rate limit is exceeded (HTTP 429)."""
+
+    def __init__(
+        self,
+        message: str = "Trop de tentatives. Veuillez réessayer dans quelques instants.",
+        code: str = "RATE_LIMIT_EXCEEDED",
+    ) -> None:
+        super().__init__(
+            message=message,
+            code=code,
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+        )
+
+
+class RegistrationDisabledException(ForbiddenException):
+    """Raised when public self-registration is disabled by configuration (HTTP 403)."""
+
+    def __init__(
+        self,
+        message: str = (
+            "La création autonome de compte est désactivée. Contactez un administrateur."
+        ),
+        code: str = "REGISTRATION_DISABLED",
+    ) -> None:
+        super().__init__(
+            message=message,
+            code=code,
+        )
+
+
+class CsrfOriginException(ForbiddenException):
+    """Raised when a cookie-authenticated auth request fails Origin / Sec-Fetch-Site checks."""
+
+    def __init__(
+        self,
+        message: str = "Origine de la requête non autorisée.",
+        code: str = "CSRF_ORIGIN_REJECTED",
+    ) -> None:
+        super().__init__(
+            message=message,
+            code=code,
+        )
+
+
 class UserNotFoundException(NotFoundException):
     """Raised when a requested user entity is not found."""
 

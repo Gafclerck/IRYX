@@ -78,12 +78,14 @@ def test_migration_upgrade_and_downgrade_on_database() -> None:
         expected_columns = {
             "id",
             "email",
+            "full_name",
             "hashed_password",
             "is_active",
             "created_at",
             "updated_at",
         }
         assert expected_columns.issubset(columns.keys())
+        assert "refresh_tokens" in tables
 
         # Verify not null constraints
         assert columns["email"]["nullable"] is False

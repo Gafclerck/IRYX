@@ -12,7 +12,7 @@ from iryx.core.security import create_access_token, decode_access_token
 
 
 def test_create_access_token_default_expiration() -> None:
-    """Verify create_access_token sets iat and exp claims separated by exactly 3600 seconds."""
+    """Verify create_access_token sets iat and exp claims separated by 900 seconds (15 min)."""
     user_id = str(uuid.uuid4())
     email = "analyst@iryx.local"
 
@@ -22,9 +22,11 @@ def test_create_access_token_default_expiration() -> None:
     payload = decode_access_token(token)
     assert payload["sub"] == user_id
     assert payload["email"] == email
+    assert payload["type"] == "access"
+    assert isinstance(payload["jti"], str)
     assert isinstance(payload["iat"], int)
     assert isinstance(payload["exp"], int)
-    assert payload["exp"] - payload["iat"] == 3600
+    assert payload["exp"] - payload["iat"] == 900
 
 
 def test_create_access_token_custom_expiration_delta() -> None:

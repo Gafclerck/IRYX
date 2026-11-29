@@ -1,6 +1,9 @@
 """IRYX Centralized Cryptographic Security Utilities."""
 
+import hashlib
 import logging
+import secrets
+import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -69,10 +72,22 @@ def needs_rehash(hashed_password: str) -> bool:
         return True
 
 
+def generate_refresh_token() -> str:
+    """Generate a high-entropy opaque refresh token suitable for HTTP-only cookies."""
+    return secrets.token_urlsafe(48)
+
+
+def hash_refresh_token(raw_token: str) -> str:
+    """Compute the lowercase SHA-256 hex digest of an opaque refresh token."""
+    if not raw_token or not isinstance(raw_token, str):
+        raise ValueError("Refresh token must be a non-empty string.")
+    return hashlib.sha256(raw_token.strip().encode("utf-8")).hexdigest().lower()
+
+
 def create_access_token(data: dict[str, Any], expires_delta: timedelta | None = None) -> str:
     """Create a signed JWT access token.
 
-    Encodes payload with subject, email, iat and exp claims.
+    Encodes payload with subject, email, type, jti, iat and exp claims.
     Uses configurable algorithm (HS256) and jwt_secret_key via Settings.
     """
     if not isinstance(data, dict):
@@ -81,6 +96,9 @@ def create_access_token(data: dict[str, Any], expires_delta: timedelta | None = 
     settings = get_settings()
     to_encode = data.copy()
     now = datetime.now(UTC)
+
+    to_encode.setdefault("type", "access")
+    to_encode.setdefault("jti", str(uuid.uuid4()))
 
     if "iat" not in to_encode:
         to_encode["iat"] = int(now.timestamp())
@@ -106,7 +124,7 @@ def create_access_token(data: dict[str, Any], expires_delta: timedelta | None = 
 def decode_access_token(token: str) -> dict[str, Any]:
     """Decode and validate a signed JWT access token.
 
-    Verifies the cryptographic signature and token expiration.
+    Verifies the cryptographic signature, token type (if present), and expiration.
     Raises InvalidTokenException if the token is expired, corrupted,
     or has an invalid signature.
     """
@@ -124,7 +142,15 @@ def decode_access_token(token: str) -> dict[str, Any]:
             algorithms=[settings.jwt_algorithm],
             options={"require": ["exp", "sub"]},
         )
+        token_type = payload.get("type")
+        if token_type is not None and token_type != "access":
+            raise InvalidTokenException(
+                message="Jeton d'authentification invalide ou expiré.",
+                code="INVALID_TOKEN",
+            )
         return payload
+    except InvalidTokenException:
+        raise
     except jwt.ExpiredSignatureError as exc:
         logger.warning("JWT token signature has expired: %s", str(exc))
         raise InvalidTokenException(

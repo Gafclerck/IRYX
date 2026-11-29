@@ -1,7 +1,7 @@
 """IRYX Application Configuration via Pydantic Settings."""
 
 from functools import lru_cache
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -26,7 +26,7 @@ class Settings(BaseSettings):
     cors_origins: list[str] = ["http://localhost:3000", "http://localhost:8000"]
     log_level: str = "INFO"
 
-    # Security & Authentication (ADR-0006, Story 1.4)
+    # Security & Authentication (ADR-0006, ADR-0011, Story 1.4+)
     secret_key: str = Field(..., description="Application secret key (mandatory)")
     jwt_secret_key: str = Field(
         "change-me-in-production-use-a-strong-jwt-secret-key",
@@ -34,8 +34,47 @@ class Settings(BaseSettings):
     )
     jwt_algorithm: str = Field("HS256", description="Cryptographic algorithm for JWT signature")
     jwt_access_token_expire_minutes: int = Field(
-        60, gt=0, description="Access token expiration in minutes (60 min = 3600s)"
+        15, gt=0, description="Access token expiration in minutes (15 min = 900s)"
     )
+    jwt_refresh_token_expire_days: int = Field(
+        7, gt=0, description="Stateful refresh token expiration in days (7 days = 604800s)"
+    )
+    refresh_cookie_name: str = Field(
+        "refresh_token", description="HTTP-only cookie name carrying opaque refresh token"
+    )
+    refresh_cookie_path: str = Field(
+        "/api/v1/auth", description="Cookie Path restriction for refresh and logout endpoints"
+    )
+    refresh_cookie_samesite: Literal["strict", "lax", "none"] = Field(
+        "strict", description="SameSite policy for the refresh token cookie"
+    )
+    cookie_secure: bool | None = Field(
+        default=None,
+        description="Override Secure flag on auth cookies (defaults to True in prod/staging).",
+    )
+    allow_self_registration: bool = Field(
+        True,
+        description="Enable public self-service registration on POST /api/v1/auth/register",
+    )
+    auth_rate_limit_enabled: bool = Field(
+        True, description="Enable Redis-backed rate limiting on authentication endpoints"
+    )
+    auth_login_rate_limit: int = Field(
+        10, gt=0, description="Max login attempts per minute per IP+email"
+    )
+    auth_register_rate_limit: int = Field(
+        5, gt=0, description="Max registrations per hour per IP"
+    )
+    auth_refresh_rate_limit: int = Field(
+        30, gt=0, description="Max refresh calls per minute per IP"
+    )
+
+    @property
+    def effective_cookie_secure(self) -> bool:
+        """Return whether auth cookies must enforce the Secure attribute."""
+        if self.cookie_secure is not None:
+            return self.cookie_secure
+        return self.environment.strip().lower() in {"production", "prod", "staging"}
 
     # Database Configuration (D-05, D-06)
     database_url: str = "postgresql+psycopg://iryx:iryx_password@localhost:5432/iryx_db"

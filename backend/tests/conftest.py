@@ -16,11 +16,12 @@ from sqlalchemy.pool import StaticPool
 os.environ["SECRET_KEY"] = "test-secret-key-for-unit-testing-32-chars-min"
 os.environ["ENVIRONMENT"] = "test"
 os.environ["LOG_LEVEL"] = "DEBUG"
-os.environ["JWT_ACCESS_TOKEN_EXPIRE_MINUTES"] = "60"
+os.environ["JWT_ACCESS_TOKEN_EXPIRE_MINUTES"] = "15"
 
 import iryx.core.security  # noqa: E402
 from iryx.api.dependencies import get_db  # noqa: E402
 from iryx.core.config import get_settings  # noqa: E402
+from iryx.core.rate_limit import reset_in_memory_rate_limits  # noqa: E402
 from iryx.db.base import Base  # noqa: E402
 from iryx.main import app  # noqa: E402
 
@@ -80,9 +81,11 @@ def db_session(_shared_engine) -> Generator[Session, None, None]:
 
 @pytest.fixture(autouse=True)
 def reset_settings_cache():
-    """Clear settings cache before each test to guarantee test isolation."""
+    """Clear settings cache and rate limits before each test to guarantee isolation."""
     get_settings.cache_clear()
+    reset_in_memory_rate_limits()
     yield
+    reset_in_memory_rate_limits()
     get_settings.cache_clear()
 
 

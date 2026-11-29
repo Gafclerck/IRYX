@@ -14,7 +14,8 @@ def test_settings_nominal_with_required_key() -> None:
     assert settings.environment in ("development", "test")
     assert settings.port == 8000
     assert settings.max_evidence_size_gb == 16
-    assert settings.jwt_access_token_expire_minutes == 60
+    assert settings.jwt_access_token_expire_minutes == 15
+    assert settings.jwt_refresh_token_expire_days == 7
     assert settings.polling_retry_after_seconds == 3
 
 

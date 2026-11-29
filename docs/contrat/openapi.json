@@ -6,13 +6,55 @@
     "version": "0.1.0"
   },
   "paths": {
+    "/api/v1/auth/register": {
+      "post": {
+        "tags": [
+          "Authentication"
+        ],
+        "summary": "Création d'un compte utilisateur",
+        "description": "Crée un compte utilisateur (analyste seul ou organisation). Si organization_name est omis, un espace personnel est créé automatiquement et l'utilisateur reçoit le rôle admin. Ouvre directement la session.",
+        "operationId": "register_api_v1_auth_register_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegisterRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RegisterResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/auth/login": {
       "post": {
         "tags": [
           "Authentication"
         ],
         "summary": "Authentification utilisateur et émission de jeton JWT",
-        "description": "Authentifie un utilisateur via email et mot de passe, et délivre un jeton JWT Bearer valide 3600 secondes.",
+        "description": "Authentifie un utilisateur via email et mot de passe, délivre un jeton JWT Bearer de courte durée et positionne un cookie httpOnly de renouvellement.",
         "operationId": "login_api_v1_auth_login_post",
         "requestBody": {
           "content": {
@@ -48,13 +90,84 @@
         }
       }
     },
+    "/api/v1/auth/refresh": {
+      "post": {
+        "tags": [
+          "Authentication"
+        ],
+        "summary": "Renouvellement silencieux du jeton d'accès",
+        "description": "Valide le cookie httpOnly de renouvellement, applique une rotation unitaire avec détection de réutilisation, et délivre un nouvel access token JWT.",
+        "operationId": "refresh_session_api_v1_auth_refresh_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TokenResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/logout": {
+      "post": {
+        "tags": [
+          "Authentication"
+        ],
+        "summary": "Déconnexion explicite et révocation du refresh token",
+        "description": "Révoque le jeton de renouvellement côté serveur et supprime le cookie httpOnly côté navigateur.",
+        "operationId": "logout_api_v1_auth_logout_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LogoutResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/logout-all": {
+      "post": {
+        "tags": [
+          "Authentication"
+        ],
+        "summary": "Déconnexion de toutes les sessions actives",
+        "description": "Révoque l'ensemble des jetons de renouvellement actifs de l'utilisateur connecté.",
+        "operationId": "logout_all_api_v1_auth_logout_all_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LogoutAllResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/auth/me": {
       "get": {
         "tags": [
           "Authentication"
         ],
         "summary": "Profil de l'utilisateur connecté",
-        "description": "Retourne les informations du compte utilisateur pour le jeton Bearer fourni.",
+        "description": "Retourne les informations du compte utilisateur ainsi que ses adhésions organisationnelles et rôles RBAC pour le jeton Bearer fourni.",
         "operationId": "get_me_api_v1_auth_me_get",
         "responses": {
           "200": {
@@ -62,7 +175,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/UserResponse"
+                  "$ref": "#/components/schemas/UserMeResponse"
                 }
               }
             }
@@ -4622,6 +4735,39 @@
         "title": "LoginRequest",
         "description": "Schema for user authentication and session opening request."
       },
+      "LogoutAllResponse": {
+        "properties": {
+          "revoked_count": {
+            "type": "integer",
+            "title": "Revoked Count"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          }
+        },
+        "type": "object",
+        "required": [
+          "revoked_count",
+          "message"
+        ],
+        "title": "LogoutAllResponse",
+        "description": "Schema returned upon global session revocation."
+      },
+      "LogoutResponse": {
+        "properties": {
+          "message": {
+            "type": "string",
+            "title": "Message"
+          }
+        },
+        "type": "object",
+        "required": [
+          "message"
+        ],
+        "title": "LogoutResponse",
+        "description": "Schema returned upon explicit logout."
+      },
       "MemberAddRequest": {
         "properties": {
           "user_id": {
@@ -5072,6 +5218,83 @@
         "title": "PhaseStatus",
         "description": "Lifecycle statuses for a phase execution."
       },
+      "RegisterRequest": {
+        "properties": {
+          "email": {
+            "type": "string",
+            "maxLength": 255,
+            "format": "email",
+            "title": "Email",
+            "description": "Adresse email professionnelle de l'utilisateur."
+          },
+          "password": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 12,
+            "title": "Password",
+            "description": "Mot de passe robuste (>= 12 car., majuscule, minuscule, chiffre, spécial)."
+          },
+          "full_name": {
+            "type": "string",
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Full Name",
+            "description": "Nom complet de l'analyste ou de l'administrateur."
+          },
+          "organization_name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 255
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Organization Name",
+            "description": "Nom de l'organisation (optionnel). S'il est omis, un espace personnel est créé automatiquement avec l'utilisateur comme administrateur."
+          }
+        },
+        "type": "object",
+        "required": [
+          "email",
+          "password",
+          "full_name"
+        ],
+        "title": "RegisterRequest",
+        "description": "Schema for self-service user registration (solo analyst or organization)."
+      },
+      "RegisterResponse": {
+        "properties": {
+          "access_token": {
+            "type": "string",
+            "title": "Access Token",
+            "description": "Jeton d'accès JWT signé (HS256)."
+          },
+          "token_type": {
+            "type": "string",
+            "title": "Token Type",
+            "description": "Type de jeton (bearer).",
+            "default": "bearer"
+          },
+          "expires_in": {
+            "type": "integer",
+            "title": "Expires In",
+            "description": "Durée de validité du jeton en secondes (900s)."
+          },
+          "user": {
+            "$ref": "#/components/schemas/UserMeResponse"
+          }
+        },
+        "type": "object",
+        "required": [
+          "access_token",
+          "expires_in",
+          "user"
+        ],
+        "title": "RegisterResponse",
+        "description": "Schema returned after account registration and automatic session opening."
+      },
       "ReportFormat": {
         "type": "string",
         "enum": [
@@ -5501,7 +5724,7 @@
           "expires_in": {
             "type": "integer",
             "title": "Expires In",
-            "description": "Durée de validité du jeton en secondes (3600s)."
+            "description": "Durée de validité du jeton en secondes (900s)."
           }
         },
         "type": "object",
@@ -5825,7 +6048,7 @@
         "title": "UndatedFactOut",
         "description": "Public representation of an undated technical fact."
       },
-      "UserResponse": {
+      "UserMeResponse": {
         "properties": {
           "id": {
             "type": "string",
@@ -5836,6 +6059,17 @@
             "type": "string",
             "format": "email",
             "title": "Email"
+          },
+          "full_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Full Name"
           },
           "is_active": {
             "type": "boolean",
@@ -5850,6 +6084,13 @@
             "type": "string",
             "format": "date-time",
             "title": "Updated At"
+          },
+          "memberships": {
+            "items": {
+              "$ref": "#/components/schemas/UserMembershipOut"
+            },
+            "type": "array",
+            "title": "Memberships"
           }
         },
         "type": "object",
@@ -5860,8 +6101,32 @@
           "created_at",
           "updated_at"
         ],
-        "title": "UserResponse",
-        "description": "Public user representation excluding sensitive authentication credentials."
+        "title": "UserMeResponse",
+        "description": "Enriched authenticated user profile including active organization memberships."
+      },
+      "UserMembershipOut": {
+        "properties": {
+          "organization_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Organization Id"
+          },
+          "organization_name": {
+            "type": "string",
+            "title": "Organization Name"
+          },
+          "role": {
+            "$ref": "#/components/schemas/MembershipRole"
+          }
+        },
+        "type": "object",
+        "required": [
+          "organization_id",
+          "organization_name",
+          "role"
+        ],
+        "title": "UserMembershipOut",
+        "description": "Organization membership summary attached to /auth/me and /auth/register."
       },
       "ValidationError": {
         "properties": {

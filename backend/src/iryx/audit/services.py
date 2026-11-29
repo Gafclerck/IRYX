@@ -18,6 +18,10 @@ _SECRET_KEYS = frozenset(
     {
         "password",
         "token",
+        "refresh_token",
+        "access_token",
+        "cookie",
+        "set-cookie",
         "secret",
         "api_key",
         "authorization",

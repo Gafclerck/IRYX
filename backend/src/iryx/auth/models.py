@@ -77,6 +77,7 @@ class User(Base):
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
     email: Mapped[str] = mapped_column(String(255), unique=True, index=True, nullable=False)
+    full_name: Mapped[str | None] = mapped_column(String(255), nullable=True)
     hashed_password: Mapped[str] = mapped_column(String(255), nullable=False)
     is_active: Mapped[bool] = mapped_column(
         Boolean, default=True, server_default=text("true"), nullable=False
@@ -96,6 +97,11 @@ class User(Base):
         cascade="all, delete-orphan",
         passive_deletes=True,
     )
+    refresh_tokens: Mapped[list["RefreshToken"]] = relationship(
+        back_populates="user",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+    )
 
     def __init__(self, **kw) -> None:
         if kw.get("id") is None:
@@ -106,6 +112,46 @@ class User(Base):
 
     def __repr__(self) -> str:
         return f"<User id={self.id!r} email={self.email!r} is_active={self.is_active!r}>"
+
+
+class RefreshToken(Base):
+    """Opaque stateful refresh token persisted as SHA-256 hash with family rotation."""
+
+    __tablename__ = "refresh_tokens"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    family_id: Mapped[uuid.UUID] = mapped_column(nullable=False, index=True)
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True, index=True, nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    replaced_by_id: Mapped[uuid.UUID | None] = mapped_column(nullable=True)
+    created_ip: Mapped[str | None] = mapped_column(String(45), nullable=True)
+    user_agent: Mapped[str | None] = mapped_column(String(512), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        server_default=func.now(),
+        nullable=False,
+    )
+
+    user: Mapped["User"] = relationship(back_populates="refresh_tokens")
+
+    def __init__(self, **kw) -> None:
+        if kw.get("id") is None:
+            kw["id"] = uuid.uuid4()
+        if kw.get("family_id") is None:
+            kw["family_id"] = uuid.uuid4()
+        super().__init__(**kw)
+
+    def __repr__(self) -> str:
+        return (
+            f"<RefreshToken id={self.id!r} user_id={self.user_id!r} "
+            f"family_id={self.family_id!r} revoked={self.revoked_at is not None}>"
+        )
 
 
 class Membership(Base):
