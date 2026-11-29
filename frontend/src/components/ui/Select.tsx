@@ -25,7 +25,11 @@ export const SelectTrigger = forwardRef<
   >
     <span className="truncate">{children}</span>
     <SelectPrimitive.Icon asChild>
-      <ChevronDown className="h-4 w-4 shrink-0 text-secondary" strokeWidth={1.5} aria-hidden="true" />
+      <ChevronDown
+        className="h-4 w-4 shrink-0 text-secondary"
+        strokeWidth={1.5}
+        aria-hidden="true"
+      />
     </SelectPrimitive.Icon>
   </SelectPrimitive.Trigger>
 ))

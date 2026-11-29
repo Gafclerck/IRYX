@@ -139,7 +139,11 @@ export function EvidenceDropZone({
 
           <div className="flex flex-wrap items-center justify-center gap-2 pt-2">
             <span className="inline-flex items-center gap-1.5 rounded-sm border border-subtle bg-canvas px-2.5 py-1 text-small text-secondary">
-              <FileCheck2 className="h-3.5 w-3.5 text-primary-text" strokeWidth={1.5} aria-hidden="true" />
+              <FileCheck2
+                className="h-3.5 w-3.5 text-primary-text"
+                strokeWidth={1.5}
+                aria-hidden="true"
+              />
               <span>Formats acceptés : {EVIDENCE_ACCEPTED_FORMATS_SUMMARY}</span>
             </span>
           </div>
@@ -151,7 +155,11 @@ export function EvidenceDropZone({
         className="flex items-start gap-2 rounded-md border border-subtle bg-surface p-3 text-small text-secondary"
         data-testid="evidence-capacity-note"
       >
-        <Info className="mt-0.5 h-4 w-4 shrink-0 text-primary-text" strokeWidth={1.5} aria-hidden="true" />
+        <Info
+          className="mt-0.5 h-4 w-4 shrink-0 text-primary-text"
+          strokeWidth={1.5}
+          aria-hidden="true"
+        />
         <div className="space-y-0.5">
           <p className="font-medium text-primary">{EVIDENCE_CAPACITY_NOTE}</p>
           <p className="text-secondary">

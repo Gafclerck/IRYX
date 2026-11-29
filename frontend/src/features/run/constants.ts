@@ -31,8 +31,7 @@ export const PENDING_AGENT_LABEL = 'En attente'
 export const PAUSE_UNAVAILABLE_NOTE = 'Mise en pause indisponible dans cette version de la console'
 export const CANCEL_UNAVAILABLE_NOTE =
   'Commande d’annulation indisponible dans cette version côté serveur'
-export const AGENT_RETRY_UNAVAILABLE_NOTE =
-  'Relance unitaire d’agent indisponible côté serveur'
+export const AGENT_RETRY_UNAVAILABLE_NOTE = 'Relance unitaire d’agent indisponible côté serveur'
 export const ACTIVITY_LOG_NOTE = 'Événements horodatés UTC issus des phases de session'
 
 /** Statuts de session affichés par la console, sans altérer le code brut du contrat. */

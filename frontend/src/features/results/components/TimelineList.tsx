@@ -28,7 +28,11 @@ export function TimelineList({
   onOpenSource,
 }: TimelineListProps) {
   return (
-    <section className="space-y-4" aria-label="Événements chronologiques" data-testid="timeline-list">
+    <section
+      className="space-y-4"
+      aria-label="Événements chronologiques"
+      data-testid="timeline-list"
+    >
       <ol className="space-y-3" data-testid="timeline-entries">
         {entries.map((entry) => (
           <li

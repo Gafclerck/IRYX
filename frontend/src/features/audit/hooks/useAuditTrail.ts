@@ -131,7 +131,15 @@ export function useAuditTrail({
       return 'empty'
     }
     return 'ready'
-  }, [apiError?.status, block, events.length, isQueryEnabled, query.isError, query.isFetching, query.isPending])
+  }, [
+    apiError?.status,
+    block,
+    events.length,
+    isQueryEnabled,
+    query.isError,
+    query.isFetching,
+    query.isPending,
+  ])
 
   const hasMore = Boolean(block?.has_more)
   const totalItems = block?.total_items ?? block?.total ?? events.length
@@ -171,7 +179,7 @@ export function useAuditTrail({
     page,
     offset,
     hasMore,
-    errorMessage: query.isError ? apiError?.message ?? AUDIT_ERROR_FALLBACK : null,
+    errorMessage: query.isError ? (apiError?.message ?? AUDIT_ERROR_FALLBACK) : null,
     isFetching: query.isFetching,
     setSearchFilter,
     setActionFilter,

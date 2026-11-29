@@ -2,14 +2,7 @@ import type { HTMLAttributes } from 'react'
 import { cn } from '../../lib/cn'
 
 export type BadgeVariant =
-  | 'default'
-  | 'primary'
-  | 'agent'
-  | 'highlight'
-  | 'critical'
-  | 'warning'
-  | 'success'
-  | 'outline'
+  'default' | 'primary' | 'agent' | 'highlight' | 'critical' | 'warning' | 'success' | 'outline'
 
 export interface BadgeProps extends HTMLAttributes<HTMLSpanElement> {
   readonly variant?: BadgeVariant

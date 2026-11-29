@@ -1,12 +1,5 @@
 export { Button, type ButtonProps, type ButtonVariant, type ButtonSize } from './Button'
-export {
-  Card,
-  CardHeader,
-  CardTitle,
-  CardDescription,
-  CardContent,
-  CardFooter,
-} from './Card'
+export { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from './Card'
 export { Badge, type BadgeProps, type BadgeVariant } from './Badge'
 export { Input, type InputProps } from './Input'
 export { Textarea, type TextareaProps } from './Textarea'

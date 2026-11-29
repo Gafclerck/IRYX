@@ -137,7 +137,11 @@ export function ErrorState({
       )}
     >
       <div className="flex items-start gap-3">
-        <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-critical" strokeWidth={1.5} aria-hidden="true" />
+        <AlertTriangle
+          className="mt-0.5 h-5 w-5 shrink-0 text-critical"
+          strokeWidth={1.5}
+          aria-hidden="true"
+        />
         <div className="space-y-1">
           <h3 className="text-body-strong uppercase tracking-wide text-primary">{title}</h3>
           <p className="text-body text-secondary" data-testid={messageTestId}>
@@ -174,7 +178,7 @@ export interface ForbiddenStateProps {
 
 export function ForbiddenState({
   title = 'Accès refusé',
-  message = "Vous ne disposez pas des autorisations nécessaires pour consulter cette ressource.",
+  message = 'Vous ne disposez pas des autorisations nécessaires pour consulter cette ressource.',
   actionLabel,
   onAction,
   action,
@@ -191,7 +195,11 @@ export function ForbiddenState({
       )}
     >
       <div className="flex items-start gap-3">
-        <Ban className="mt-0.5 h-5 w-5 shrink-0 text-critical" strokeWidth={1.5} aria-hidden="true" />
+        <Ban
+          className="mt-0.5 h-5 w-5 shrink-0 text-critical"
+          strokeWidth={1.5}
+          aria-hidden="true"
+        />
         <div className="space-y-1">
           <h3 className="text-body-strong uppercase tracking-wide text-primary">{title}</h3>
           <p className="text-body text-secondary">{message}</p>
@@ -240,7 +248,11 @@ export function NetworkCutoffState({
       )}
     >
       <div className="flex items-start gap-3">
-        <WifiOff className="mt-0.5 h-5 w-5 shrink-0 text-warning" strokeWidth={1.5} aria-hidden="true" />
+        <WifiOff
+          className="mt-0.5 h-5 w-5 shrink-0 text-warning"
+          strokeWidth={1.5}
+          aria-hidden="true"
+        />
         <div className="space-y-1">
           <h3 className="text-body-strong uppercase tracking-wide text-primary">{title}</h3>
           <p className="text-body text-secondary">{message}</p>
@@ -261,12 +273,7 @@ export function NetworkCutoffState({
 }
 
 export type InterfaceStateKind =
-  | 'loading'
-  | 'empty'
-  | 'error'
-  | 'forbidden'
-  | 'networkCutoff'
-  | 'nominal'
+  'loading' | 'empty' | 'error' | 'forbidden' | 'networkCutoff' | 'nominal'
 
 export interface StateViewProps {
   readonly state: InterfaceStateKind
@@ -306,11 +313,7 @@ export function StateView({
   }
   if (state === 'forbidden') {
     return (
-      <ForbiddenState
-        title={forbiddenTitle}
-        message={forbiddenMessage}
-        action={forbiddenAction}
-      />
+      <ForbiddenState title={forbiddenTitle} message={forbiddenMessage} action={forbiddenAction} />
     )
   }
   if (state === 'networkCutoff') {

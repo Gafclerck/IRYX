@@ -58,13 +58,19 @@ export function AgentCard({ agent }: AgentCardProps) {
       <dl className="space-y-1.5 text-small text-secondary">
         <div className="flex justify-between gap-3">
           <dt className="text-secondary">Temps écoulé</dt>
-          <dd className="font-mono text-mono text-primary" data-testid={`run-agent-elapsed-${agent.key}`}>
+          <dd
+            className="font-mono text-mono text-primary"
+            data-testid={`run-agent-elapsed-${agent.key}`}
+          >
             {agent.elapsedLabel}
           </dd>
         </div>
         <div className="flex justify-between gap-3">
           <dt className="text-secondary">Progression</dt>
-          <dd className="font-mono text-mono text-secondary" data-testid={`run-agent-progress-${agent.key}`}>
+          <dd
+            className="font-mono text-mono text-secondary"
+            data-testid={`run-agent-progress-${agent.key}`}
+          >
             {agent.progressLabel}
           </dd>
         </div>

@@ -37,7 +37,11 @@ export function HumanGateBanner({
       )}
     >
       <div className="flex items-start gap-3">
-        <UserCheck className="mt-0.5 h-5 w-5 shrink-0 text-warning" strokeWidth={1.5} aria-hidden="true" />
+        <UserCheck
+          className="mt-0.5 h-5 w-5 shrink-0 text-warning"
+          strokeWidth={1.5}
+          aria-hidden="true"
+        />
         <div className="space-y-1">
           <div className="flex flex-wrap items-center gap-2">
             <span className="rounded-sm border border-warning/60 bg-canvas px-2 py-0.5 text-small font-semibold uppercase tracking-wide text-warning">

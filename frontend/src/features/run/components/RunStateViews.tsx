@@ -61,7 +61,11 @@ export function RunPartialFailureBanner() {
       role="alert"
       data-testid="run-partial-failure-banner"
     >
-      <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-critical" strokeWidth={1.5} aria-hidden="true" />
+      <AlertTriangle
+        className="mt-0.5 h-5 w-5 shrink-0 text-critical"
+        strokeWidth={1.5}
+        aria-hidden="true"
+      />
       <div className="space-y-1">
         <h2 className="text-body-strong uppercase tracking-wide text-primary">Échec partiel</h2>
         <p className="text-small text-secondary">
@@ -85,7 +89,11 @@ export function RunCompletedState({ caseId }: RunCompletedStateProps) {
       data-testid="run-completed-state"
     >
       <div className="flex items-start gap-3">
-        <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-success" strokeWidth={1.5} aria-hidden="true" />
+        <CheckCircle2
+          className="mt-0.5 h-5 w-5 shrink-0 text-success"
+          strokeWidth={1.5}
+          aria-hidden="true"
+        />
         <div>
           <h2 className="font-display text-h3 uppercase tracking-wide text-primary">
             Session terminée

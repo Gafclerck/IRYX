@@ -31,7 +31,11 @@ export function PlanPlanningState({ isFetching = false }: PlanPlanningStateProps
       aria-live="polite"
       data-testid="plan-planning-state"
     >
-      <LoaderCircle className="h-8 w-8 animate-spin text-agent" strokeWidth={1.5} aria-hidden="true" />
+      <LoaderCircle
+        className="h-8 w-8 animate-spin text-agent"
+        strokeWidth={1.5}
+        aria-hidden="true"
+      />
       <p className="text-small font-semibold uppercase tracking-wider text-primary">
         Planification en cours
       </p>
@@ -55,10 +59,7 @@ export function PlanEmptyState({ caseId }: PlanEmptyStateProps) {
       description="Aucun outil forensique applicable aux preuves disponibles."
       action={
         <Button asChild variant="outline" size="md">
-          <Link
-            to={`/cases/${caseId}/evidence`}
-            data-testid="plan-empty-back-to-evidence"
-          >
+          <Link to={`/cases/${caseId}/evidence`} data-testid="plan-empty-back-to-evidence">
             <ArrowLeft className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
             <span>Retour aux preuves</span>
           </Link>

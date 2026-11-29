@@ -49,7 +49,11 @@ export function EvidenceUploadItemRow({ item, onCancel, onRetry }: EvidenceUploa
         <div className="flex items-center space-x-3">
           {isPending && (
             <Badge variant="default" data-testid={`evidence-status-${item.id}`}>
-              <Loader2 className="h-3.5 w-3.5 animate-spin text-secondary" strokeWidth={1.5} aria-hidden="true" />
+              <Loader2
+                className="h-3.5 w-3.5 animate-spin text-secondary"
+                strokeWidth={1.5}
+                aria-hidden="true"
+              />
               <span>EN ATTENTE</span>
             </Badge>
           )}
@@ -57,7 +61,11 @@ export function EvidenceUploadItemRow({ item, onCancel, onRetry }: EvidenceUploa
           {isUploading && (
             <div className="flex items-center space-x-2">
               <Badge variant="primary" data-testid={`evidence-status-${item.id}`}>
-                <Loader2 className="h-3.5 w-3.5 animate-spin text-primary-text" strokeWidth={1.5} aria-hidden="true" />
+                <Loader2
+                  className="h-3.5 w-3.5 animate-spin text-primary-text"
+                  strokeWidth={1.5}
+                  aria-hidden="true"
+                />
                 <span>EN COURS ({item.progress}%)</span>
               </Badge>
               <Button
@@ -76,17 +84,27 @@ export function EvidenceUploadItemRow({ item, onCancel, onRetry }: EvidenceUploa
           {isSuccess && (
             <div className="flex flex-col items-end">
               <Badge variant="success" data-testid={`evidence-status-${item.id}`}>
-                <CheckCircle2 className="h-3.5 w-3.5 text-success" strokeWidth={1.5} aria-hidden="true" />
+                <CheckCircle2
+                  className="h-3.5 w-3.5 text-success"
+                  strokeWidth={1.5}
+                  aria-hidden="true"
+                />
                 <span>EN ATTENTE D'INGESTION</span>
               </Badge>
-              <span className="mt-0.5 text-small italic text-secondary">en attente d'ingestion</span>
+              <span className="mt-0.5 text-small italic text-secondary">
+                en attente d'ingestion
+              </span>
             </div>
           )}
 
           {isError && (
             <div className="flex items-center space-x-2">
               <Badge variant="critical" data-testid={`evidence-status-${item.id}`}>
-                <AlertTriangle className="h-3.5 w-3.5 text-critical" strokeWidth={1.5} aria-hidden="true" />
+                <AlertTriangle
+                  className="h-3.5 w-3.5 text-critical"
+                  strokeWidth={1.5}
+                  aria-hidden="true"
+                />
                 <span>ÉCHEC DE TRANSFERT</span>
               </Badge>
               <Button
@@ -105,7 +123,11 @@ export function EvidenceUploadItemRow({ item, onCancel, onRetry }: EvidenceUploa
           {isAborted && (
             <div className="flex items-center space-x-2">
               <Badge variant="default" data-testid={`evidence-status-${item.id}`}>
-                <XCircle className="h-3.5 w-3.5 text-secondary" strokeWidth={1.5} aria-hidden="true" />
+                <XCircle
+                  className="h-3.5 w-3.5 text-secondary"
+                  strokeWidth={1.5}
+                  aria-hidden="true"
+                />
                 <span>ANNULÉ</span>
               </Badge>
               <Button

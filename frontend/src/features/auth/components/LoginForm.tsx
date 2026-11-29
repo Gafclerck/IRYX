@@ -93,7 +93,11 @@ export function LoginForm() {
             className="mt-1 flex items-center gap-1.5 rounded-sm border border-critical/60 bg-canvas px-2.5 py-1 text-small text-primary"
             role="alert"
           >
-            <AlertCircle className="h-3.5 w-3.5 shrink-0 text-critical" strokeWidth={1.5} aria-hidden="true" />
+            <AlertCircle
+              className="h-3.5 w-3.5 shrink-0 text-critical"
+              strokeWidth={1.5}
+              aria-hidden="true"
+            />
             <span>{errors.email.message}</span>
           </p>
         )}
@@ -119,7 +123,11 @@ export function LoginForm() {
             className="mt-1 flex items-center gap-1.5 rounded-sm border border-critical/60 bg-canvas px-2.5 py-1 text-small text-primary"
             role="alert"
           >
-            <AlertCircle className="h-3.5 w-3.5 shrink-0 text-critical" strokeWidth={1.5} aria-hidden="true" />
+            <AlertCircle
+              className="h-3.5 w-3.5 shrink-0 text-critical"
+              strokeWidth={1.5}
+              aria-hidden="true"
+            />
             <span>{errors.password.message}</span>
           </p>
         )}

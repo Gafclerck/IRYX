@@ -23,7 +23,11 @@ export function ReportPreview({ document }: ReportPreviewProps) {
         <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="space-y-1">
             <CardTitle className="flex items-center gap-2 text-h2">
-              <FileText className="h-5 w-5 text-primary-text" strokeWidth={1.5} aria-hidden="true" />
+              <FileText
+                className="h-5 w-5 text-primary-text"
+                strokeWidth={1.5}
+                aria-hidden="true"
+              />
               <span>Aperçu du rapport — Version {document.version}</span>
             </CardTitle>
             <div className="flex flex-wrap items-center gap-3 text-small text-secondary">

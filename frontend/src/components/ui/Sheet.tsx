@@ -34,8 +34,9 @@ const SIDE_CLASSES: Record<SheetSide, string> = {
   bottom: 'inset-x-0 bottom-0 w-full border-t border-subtle',
 }
 
-export interface SheetContentProps
-  extends ComponentPropsWithoutRef<typeof DialogPrimitive.Content> {
+export interface SheetContentProps extends ComponentPropsWithoutRef<
+  typeof DialogPrimitive.Content
+> {
   readonly side?: SheetSide
   readonly hideCloseButton?: boolean
   readonly closeLabel?: string

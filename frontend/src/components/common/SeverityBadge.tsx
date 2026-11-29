@@ -49,14 +49,9 @@ const SEVERITY_MAP: Record<SeverityLevel, SeverityConfig> = {
  * Badge de gravité conforme à la matrice WCAG 2.1 AA (section 4.3) et R-C6 (daltonisme) :
  * double signalement systématique icône de forme distincte + libellé en majuscules.
  */
-export function SeverityBadge({
-  severity,
-  className,
-  'data-testid': testId,
-}: SeverityBadgeProps) {
+export function SeverityBadge({ severity, className, 'data-testid': testId }: SeverityBadgeProps) {
   const normalized = severity?.toLowerCase().trim() ?? ''
-  const config =
-    normalized in SEVERITY_MAP ? SEVERITY_MAP[normalized as SeverityLevel] : undefined
+  const config = normalized in SEVERITY_MAP ? SEVERITY_MAP[normalized as SeverityLevel] : undefined
 
   if (!config) {
     const unknownLabel = severity ? `ÉTAT INCONNU (${severity})` : 'NON DÉFINIE'
@@ -68,7 +63,11 @@ export function SeverityBadge({
           className,
         )}
       >
-        <HelpCircle className="h-3.5 w-3.5 shrink-0 text-secondary" strokeWidth={1.5} aria-hidden="true" />
+        <HelpCircle
+          className="h-3.5 w-3.5 shrink-0 text-secondary"
+          strokeWidth={1.5}
+          aria-hidden="true"
+        />
         <span>{unknownLabel}</span>
       </span>
     )
@@ -85,7 +84,11 @@ export function SeverityBadge({
         className,
       )}
     >
-      <Icon className={cn('h-3.5 w-3.5 shrink-0', iconClass)} strokeWidth={1.5} aria-hidden="true" />
+      <Icon
+        className={cn('h-3.5 w-3.5 shrink-0', iconClass)}
+        strokeWidth={1.5}
+        aria-hidden="true"
+      />
       <span>{label}</span>
     </span>
   )

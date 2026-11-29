@@ -119,7 +119,11 @@ export function CaseContextEditForm({
           data-testid="case-update-error-banner"
         >
           <div className="flex items-center gap-2">
-            <AlertTriangle className="h-5 w-5 shrink-0 text-critical" strokeWidth={1.5} aria-hidden="true" />
+            <AlertTriangle
+              className="h-5 w-5 shrink-0 text-critical"
+              strokeWidth={1.5}
+              aria-hidden="true"
+            />
             <span className="text-body">
               {saveError.message || 'Erreur lors de la mise à jour du dossier.'}
             </span>
@@ -193,7 +197,9 @@ export function CaseContextEditForm({
                 className={validationErrors.description ? 'border-critical resize-y' : 'resize-y'}
                 data-testid="edit-description-input"
                 aria-invalid={Boolean(validationErrors.description)}
-                aria-describedby={validationErrors.description ? `${descriptionId}-error` : undefined}
+                aria-describedby={
+                  validationErrors.description ? `${descriptionId}-error` : undefined
+                }
               />
               {validationErrors.description && (
                 <p
@@ -223,7 +229,11 @@ export function CaseContextEditForm({
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="flex items-start gap-2 rounded-md border border-subtle bg-canvas p-3 text-small text-secondary">
-              <Info className="mt-0.5 h-4 w-4 shrink-0 text-primary-text" strokeWidth={1.5} aria-hidden="true" />
+              <Info
+                className="mt-0.5 h-4 w-4 shrink-0 text-primary-text"
+                strokeWidth={1.5}
+                aria-hidden="true"
+              />
               <p>
                 Ces champs de qualification initiale sont verrouillés en mode lecture seule après la
                 création du dossier.
@@ -232,7 +242,11 @@ export function CaseContextEditForm({
 
             <div className="space-y-1.5">
               <div className="flex items-center gap-1.5 text-small font-semibold text-secondary">
-                <Calendar className="h-3.5 w-3.5 text-primary-text" strokeWidth={1.5} aria-hidden="true" />
+                <Calendar
+                  className="h-3.5 w-3.5 text-primary-text"
+                  strokeWidth={1.5}
+                  aria-hidden="true"
+                />
                 <span>Date de l'incident (UTC)</span>
               </div>
               <Input
@@ -250,7 +264,11 @@ export function CaseContextEditForm({
 
             <div className="space-y-1.5">
               <div className="flex items-center gap-1.5 text-small font-semibold text-secondary">
-                <Server className="h-3.5 w-3.5 text-primary-text" strokeWidth={1.5} aria-hidden="true" />
+                <Server
+                  className="h-3.5 w-3.5 text-primary-text"
+                  strokeWidth={1.5}
+                  aria-hidden="true"
+                />
                 <span>Systèmes concernés</span>
               </div>
               <Input

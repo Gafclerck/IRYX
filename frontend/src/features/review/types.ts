@@ -1,4 +1,4 @@
-﻿import type { components } from '../../api/schema'
+import type { components } from '../../api/schema'
 
 export type FindingOut = components['schemas']['FindingOut']
 export type FindingListResponse = components['schemas']['FindingListResponse']

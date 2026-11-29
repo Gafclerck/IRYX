@@ -58,9 +58,7 @@ export function CaseMembersList({ members = [] }: CaseMembersListProps) {
                       </div>
                     </td>
                     <td className="py-2.5 px-4">
-                      <Badge variant="default">
-                        {ROLE_LABELS[member.role] || member.role}
-                      </Badge>
+                      <Badge variant="default">{ROLE_LABELS[member.role] || member.role}</Badge>
                     </td>
                   </tr>
                 ))}

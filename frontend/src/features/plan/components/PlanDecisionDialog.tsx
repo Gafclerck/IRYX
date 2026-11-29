@@ -128,9 +128,7 @@ export function PlanDecisionDialog({
             <DialogTitle id="plan-decision-dialog-title" className="uppercase tracking-wide">
               {TITLES[kind]}
             </DialogTitle>
-            <DialogDescription data-testid="plan-confirmation-summary">
-              {summary}
-            </DialogDescription>
+            <DialogDescription data-testid="plan-confirmation-summary">{summary}</DialogDescription>
             <p className="text-small font-semibold uppercase tracking-wider text-warning">
               Confirmation explicite requise
             </p>

@@ -84,7 +84,11 @@ export function CorrelationsArtifactsTab({
             id="correlations-heading"
             className="flex items-center gap-2 font-display text-h2 text-primary"
           >
-            <GitCompareArrows className="h-5 w-5 text-primary-text" strokeWidth={1.5} aria-hidden="true" />
+            <GitCompareArrows
+              className="h-5 w-5 text-primary-text"
+              strokeWidth={1.5}
+              aria-hidden="true"
+            />
             <span>Corrélations multi-sources</span>
           </h2>
           <Badge variant="outline" data-testid="correlations-count-badge">

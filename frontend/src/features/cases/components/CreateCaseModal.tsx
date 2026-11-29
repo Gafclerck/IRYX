@@ -125,11 +125,12 @@ export function CreateCaseModal({ isOpen, onClose, onSuccess }: CreateCaseModalP
         <DialogHeader className="border-b border-subtle pb-4">
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-2.5">
-              <FolderPlus className="h-5 w-5 text-primary-text" strokeWidth={1.5} aria-hidden="true" />
-              <DialogTitle
-                id="create-case-modal-title"
-                data-testid="create-case-modal-title"
-              >
+              <FolderPlus
+                className="h-5 w-5 text-primary-text"
+                strokeWidth={1.5}
+                aria-hidden="true"
+              />
+              <DialogTitle id="create-case-modal-title" data-testid="create-case-modal-title">
                 Nouveau dossier d'investigation
               </DialogTitle>
             </div>
@@ -205,7 +206,11 @@ export function CreateCaseModal({ isOpen, onClose, onSuccess }: CreateCaseModalP
                 role="alert"
                 data-testid="create-case-title-error"
               >
-                <AlertCircle className="h-3.5 w-3.5 shrink-0 text-critical" strokeWidth={1.5} aria-hidden="true" />
+                <AlertCircle
+                  className="h-3.5 w-3.5 shrink-0 text-critical"
+                  strokeWidth={1.5}
+                  aria-hidden="true"
+                />
                 <span>{errors.title.message}</span>
               </p>
             )}
@@ -237,7 +242,11 @@ export function CreateCaseModal({ isOpen, onClose, onSuccess }: CreateCaseModalP
                   role="alert"
                   data-testid="create-case-incident-date-error"
                 >
-                  <AlertCircle className="h-3.5 w-3.5 shrink-0 text-critical" strokeWidth={1.5} aria-hidden="true" />
+                  <AlertCircle
+                    className="h-3.5 w-3.5 shrink-0 text-critical"
+                    strokeWidth={1.5}
+                    aria-hidden="true"
+                  />
                   <span>{errors.incident_date.message}</span>
                 </p>
               )}
@@ -273,7 +282,11 @@ export function CreateCaseModal({ isOpen, onClose, onSuccess }: CreateCaseModalP
                   role="alert"
                   data-testid="create-case-incident-type-error"
                 >
-                  <AlertCircle className="h-3.5 w-3.5 shrink-0 text-critical" strokeWidth={1.5} aria-hidden="true" />
+                  <AlertCircle
+                    className="h-3.5 w-3.5 shrink-0 text-critical"
+                    strokeWidth={1.5}
+                    aria-hidden="true"
+                  />
                   <span>{errors.incident_type.message}</span>
                 </p>
               )}
@@ -305,7 +318,11 @@ export function CreateCaseModal({ isOpen, onClose, onSuccess }: CreateCaseModalP
                 role="alert"
                 data-testid="create-case-affected-systems-error"
               >
-                <AlertCircle className="h-3.5 w-3.5 shrink-0 text-critical" strokeWidth={1.5} aria-hidden="true" />
+                <AlertCircle
+                  className="h-3.5 w-3.5 shrink-0 text-critical"
+                  strokeWidth={1.5}
+                  aria-hidden="true"
+                />
                 <span>{errors.affected_systems.message}</span>
               </p>
             )}
@@ -335,7 +352,11 @@ export function CreateCaseModal({ isOpen, onClose, onSuccess }: CreateCaseModalP
                 role="alert"
                 data-testid="create-case-description-error"
               >
-                <AlertCircle className="h-3.5 w-3.5 shrink-0 text-critical" strokeWidth={1.5} aria-hidden="true" />
+                <AlertCircle
+                  className="h-3.5 w-3.5 shrink-0 text-critical"
+                  strokeWidth={1.5}
+                  aria-hidden="true"
+                />
                 <span>{errors.description.message}</span>
               </p>
             )}

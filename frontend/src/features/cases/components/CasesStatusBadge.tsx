@@ -85,7 +85,11 @@ export function CasesStatusBadge({ status, uppercase = false }: CasesStatusBadge
       data-testid={`case-status-${validStatus}`}
       aria-label={config.description}
     >
-      <Icon className={cn('h-3 w-3 shrink-0', config.iconClass)} strokeWidth={1.5} aria-hidden="true" />
+      <Icon
+        className={cn('h-3 w-3 shrink-0', config.iconClass)}
+        strokeWidth={1.5}
+        aria-hidden="true"
+      />
       <span>{label}</span>
     </span>
   )

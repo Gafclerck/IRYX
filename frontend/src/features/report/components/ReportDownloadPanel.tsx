@@ -45,7 +45,11 @@ export function ReportDownloadPanel({
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="space-y-1">
             <h2 className="flex items-center gap-2 font-display text-h3 text-primary">
-              <Download className="h-4 w-4 text-primary-text" strokeWidth={1.5} aria-hidden="true" />
+              <Download
+                className="h-4 w-4 text-primary-text"
+                strokeWidth={1.5}
+                aria-hidden="true"
+              />
               <span>Téléchargement du rapport scellé</span>
             </h2>
             <p
@@ -66,9 +70,7 @@ export function ReportDownloadPanel({
             data-testid="report-download-button"
           >
             <Download className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
-            <span>
-              {isDownloading ? REPORT_DOWNLOAD_IN_PROGRESS_LABEL : REPORT_DOWNLOAD_LABEL}
-            </span>
+            <span>{isDownloading ? REPORT_DOWNLOAD_IN_PROGRESS_LABEL : REPORT_DOWNLOAD_LABEL}</span>
           </Button>
         </div>
 
@@ -78,7 +80,11 @@ export function ReportDownloadPanel({
             role="status"
             data-testid="report-verified-header-sha256"
           >
-            <CheckCircle2 className="h-4 w-4 shrink-0 text-success" strokeWidth={1.5} aria-hidden="true" />
+            <CheckCircle2
+              className="h-4 w-4 shrink-0 text-success"
+              strokeWidth={1.5}
+              aria-hidden="true"
+            />
             <span>En-tête X-Report-SHA256 vérifié :</span>
             <Sha256Hash hash={lastVerifiedSha256} truncate={false} />
           </div>

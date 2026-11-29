@@ -51,7 +51,9 @@ export function useCorrelations({
     isFetching: query.isFetching,
     isError: query.isError,
     isForbidden: query.isError && apiError?.status === 403,
-    errorMessage: query.isError ? (apiError?.message ?? 'Erreur lors du chargement des corrélations.') : null,
+    errorMessage: query.isError
+      ? (apiError?.message ?? 'Erreur lors du chargement des corrélations.')
+      : null,
     refetch,
   }
 }

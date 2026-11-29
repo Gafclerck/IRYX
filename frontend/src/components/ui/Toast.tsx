@@ -30,15 +30,39 @@ const TOAST_VARIANT_STYLES: Record<ToastVariant, string> = {
 
 function ToastVariantIcon({ variant }: { readonly variant: ToastVariant }) {
   if (variant === 'success') {
-    return <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-success" strokeWidth={1.5} aria-hidden="true" />
+    return (
+      <CheckCircle2
+        className="mt-0.5 h-4 w-4 shrink-0 text-success"
+        strokeWidth={1.5}
+        aria-hidden="true"
+      />
+    )
   }
   if (variant === 'warning') {
-    return <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning" strokeWidth={1.5} aria-hidden="true" />
+    return (
+      <AlertTriangle
+        className="mt-0.5 h-4 w-4 shrink-0 text-warning"
+        strokeWidth={1.5}
+        aria-hidden="true"
+      />
+    )
   }
   if (variant === 'critical') {
-    return <AlertOctagon className="mt-0.5 h-4 w-4 shrink-0 text-critical" strokeWidth={1.5} aria-hidden="true" />
+    return (
+      <AlertOctagon
+        className="mt-0.5 h-4 w-4 shrink-0 text-critical"
+        strokeWidth={1.5}
+        aria-hidden="true"
+      />
+    )
   }
-  return <Info className="mt-0.5 h-4 w-4 shrink-0 text-primary-text" strokeWidth={1.5} aria-hidden="true" />
+  return (
+    <Info
+      className="mt-0.5 h-4 w-4 shrink-0 text-primary-text"
+      strokeWidth={1.5}
+      aria-hidden="true"
+    />
+  )
 }
 
 export interface ToastProps extends ComponentPropsWithoutRef<typeof ToastPrimitive.Root> {

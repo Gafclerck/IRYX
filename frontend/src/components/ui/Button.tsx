@@ -28,7 +28,10 @@ const SIZE_CLASSES: Record<ButtonSize, string> = {
 }
 
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
-  ({ className, variant = 'primary', size = 'md', asChild = false, type = 'button', ...props }, ref) => {
+  (
+    { className, variant = 'primary', size = 'md', asChild = false, type = 'button', ...props },
+    ref,
+  ) => {
     const Comp = asChild ? Slot : 'button'
     return (
       <Comp

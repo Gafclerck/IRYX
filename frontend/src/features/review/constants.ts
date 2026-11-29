@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Constantes de la revue H2 et de la porte de confidentialité H3 (Story 14.2).
  */
 export const REVIEW_EMPTY_MESSAGE = 'Aucun constat à examiner.'

@@ -45,7 +45,9 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
               strokeWidth={1.5}
               aria-hidden="true"
             />
-            <h1 className="font-display text-h2 text-primary">Une erreur inattendue est survenue</h1>
+            <h1 className="font-display text-h2 text-primary">
+              Une erreur inattendue est survenue
+            </h1>
             <p className="mt-2 text-body text-secondary">
               L'application a rencontré un problème inattendu. Veuillez recharger la page pour
               poursuivre.

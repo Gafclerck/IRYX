@@ -11,7 +11,11 @@ export interface AgentBadgeProps {
  * Marqueur exclusif d'une action ou proposition produite par un agent IA (`--irix-color-agent`).
  * Règle R-C3 / R-I2 : ne jamais utiliser pour une action ou décision humaine.
  */
-export function AgentBadge({ label = 'Agent IA', className, 'data-testid': testId }: AgentBadgeProps) {
+export function AgentBadge({
+  label = 'Agent IA',
+  className,
+  'data-testid': testId,
+}: AgentBadgeProps) {
   return (
     <span
       data-testid={testId}

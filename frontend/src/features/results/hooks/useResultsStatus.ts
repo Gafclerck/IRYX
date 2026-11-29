@@ -43,9 +43,8 @@ export function useResultsStatus({
     if (!run) return INITIAL_STATUS
     const status = formatInvestigationStatus(run.status)
     const failedPhases =
-      run.phases
-        ?.filter((phase) => phase.status === 'failed')
-        .map((phase) => phase.phase_name) ?? []
+      run.phases?.filter((phase) => phase.status === 'failed').map((phase) => phase.phase_name) ??
+      []
     return {
       statusLabel: status.label,
       isUnknown: !status.isKnown,

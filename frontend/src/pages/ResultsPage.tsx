@@ -80,7 +80,11 @@ export function ResultsPage() {
           )}
           {timeline.isFetching && (
             <Badge variant="primary" role="status" data-testid="timeline-fetching-badge">
-              <LoaderCircle className="h-3.5 w-3.5 animate-spin" strokeWidth={1.5} aria-hidden="true" />
+              <LoaderCircle
+                className="h-3.5 w-3.5 animate-spin"
+                strokeWidth={1.5}
+                aria-hidden="true"
+              />
               <span>CHARGEMENT DU BLOC</span>
             </Badge>
           )}
@@ -100,7 +104,10 @@ export function ResultsPage() {
           onValueChange={(value) => setActiveTab(value as ResultsTabId)}
           data-testid="results-tabs"
         >
-          <TabsList aria-label="Vues des résultats" className="w-full flex-wrap justify-start sm:w-auto">
+          <TabsList
+            aria-label="Vues des résultats"
+            className="w-full flex-wrap justify-start sm:w-auto"
+          >
             <TabsTrigger value="timeline" data-testid="results-tab-timeline">
               <Clock className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
               <span>Chronologie</span>

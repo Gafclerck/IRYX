@@ -7,7 +7,7 @@ export const AUDIT_READONLY_NOTICE =
 
 export const AUDIT_EMPTY_TITLE = "Aucun événement d'audit enregistré"
 export const AUDIT_EMPTY_DESCRIPTION =
-  "Les actions effectuées sur ce dossier apparaîtront ici de manière chronologique et scellée."
+  'Les actions effectuées sur ce dossier apparaîtront ici de manière chronologique et scellée.'
 
 export const AUDIT_FILTER_EMPTY_TITLE = 'Aucun événement ne correspond aux filtres'
 export const AUDIT_FILTER_EMPTY_DESCRIPTION =

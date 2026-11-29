@@ -51,7 +51,11 @@ export function Sha256Hash({
 
   return (
     <span className={cn('inline-flex items-center gap-1.5 font-mono text-mono', className)}>
-      <span title={hash} data-testid={testId} className="font-mono text-mono break-all text-primary">
+      <span
+        title={hash}
+        data-testid={testId}
+        className="font-mono text-mono break-all text-primary"
+      >
         {displayed}
       </span>
       <button

@@ -1,4 +1,4 @@
-﻿import { useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { AlertTriangle, CheckCircle2, CircleHelp, XCircle } from 'lucide-react'
 import { AgentBadge } from '../../../components/common/AgentBadge'
 import { SeverityBadge } from '../../../components/common/SeverityBadge'
@@ -22,12 +22,7 @@ import {
   isKnownFindingStatus,
 } from '../constants'
 import { rejectionReasonSchema } from '../schemas/rejectionSchema'
-import type {
-  FindingConfidence,
-  FindingOut,
-  FindingSeverity,
-  ReviewFindingInput,
-} from '../types'
+import type { FindingConfidence, FindingOut, FindingSeverity, ReviewFindingInput } from '../types'
 
 export interface FindingCardProps {
   readonly finding: FindingOut
@@ -190,7 +185,9 @@ export function FindingCard({
             ))}
           </ul>
         ) : (
-          <p className="mt-1 text-small text-secondary">Aucune référence d’observation transmise.</p>
+          <p className="mt-1 text-small text-secondary">
+            Aucune référence d’observation transmise.
+          </p>
         )}
       </div>
 

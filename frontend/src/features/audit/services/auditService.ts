@@ -49,18 +49,15 @@ export async function getAuditTrail(
   const offset = options.offset ?? 0
 
   try {
-    const { data, response, error } = await apiClient.GET(
-      '/api/v1/cases/{case_id}/audit-trail',
-      {
-        params: {
-          path: { case_id: caseId },
-          query: {
-            limit,
-            offset,
-          },
+    const { data, response, error } = await apiClient.GET('/api/v1/cases/{case_id}/audit-trail', {
+      params: {
+        path: { case_id: caseId },
+        query: {
+          limit,
+          offset,
         },
       },
-    )
+    })
 
     if (response.status === 403) {
       throw new AuditApiError(

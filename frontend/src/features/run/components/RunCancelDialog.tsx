@@ -53,7 +53,11 @@ export function RunCancelDialog({ isSubmitting, onCancel, onConfirm }: RunCancel
         }}
       >
         <DialogHeader className="flex flex-row items-start gap-3">
-          <Ban className="mt-0.5 h-6 w-6 shrink-0 text-critical" strokeWidth={1.5} aria-hidden="true" />
+          <Ban
+            className="mt-0.5 h-6 w-6 shrink-0 text-critical"
+            strokeWidth={1.5}
+            aria-hidden="true"
+          />
           <div className="space-y-1.5">
             <DialogTitle id="run-cancel-dialog-title" className="uppercase tracking-wide">
               Confirmer l’annulation de la session

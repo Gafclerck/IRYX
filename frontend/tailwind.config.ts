@@ -4,6 +4,11 @@ export default {
   content: ['./index.html', './src/**/*.{js,ts,jsx,tsx}'],
   theme: {
     colors: {
+      // Mots-clés CSS standards (primitives Radix/shadcn et SVG fill-current)
+      transparent: 'transparent',
+      current: 'currentColor',
+      inherit: 'inherit',
+
       // Surfaces et texte (V1)
       canvas: 'rgb(var(--irix-rgb-black) / <alpha-value>)',
       surface: 'rgb(var(--irix-rgb-shark) / <alpha-value>)',

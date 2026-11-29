@@ -19,17 +19,15 @@ export const DialogOverlay = forwardRef<
 >(({ className, ...props }, ref) => (
   <DialogPrimitive.Overlay
     ref={ref}
-    className={cn(
-      'fixed inset-0 z-50 bg-canvas/80 transition-opacity duration-base',
-      className,
-    )}
+    className={cn('fixed inset-0 z-50 bg-canvas/80 transition-opacity duration-base', className)}
     {...props}
   />
 ))
 DialogOverlay.displayName = DialogPrimitive.Overlay.displayName
 
-export interface DialogContentProps
-  extends ComponentPropsWithoutRef<typeof DialogPrimitive.Content> {
+export interface DialogContentProps extends ComponentPropsWithoutRef<
+  typeof DialogPrimitive.Content
+> {
   readonly hideCloseButton?: boolean
   readonly closeLabel?: string
 }

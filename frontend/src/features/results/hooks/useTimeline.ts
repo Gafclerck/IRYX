@@ -82,7 +82,15 @@ export function useTimeline({ caseId, enabled = true }: UseTimelineOptions): Use
     }
     if (!block || rawItems.length === 0) return 'empty'
     return 'success'
-  }, [apiError?.status, block, isQueryEnabled, query.isError, query.isFetching, query.isPending, rawItems.length])
+  }, [
+    apiError?.status,
+    block,
+    isQueryEnabled,
+    query.isError,
+    query.isFetching,
+    query.isPending,
+    rawItems.length,
+  ])
 
   const errorMessage = query.isError
     ? (apiError?.message ?? 'Échec de la récupération de la chronologie.')
@@ -94,8 +102,7 @@ export function useTimeline({ caseId, enabled = true }: UseTimelineOptions): Use
   }, [])
 
   const resetFilters = useCallback(() => {
-    const alreadyEmpty =
-      page === 1 && !filters.sourceId && !filters.startDate && !filters.endDate
+    const alreadyEmpty = page === 1 && !filters.sourceId && !filters.startDate && !filters.endDate
     setFilters(EMPTY_TIMELINE_FILTERS)
     setPage(1)
     if (alreadyEmpty) {

@@ -103,7 +103,11 @@ export function EvidenceTable({
             data-testid="evidence-polling-indicator"
             aria-live="polite"
           >
-            <RotateCw className="h-3.5 w-3.5 animate-spin text-primary-text" strokeWidth={1.5} aria-hidden="true" />
+            <RotateCw
+              className="h-3.5 w-3.5 animate-spin text-primary-text"
+              strokeWidth={1.5}
+              aria-hidden="true"
+            />
             <span>Synchronisation de l’ingestion...</span>
           </div>
         )}
@@ -253,7 +257,11 @@ export function EvidenceTable({
                         <td className="whitespace-nowrap px-4 py-3">
                           {statusInfo.isIntegrity ? (
                             <Badge variant="success" data-testid={`status-badge-${item.id}`}>
-                              <CheckCircle2 className="h-3.5 w-3.5 text-success" strokeWidth={1.5} aria-hidden="true" />
+                              <CheckCircle2
+                                className="h-3.5 w-3.5 text-success"
+                                strokeWidth={1.5}
+                                aria-hidden="true"
+                              />
                               <span>{statusInfo.label}</span>
                             </Badge>
                           ) : statusInfo.isFailed ? (
@@ -264,12 +272,20 @@ export function EvidenceTable({
                               }
                               data-testid={`status-badge-${item.id}`}
                             >
-                              <AlertTriangle className="h-3.5 w-3.5 text-critical" strokeWidth={1.5} aria-hidden="true" />
+                              <AlertTriangle
+                                className="h-3.5 w-3.5 text-critical"
+                                strokeWidth={1.5}
+                                aria-hidden="true"
+                              />
                               <span>{statusInfo.label}</span>
                             </Badge>
                           ) : statusInfo.label === 'EN COURS' ? (
                             <Badge variant="primary" data-testid={`status-badge-${item.id}`}>
-                              <RotateCw className="h-3 w-3 animate-spin text-primary-text" strokeWidth={1.5} aria-hidden="true" />
+                              <RotateCw
+                                className="h-3 w-3 animate-spin text-primary-text"
+                                strokeWidth={1.5}
+                                aria-hidden="true"
+                              />
                               <span>
                                 {statusInfo.label}
                                 {item.ingestionProgress > 0 ? ` (${item.ingestionProgress}%)` : ''}
@@ -277,12 +293,20 @@ export function EvidenceTable({
                             </Badge>
                           ) : statusInfo.label === 'EN ATTENTE' ? (
                             <Badge variant="default" data-testid={`status-badge-${item.id}`}>
-                              <Clock className="h-3 w-3 text-secondary" strokeWidth={1.5} aria-hidden="true" />
+                              <Clock
+                                className="h-3 w-3 text-secondary"
+                                strokeWidth={1.5}
+                                aria-hidden="true"
+                              />
                               <span>{statusInfo.label}</span>
                             </Badge>
                           ) : (
                             <Badge variant="warning" data-testid={`status-badge-${item.id}`}>
-                              <AlertCircle className="h-3.5 w-3.5 text-warning" strokeWidth={1.5} aria-hidden="true" />
+                              <AlertCircle
+                                className="h-3.5 w-3.5 text-warning"
+                                strokeWidth={1.5}
+                                aria-hidden="true"
+                              />
                               <span>{statusInfo.label}</span>
                             </Badge>
                           )}

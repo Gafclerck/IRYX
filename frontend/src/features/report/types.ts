@@ -12,14 +12,7 @@ export type ReportDocument = ReportOut
 export type ReportFormatFilter = 'all' | ReportFormat
 
 export type ReportViewState =
-  | 'loading'
-  | 'empty'
-  | 'generating'
-  | 'ready'
-  | 'forbidden'
-  | 'error'
-  | 'networkCutoff'
-  | 'unknown'
+  'loading' | 'empty' | 'generating' | 'ready' | 'forbidden' | 'error' | 'networkCutoff' | 'unknown'
 
 export interface ReportDownloadResult {
   readonly blob: Blob

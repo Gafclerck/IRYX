@@ -1,4 +1,4 @@
-﻿export { FindingCard } from './FindingCard'
+export { FindingCard } from './FindingCard'
 export { GateH3Section } from './GateH3Section'
 export {
   ReviewEmptyState,

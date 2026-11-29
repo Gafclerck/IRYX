@@ -20,7 +20,13 @@ import {
 } from '../constants'
 
 export function ReportLoadingState() {
-  return <LoadingSkeleton rows={4} label="Chargement des rapports scellés" data-testid="report-loading" />
+  return (
+    <LoadingSkeleton
+      rows={4}
+      label="Chargement des rapports scellés"
+      data-testid="report-loading"
+    />
+  )
 }
 
 export function ReportEmptyState({ caseId }: { readonly caseId?: string }) {

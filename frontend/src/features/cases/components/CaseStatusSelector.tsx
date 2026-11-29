@@ -111,7 +111,11 @@ export function CaseStatusSelector({
           role="status"
           aria-live="polite"
         >
-          <Loader2 className="h-3.5 w-3.5 animate-spin text-primary-text" strokeWidth={1.5} aria-hidden="true" />
+          <Loader2
+            className="h-3.5 w-3.5 animate-spin text-primary-text"
+            strokeWidth={1.5}
+            aria-hidden="true"
+          />
           <span>Synchronisation...</span>
         </span>
       )}

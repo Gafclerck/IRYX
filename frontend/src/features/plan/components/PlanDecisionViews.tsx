@@ -15,7 +15,11 @@ export function PlanValidatedView({ caseId }: PlanValidatedViewProps) {
       data-testid="plan-validated-view"
     >
       <div className="flex items-start gap-3">
-        <CheckCircle2 className="mt-0.5 h-6 w-6 shrink-0 text-success" strokeWidth={1.5} aria-hidden="true" />
+        <CheckCircle2
+          className="mt-0.5 h-6 w-6 shrink-0 text-success"
+          strokeWidth={1.5}
+          aria-hidden="true"
+        />
         <div className="space-y-1.5">
           <h2 className="font-display text-h3 uppercase tracking-wide text-primary">Validé</h2>
           <p className="text-body text-secondary">
@@ -41,7 +45,11 @@ export function PlanReplanificationView() {
       role="status"
       data-testid="plan-replanification-view"
     >
-      <Wrench className="mt-0.5 h-6 w-6 shrink-0 text-warning" strokeWidth={1.5} aria-hidden="true" />
+      <Wrench
+        className="mt-0.5 h-6 w-6 shrink-0 text-warning"
+        strokeWidth={1.5}
+        aria-hidden="true"
+      />
       <div className="space-y-1.5">
         <h2 className="font-display text-h3 uppercase tracking-wide text-primary">
           REFUSÉ — REPLANIFICATION EN COURS
@@ -69,7 +77,11 @@ export function PlanDecisionErrorView({ message, onRetry }: PlanDecisionErrorVie
       data-testid="plan-decision-error"
     >
       <div className="flex items-start gap-3">
-        <AlertTriangle className="mt-0.5 h-6 w-6 shrink-0 text-critical" strokeWidth={1.5} aria-hidden="true" />
+        <AlertTriangle
+          className="mt-0.5 h-6 w-6 shrink-0 text-critical"
+          strokeWidth={1.5}
+          aria-hidden="true"
+        />
         <div className="space-y-1">
           <h2 className="font-display text-h3 uppercase tracking-wide text-primary">
             ÉCHEC DE LA TRANSMISSION
@@ -112,7 +124,11 @@ export function PlanConflictView({ status, phase, message, onRefresh }: PlanConf
       data-testid="plan-conflict-view"
     >
       <div className="flex items-start gap-3">
-        <AlertTriangle className="mt-0.5 h-6 w-6 shrink-0 text-warning" strokeWidth={1.5} aria-hidden="true" />
+        <AlertTriangle
+          className="mt-0.5 h-6 w-6 shrink-0 text-warning"
+          strokeWidth={1.5}
+          aria-hidden="true"
+        />
         <div className="space-y-1.5">
           <h2 className="font-display text-h3 uppercase tracking-wide text-primary">
             CONFLIT — ÉTAT RÉEL DU SERVEUR

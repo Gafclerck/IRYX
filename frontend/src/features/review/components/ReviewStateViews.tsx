@@ -1,4 +1,4 @@
-﻿import { Link } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import { ArrowLeft, LoaderCircle } from 'lucide-react'
 import {
   EmptyState,
