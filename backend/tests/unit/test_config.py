@@ -103,12 +103,21 @@ def test_get_settings_caching() -> None:
     assert s1 is s2
 
 
-def test_evidence_staging_path_default() -> None:
+def test_evidence_staging_path_default(monkeypatch: pytest.MonkeyPatch) -> None:
     """Verify evidence_staging_path defaults to {evidence_storage_path}/staging."""
-    settings = Settings(secret_key="test-key", evidence_storage_path="/var/evidence/")
+    monkeypatch.delenv("EVIDENCE_STAGING_PATH", raising=False)
+    settings = Settings(
+        _env_file=None,
+        secret_key="test-key",
+        evidence_storage_path="/var/evidence/",
+    )
     assert settings.evidence_staging_path == "/var/evidence/staging"
 
-    settings2 = Settings(secret_key="test-key", evidence_storage_path="/var/evidence")
+    settings2 = Settings(
+        _env_file=None,
+        secret_key="test-key",
+        evidence_storage_path="/var/evidence",
+    )
     assert settings2.evidence_staging_path == "/var/evidence/staging"
 
 

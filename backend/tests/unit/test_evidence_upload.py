@@ -386,12 +386,12 @@ async def test_upload_evidence_filename_sanitization_and_validation(
 ) -> None:
     """Verify filename cleaning (backslashes, path traversal, empty fallback) and 255 limit."""
     case, user = seeded_case
-    service = EvidenceService(db_session)
 
     with (
         patch("iryx.evidence.services.get_settings", return_value=mock_settings),
         patch("iryx.evidence.services.process_evidence_ingestion.delay"),
     ):
+        service = EvidenceService(db_session)
         # Windows path traversal
         u1 = create_upload_file(r"C:\Windows\Temp\..\evidence_win.raw", b"Content 1")
         ev1, _ = await service.upload_evidence(case.id, u1, user.id)

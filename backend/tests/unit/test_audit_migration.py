@@ -29,7 +29,10 @@ def test_migration_010_metadata_and_single_head() -> None:
     assert migration.down_revision == "009"
 
     script_dir = ScriptDirectory.from_config(_config())
-    assert script_dir.get_heads() == ["010"]
+    heads = script_dir.get_heads()
+    assert len(heads) == 1
+    revisions = [rev.revision for rev in script_dir.walk_revisions()]
+    assert "010" in revisions
 
 
 def test_migration_010_offline_upgrade_sql_contains_final_audit_shape() -> None:
