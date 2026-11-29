@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
+import { queryKeys } from '../../../app/queryKeys'
 import { getCases, CasesError } from '../../../api/cases'
 import type { CaseListResponse, GetCasesParams } from '../../../api/cases-types'
 import { DEFAULT_PAGE_SIZE } from '../../../api/cases-types'
@@ -26,7 +27,7 @@ export function useCases(options: UseCasesOptions = {}) {
   const retry = options.retry !== undefined ? options.retry : false
 
   return useQuery<CaseListResponse, CasesError>({
-    queryKey: ['cases', { page, limit, search }],
+    queryKey: queryKeys.cases.list({ page, limit, search }),
     queryFn: () => getCases({ page, limit, search }),
     enabled,
     retry,

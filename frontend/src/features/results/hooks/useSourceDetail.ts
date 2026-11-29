@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
+import { queryKeys } from '../../../app/queryKeys'
 import { getObservationSource, SourcePanelApiError } from '../services/sourcePanelService'
 import type { ObservationRead } from '../types'
 
@@ -29,7 +30,7 @@ export function useSourceDetail({
   enabled = true,
 }: UseSourceDetailOptions): UseSourceDetailResult {
   const query = useQuery({
-    queryKey: ['source-detail', caseId, observationId],
+    queryKey: queryKeys.results.source(caseId, observationId ?? ''),
     queryFn: () => getObservationSource(caseId, observationId!),
     enabled: Boolean(enabled && caseId && observationId),
     retry: false,

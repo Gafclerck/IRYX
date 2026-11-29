@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
+import { queryKeys } from '../../../app/queryKeys'
 import { getEvidenceDetail, EvidenceApiError } from '../services/evidenceService'
 import type { EvidenceDetail } from '../types'
 
@@ -33,7 +34,7 @@ export function useEvidenceDetail({
   enabled = true,
 }: UseEvidenceDetailOptions): UseEvidenceDetailResult {
   const query = useQuery({
-    queryKey: ['evidence-detail', caseId, evidenceId],
+    queryKey: queryKeys.evidence.detail(caseId, evidenceId ?? ''),
     queryFn: () => getEvidenceDetail(caseId, evidenceId!),
     enabled: Boolean(enabled && caseId && evidenceId),
     retry: false,

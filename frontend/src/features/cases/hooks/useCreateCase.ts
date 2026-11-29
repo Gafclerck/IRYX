@@ -1,4 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { queryKeys } from '../../../app/queryKeys'
 import { createCase, CaseCreationError } from '../../../api/cases'
 import type { CreateCasePayload, CreateCaseResponse } from '../../../api/cases-types'
 
@@ -18,7 +19,7 @@ export function useCreateCase(options: UseCreateCaseOptions = {}) {
     mutationFn: (payload) => createCase(payload),
     onSuccess: (createdCase) => {
       // Invalidation immédiate du cache de consultation des dossiers
-      queryClient.invalidateQueries({ queryKey: ['cases'] })
+      queryClient.invalidateQueries({ queryKey: queryKeys.cases.all })
       options.onSuccess?.(createdCase)
     },
     onError: (error) => {

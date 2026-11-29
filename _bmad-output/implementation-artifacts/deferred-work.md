@@ -69,3 +69,7 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-10-3-migration-design-tokens-v1-typographies-et-declinaisons-du-logo-irix.md`
   summary: Conserver les mots-clés CSS `transparent`, `current` et `inherit` dans `frontend/tailwind.config.ts` (`theme.colors`) pour supporter `fill-current` (`EvidenceTable.tsx:482`) et les primitives Radix/shadcn.
   evidence: L'absence de `transparent`, `current` et `inherit` dans `theme.colors` est préexistante au `tailwind.config.ts` initial et empêche la compilation de `fill-current` et `bg-transparent`/`border-transparent` jusqu'à la Story 10.5.
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-10-4-centralisation-tanstack-query-registre-de-cles-et-scrutation.md`
+  summary: Supprimer les constantes `ADR0008_*` / `DP05_*` et les helpers locaux `readRetryAfter` dupliqués dans `features/{evidence,plan,review,run}` lors de la migration de leurs hooks vers `usePollingQuery`.
+  evidence: La duplication de ces constantes et parseurs `Retry-After` dans `features/evidence/constants.ts`, `features/plan/constants.ts`, `evidenceService.ts`, `planService.ts`, `reviewService.ts` et `runService.ts` est préexistante à la Story 10.4 ; la migration des hooks associés est planifiée en Épics 13 et 14.
