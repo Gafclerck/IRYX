@@ -2,11 +2,62 @@
 
 import uuid
 from abc import ABC, abstractmethod
+from pathlib import Path
 from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from iryx.core.config import get_settings
+from iryx.core.exceptions import ValidationException
 from iryx.gateway.models import ToolExecutionStatus
+
+
+def resolve_confined_evidence_path(
+    raw_path: str | Path,
+    *,
+    allowed_roots: tuple[str | Path, ...] | None = None,
+) -> Path:
+    """Resolve a file path and ensure it stays confined within evidence storage or staging."""
+    raw_str = str(raw_path)
+    if not raw_str.strip():
+        raise ValidationException("Chemin de fichier non autorisé ou hors périmètre: ''.")
+    if "\x00" in raw_str:
+        raise ValidationException(
+            "Chemin de fichier non autorisé ou invalide: caractère nul détecté."
+        )
+
+    try:
+        resolved = Path(raw_path).resolve()
+    except (OSError, RuntimeError, ValueError) as exc:
+        raise ValidationException(
+            f"Chemin de fichier non autorisé ou hors périmètre: '{raw_path}'."
+        ) from exc
+
+    if allowed_roots is None:
+        settings = get_settings()
+        raw_allowed: tuple[str | Path, ...] = (
+            settings.evidence_storage_path,
+            settings.evidence_staging_path,
+        )
+    else:
+        raw_allowed = allowed_roots
+
+    allowed_dirs: list[Path] = []
+    for d in raw_allowed:
+        d_str = str(d) if isinstance(d, Path) else d
+        if isinstance(d_str, str) and d_str.strip():
+            try:
+                allowed_dirs.append(Path(d).resolve())
+            except (OSError, RuntimeError, ValueError):
+                continue
+
+    if not allowed_dirs or not any(
+        resolved.is_relative_to(allowed_dir) for allowed_dir in allowed_dirs
+    ):
+        raise ValidationException(
+            f"Chemin de fichier non autorisé ou hors périmètre: '{raw_path}'."
+        )
+    return resolved
 
 
 class ToolExecutionContext(BaseModel):

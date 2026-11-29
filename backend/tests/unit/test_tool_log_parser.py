@@ -431,10 +431,14 @@ async def test_nonexistent_file_path_raises_not_found() -> None:
 
 
 @pytest.mark.asyncio
-async def test_nonexistent_evidence_id_raises_not_found(tmp_path: Path) -> None:
+async def test_nonexistent_evidence_id_raises_not_found(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """Verify missing evidence file on disk raises ValidationException or NotFoundException."""
     settings = get_settings()
-    settings.evidence_staging_path = str(tmp_path / "staging")
+    monkeypatch.setattr(settings, "evidence_staging_path", str(tmp_path / "staging"))
+    monkeypatch.setattr(settings, "evidence_storage_path", str(tmp_path / "storage"))
 
     tool = LogCsvParserTool()
     fake_evidence_id = uuid.uuid4()
@@ -448,7 +452,10 @@ async def test_nonexistent_evidence_id_raises_not_found(tmp_path: Path) -> None:
 
 
 @pytest.mark.asyncio
-async def test_sealed_evidence_file_reading(tmp_path: Path) -> None:
+async def test_sealed_evidence_file_reading(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """Verify resolving sealed evidence from evidence_staging_path/{evidence_id}.bin."""
     staging_dir = tmp_path / "staging"
     staging_dir.mkdir(parents=True, exist_ok=True)
@@ -460,7 +467,8 @@ async def test_sealed_evidence_file_reading(tmp_path: Path) -> None:
     )
 
     settings = get_settings()
-    settings.evidence_staging_path = str(staging_dir)
+    monkeypatch.setattr(settings, "evidence_staging_path", str(staging_dir))
+    monkeypatch.setattr(settings, "evidence_storage_path", str(tmp_path / "storage"))
 
     tool = LogCsvParserTool()
     params = LogCsvParserParameters(
@@ -592,10 +600,12 @@ async def test_tool_runner_nonexistent_evidence_no_orphan(
     db_session: Session,
     test_case: Case,
     tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Verify tool with missing evidence raises exception with no orphan ToolExecution."""
     settings = get_settings()
-    settings.evidence_staging_path = str(tmp_path / "staging")
+    monkeypatch.setattr(settings, "evidence_staging_path", str(tmp_path / "staging"))
+    monkeypatch.setattr(settings, "evidence_storage_path", str(tmp_path / "storage"))
 
     registry = ToolRegistry()
     registry.register(LogCsvParserTool())

@@ -81,6 +81,7 @@ def patched_seed(
         patch("iryx.scripts.seed_data.get_settings", return_value=settings),
         patch("iryx.evidence.tasks.SessionLocal", side_effect=session_factory),
         patch("iryx.evidence.tasks.get_settings", return_value=settings),
+        patch("iryx.gateway.base.get_settings", return_value=settings),
     ):
         yield
 

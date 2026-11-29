@@ -193,10 +193,38 @@ class ExecutorAgent:
                         break
                     continue
 
-            # Prepare parameters and execution context
+            # Prepare parameters and enforce target_evidence_id confinement (CWE-22 / cross-case)
             params = dict(step.parameters)
-            if "evidence_id" not in params or params["evidence_id"] is None:
-                params["evidence_id"] = str(step.target_evidence_id)
+            if "file_path" in params and params["file_path"] is not None:
+                err_msg = (
+                    f"Étape {step.step_id} ({step.tool_name}) rejetée : "
+                    "le paramètre 'file_path' est interdit dans le plan d'exécution ; "
+                    "utilisez exclusivement 'target_evidence_id'."
+                )
+                logger.warning(err_msg)
+                errors.append(err_msg)
+                error_count += 1
+                if step_blocking or not step_continue:
+                    is_paused = True
+                    break
+                continue
+            if (
+                "evidence_id" in params
+                and params["evidence_id"] is not None
+                and str(params["evidence_id"]) != str(step.target_evidence_id)
+            ):
+                err_msg = (
+                    f"Étape {step.step_id} ({step.tool_name}) rejetée : "
+                    "'evidence_id' ne correspond pas à 'target_evidence_id'."
+                )
+                logger.warning(err_msg)
+                errors.append(err_msg)
+                error_count += 1
+                if step_blocking or not step_continue:
+                    is_paused = True
+                    break
+                continue
+            params["evidence_id"] = str(step.target_evidence_id)
 
             ctx_case_id = case_uuid_obj or uuid.uuid4()
             context = ToolExecutionContext(
