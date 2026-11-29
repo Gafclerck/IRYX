@@ -104,10 +104,10 @@ development_status:
   epic-9-retrospective: optional
 
   epic-10: done
-  10-1-assainissement-de-la-baseline-tests-et-encodage-utf-8: review
-  10-2-régénération-du-contrat-openapi-réel-et-des-types-typescript: review
-  10-3-migration-design-tokens-v1-typographies-et-déclinaisons-du-l: review
-  10-4-centralisation-tanstack-query-registre-de-cles-et-scrutation: review
+  10-1-assainissement-de-la-baseline-tests-et-encodage-utf-8: done
+  10-2-régénération-du-contrat-openapi-réel-et-des-types-typescript: done
+  10-3-migration-design-tokens-v1-typographies-et-déclinaisons-du-l: done
+  10-4-centralisation-tanstack-query-registre-de-cles-et-scrutation: done
   10-5-primitives-ui-radix-shadcn-et-composants-d-états-transverses: done
   epic-10-retrospective: optional
 

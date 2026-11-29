@@ -26,7 +26,10 @@ function renderEvidence(initialPath = '/cases/case-001/evidence') {
         <Routes>
           <Route path="/cases/:caseId/evidence" element={<EvidencePage />} />
           <Route path="/cases/:caseId/evidence/:evidenceId" element={<EvidencePage />} />
-          <Route path="/cases/:caseId/plan" element={<div data-testid="plan-route-target">Plan Route</div>} />
+          <Route
+            path="/cases/:caseId/plan"
+            element={<div data-testid="plan-route-target">Plan Route</div>}
+          />
         </Routes>
       </MemoryRouter>
     </QueryClientProvider>,

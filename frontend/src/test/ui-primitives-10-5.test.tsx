@@ -249,9 +249,7 @@ describe('Story 10.5 : Primitives UI Radix/shadcn, StateView et atomes métier I
       await user.click(screen.getByRole('button', { name: 'Ajouter' }))
       expect(onEmptyAction).toHaveBeenCalledTimes(1)
 
-      rerender(
-        <StateView state="error" errorMessage="Panne serveur 500." onRetry={onRetry} />,
-      )
+      rerender(<StateView state="error" errorMessage="Panne serveur 500." onRetry={onRetry} />)
       expect(screen.getByTestId('state-error')).toBeInTheDocument()
       expect(screen.getByText('Panne serveur 500.')).toBeInTheDocument()
       await user.click(screen.getByRole('button', { name: 'Réessayer' }))

@@ -57,7 +57,11 @@ describe("Story 15.1 - Piste d'audit immuable RBAC", () => {
   let originalFetch: typeof globalThis.fetch
   let simulation: string | null
   let delayedMs: number
-  let auditRequests: { readonly url: string; readonly offset: string | null; readonly limit: string | null }[]
+  let auditRequests: {
+    readonly url: string
+    readonly offset: string | null
+    readonly limit: string | null
+  }[]
   let storageSetItem: ReturnType<typeof vi.spyOn>
   let clipboardWriteText: ReturnType<typeof vi.fn>
   let user: ReturnType<typeof userEvent.setup>
@@ -160,7 +164,9 @@ describe("Story 15.1 - Piste d'audit immuable RBAC", () => {
     expect(within(rows[1]!).getByText('evidence.uploaded')).toBeInTheDocument()
     expect(within(rows[2]!).getByText('gate.h1.approved')).toBeInTheDocument()
 
-    expect(screen.queryByRole('button', { name: /supprimer|modifier|éditer/i })).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: /supprimer|modifier|éditer/i }),
+    ).not.toBeInTheDocument()
 
     await user.click(screen.getByTestId('audit-copy-hash-audit-001'))
     expect(clipboardWriteText).toHaveBeenCalledWith(

@@ -306,14 +306,14 @@ export const MOCK_CASES = [
   },
 ]
 
-const INITIAL_MOCK_CASES = [...MOCK_CASES]
+const INITIAL_MOCK_CASES = MOCK_CASES.map((c) => ({ ...c }))
 
 /**
  * Réinitialise la liste des dossiers simulés à son état initial (Story F1.7).
  */
 export function resetMockCases() {
   MOCK_CASES.length = 0
-  MOCK_CASES.push(...INITIAL_MOCK_CASES)
+  MOCK_CASES.push(...INITIAL_MOCK_CASES.map((c) => ({ ...c })))
 }
 
 /**
@@ -871,7 +871,8 @@ function buildMockTimelineEvents(caseId: string): components['schemas']['Timelin
       tool_execution_id: obs.tool_execution_id ?? null,
       evidence_id: obs.source_id ?? null,
       evidence_name: typeof content.file_name === 'string' ? content.file_name : null,
-      summary: typeof content.summary === 'string' ? content.summary : `${obs.tool_name} — observation`,
+      summary:
+        typeof content.summary === 'string' ? content.summary : `${obs.tool_name} — observation`,
       source_location: obs.source_location ?? null,
       details: content,
       findings: isCorrelated
@@ -1050,9 +1051,9 @@ export const MOCK_REPORT_NO_FINDINGS_CONTENT = buildMockReportContent(
   'Aucun finding validé en porte H2.',
 )
 export const MOCK_REPORT_SHA256_MD =
-  '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef'
+  'cb280956a2a214a05f52141da50ab7287ebb3a09f2e786290c44561a12441e5b'
 export const MOCK_REPORT_SHA256_JSON =
-  'fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210'
+  '66ea182f966578a97a278b5db5d5f9accde062b6044de4e8d62ba6cf27352c68'
 
 export function buildMockReportsList(caseId: string): components['schemas']['ReportOut'][] {
   return [
@@ -1180,6 +1181,130 @@ function buildMockReportTask(caseId: string, status = 'pending', progress = 0) {
     progress,
     poll_url: `/api/v1/cases/${caseId}/tasks/${MOCK_REPORT_TASK_ID}`,
   }
+}
+
+function handleMockCasesListRequest(request: Request, orgIdFilter?: string) {
+  const authHeader = request.headers.get('Authorization')
+
+  if (!authHeader || !authHeader.startsWith('Bearer ')) {
+    return HttpResponse.json<ErrorResponse>(
+      { detail: "Jeton d'accès expiré ou absent." },
+      { status: 401 },
+    )
+  }
+
+  const token = authHeader.replace('Bearer ', '').trim()
+
+  if (token === 'mock-expired-token' || token.includes('expired')) {
+    return HttpResponse.json<ErrorResponse>(
+      { detail: "Jeton d'accès expiré ou absent." },
+      { status: 401 },
+    )
+  }
+
+  const simHeader = request.headers.get('X-Simulation-Cases')
+
+  if (token === 'mock-forbidden-token' || simHeader === 'forbidden') {
+    return HttpResponse.json<ErrorResponse>(
+      {
+        detail:
+          "Accès refusé. Vous n'avez pas accès aux dossiers de cette organisation. Veuillez contacter votre administrateur.",
+      },
+      { status: 403 },
+    )
+  }
+
+  if (
+    token === 'mock-server-error-token' ||
+    token.includes('server-error') ||
+    simHeader === 'server-error'
+  ) {
+    return HttpResponse.json<ErrorResponse>(
+      { detail: 'Erreur interne du serveur lors de la récupération des dossiers.' },
+      { status: 500 },
+    )
+  }
+
+  if (simHeader === 'empty') {
+    return HttpResponse.json(
+      {
+        items: [],
+        total: 0,
+        total_items: 0,
+        limit: 10,
+        offset: 0,
+        has_more: false,
+      },
+      { status: 200 },
+    )
+  }
+
+  const url = new URL(request.url)
+  const hasLimit = url.searchParams.has('limit')
+  const hasOffset = url.searchParams.has('offset')
+  const hasSearch = url.searchParams.has('search')
+
+  if (!orgIdFilter && !hasLimit && !hasOffset && !hasSearch) {
+    return HttpResponse.json(
+      {
+        items: [],
+        total: 0,
+        total_items: 0,
+        limit: 20,
+        offset: 0,
+        has_more: false,
+      },
+      { status: 200 },
+    )
+  }
+
+  const limitParam = parseInt(url.searchParams.get('limit') || '10', 10)
+  const limit = isNaN(limitParam) || limitParam <= 0 ? 10 : Math.min(limitParam, 100)
+  const offsetParam = parseInt(url.searchParams.get('offset') || '0', 10)
+  const offset = isNaN(offsetParam) || offsetParam < 0 ? 0 : offsetParam
+  const search = url.searchParams.get('search')?.trim().toLowerCase() || ''
+  const statusParam = url.searchParams.get('status')?.trim().toLowerCase() || ''
+  const sortParam = url.searchParams.get('sort')?.trim() || ''
+
+  let filtered = [...MOCK_CASES]
+  if (orgIdFilter) {
+    filtered = filtered.filter((c) => c.organization_id === orgIdFilter)
+  }
+  if (search) {
+    filtered = filtered.filter(
+      (c) =>
+        c.title.toLowerCase().includes(search) ||
+        (c.description && c.description.toLowerCase().includes(search)),
+    )
+  }
+  if (statusParam && statusParam !== 'all') {
+    filtered = filtered.filter((c) => c.status === statusParam)
+  }
+  if (sortParam === 'created_asc') {
+    filtered.sort((a, b) => a.created_at.localeCompare(b.created_at))
+  } else if (sortParam === 'created_desc') {
+    filtered.sort((a, b) => b.created_at.localeCompare(a.created_at))
+  } else if (sortParam === 'title_asc') {
+    filtered.sort((a, b) => a.title.localeCompare(b.title, 'fr'))
+  } else if (sortParam === 'evidence_desc') {
+    filtered.sort((a, b) => (b.evidence_count ?? 0) - (a.evidence_count ?? 0))
+  }
+
+  const total = filtered.length
+  const items = filtered.slice(offset, offset + limit)
+  const hasMore = offset + items.length < total
+
+  return HttpResponse.json(
+    {
+      items,
+      total,
+      total_items: total,
+      limit,
+      offset,
+      has_more: hasMore,
+    },
+    { status: 200 },
+  )
 }
 
 export const handlers = [
@@ -1416,10 +1541,9 @@ export const handlers = [
     })
   }),
 
-  // GET /api/v1/cases (simulée, contrat cible : openapi.json - Stories F1.3 et F1.6)
-  http.get('*/api/v1/cases', ({ request }) => {
+  // GET /api/v1/organizations/:orgId/members (contrat réel openapi.json)
+  http.get('*/api/v1/organizations/:orgId/members', ({ request }) => {
     const authHeader = request.headers.get('Authorization')
-
     if (!authHeader || !authHeader.startsWith('Bearer ')) {
       return HttpResponse.json<ErrorResponse>(
         { detail: "Jeton d'accès expiré ou absent." },
@@ -1428,120 +1552,42 @@ export const handlers = [
     }
 
     const token = authHeader.replace('Bearer ', '').trim()
-
     if (token === 'mock-expired-token' || token.includes('expired')) {
       return HttpResponse.json<ErrorResponse>(
         { detail: "Jeton d'accès expiré ou absent." },
         { status: 401 },
       )
     }
-
-    const simHeader = request.headers.get('X-Simulation-Cases')
-
-    // Simulation accès refusé 403 Forbidden (Story F1.6)
-    if (token === 'mock-forbidden-token' || simHeader === 'forbidden') {
+    if (token === 'mock-forbidden-token') {
       return HttpResponse.json<ErrorResponse>(
-        {
-          detail:
-            "Accès refusé. Vous n'avez pas accès aux dossiers de cette organisation. Veuillez contacter votre administrateur.",
-        },
+        { detail: 'Accès refusé aux membres de l’organisation.' },
         { status: 403 },
       )
     }
 
-    // Simulation erreur interne 500 (Story F1.6)
-    if (
-      token === 'mock-server-error-token' ||
-      token.includes('server-error') ||
-      simHeader === 'server-error'
-    ) {
-      return HttpResponse.json<ErrorResponse>(
-        { detail: 'Erreur interne du serveur lors de la récupération des dossiers.' },
-        { status: 500 },
-      )
-    }
-
-    // Simulation organisation sans dossier ou recherche infructueuse (Story F1.6)
-    if (simHeader === 'empty') {
-      return HttpResponse.json(
-        {
-          items: [],
-          total: 0,
-          total_items: 0,
-          limit: 10,
-          offset: 0,
-          has_more: false,
-        },
-        { status: 200 },
-      )
-    }
-
-    const url = new URL(request.url)
-    const hasLimit = url.searchParams.has('limit')
-    const hasOffset = url.searchParams.has('offset')
-    const hasSearch = url.searchParams.has('search')
-
-    // Règle de compatibilité ascendante stricte avec les tests F1.3 et F1.4
-    // (qui appellent GET /api/v1/cases sans paramètre de pagination et attendent items: [])
-    if (!hasLimit && !hasOffset && !hasSearch) {
-      return HttpResponse.json(
-        {
-          items: [],
-          total: 0,
-          total_items: 0,
-          limit: 20,
-          offset: 0,
-          has_more: false,
-        },
-        { status: 200 },
-      )
-    }
-
-    const limitParam = parseInt(url.searchParams.get('limit') || '10', 10)
-    const limit = isNaN(limitParam) || limitParam <= 0 ? 10 : Math.min(limitParam, 100)
-    const offsetParam = parseInt(url.searchParams.get('offset') || '0', 10)
-    const offset = isNaN(offsetParam) || offsetParam < 0 ? 0 : offsetParam
-    const search = url.searchParams.get('search')?.trim().toLowerCase() || ''
-    const statusParam = url.searchParams.get('status')?.trim().toLowerCase() || ''
-    const sortParam = url.searchParams.get('sort')?.trim() || ''
-
-    let filtered = [...MOCK_CASES]
-    if (search) {
-      filtered = filtered.filter(
-        (c) =>
-          c.title.toLowerCase().includes(search) ||
-          (c.description && c.description.toLowerCase().includes(search)),
-      )
-    }
-    if (statusParam && statusParam !== 'all') {
-      filtered = filtered.filter((c) => c.status === statusParam)
-    }
-    if (sortParam === 'created_asc') {
-      filtered.sort((a, b) => a.created_at.localeCompare(b.created_at))
-    } else if (sortParam === 'created_desc') {
-      filtered.sort((a, b) => b.created_at.localeCompare(a.created_at))
-    } else if (sortParam === 'title_asc') {
-      filtered.sort((a, b) => a.title.localeCompare(b.title, 'fr'))
-    } else if (sortParam === 'evidence_desc') {
-      filtered.sort((a, b) => (b.evidence_count ?? 0) - (a.evidence_count ?? 0))
-    }
-
-    const total = filtered.length
-    const items = filtered.slice(offset, offset + limit)
-    const hasMore = offset + items.length < total
-
-    return HttpResponse.json(
-      {
-        items,
-        total,
-        total_items: total,
-        limit,
-        offset,
-        has_more: hasMore,
-      },
-      { status: 200 },
-    )
+    return HttpResponse.json({
+      items: MOCK_CASE_MEMBERS.map((m) => ({
+        user_id: m.id,
+        email: m.email,
+        role: m.role,
+        created_at: '2026-11-01T00:00:00Z',
+        updated_at: '2026-11-20T00:00:00Z',
+      })),
+      total: MOCK_CASE_MEMBERS.length,
+      total_items: MOCK_CASE_MEMBERS.length,
+      limit: 50,
+      offset: 0,
+      has_more: false,
+    })
   }),
+
+  // GET /api/v1/organizations/:orgId/cases (contrat réel openapi.json)
+  http.get('*/api/v1/organizations/:orgId/cases', ({ params, request }) =>
+    handleMockCasesListRequest(request, String(params.orgId || '')),
+  ),
+
+  // GET /api/v1/cases (simulée, contrat cible : openapi.json - Stories F1.3 et F1.6)
+  http.get('*/api/v1/cases', ({ request }) => handleMockCasesListRequest(request)),
 
   /**
    * Création d'un nouveau dossier d'investigation rattaché à une organisation (Story 12.2 / E2).
@@ -1988,7 +2034,7 @@ export const handlers = [
     const simulation = request.headers.get('X-Simulation-Correlations')
     if (simulation === 'forbidden' || isTimelineForbidden(request, caseId)) {
       return HttpResponse.json<ErrorResponse>(
-        { detail: "Accès refusé aux corrélations de ce dossier." },
+        { detail: 'Accès refusé aux corrélations de ce dossier.' },
         { status: 403 },
       )
     }
@@ -3573,7 +3619,11 @@ export const handlers = [
     const findingId = String(params.findingId)
     const simulation = request.headers.get('X-Simulation-Findings')
 
-    if (token === 'mock-forbidden-token' || simulation === 'forbidden' || caseId === 'case-forbidden') {
+    if (
+      token === 'mock-forbidden-token' ||
+      simulation === 'forbidden' ||
+      caseId === 'case-forbidden'
+    ) {
       return HttpResponse.json<ErrorResponse>(
         { detail: "Accès refusé. Vous n'avez pas l'autorisation d'arbitrer ce constat." },
         { status: 403 },
@@ -3593,11 +3643,17 @@ export const handlers = [
     try {
       body = (await request.json()) as components['schemas']['FindingReview']
     } catch {
-      return HttpResponse.json<ErrorResponse>({ detail: 'Corps de requête invalide.' }, { status: 400 })
+      return HttpResponse.json<ErrorResponse>(
+        { detail: 'Corps de requête invalide.' },
+        { status: 400 },
+      )
     }
 
     if (body.action !== 'validate' && body.action !== 'reject') {
-      return HttpResponse.json<ErrorResponse>({ detail: 'Action de revue invalide.' }, { status: 422 })
+      return HttpResponse.json<ErrorResponse>(
+        { detail: 'Action de revue invalide.' },
+        { status: 422 },
+      )
     }
 
     const list = getOrInitMockFindings(caseId)
@@ -3621,62 +3677,65 @@ export const handlers = [
    * Clôture formelle de la porte H2 (Story 14.2).
    * Route réelle : POST /api/v1/cases/{case_id}/investigations/{run_id}/gates/h2
    */
-  http.post('*/api/v1/cases/:caseId/investigations/:runId/gates/h2', async ({ params, request }) => {
-    const authHeader = request.headers.get('Authorization')
-    if (!authHeader || !authHeader.startsWith('Bearer ')) {
-      return HttpResponse.json<ErrorResponse>(
-        { detail: "Jeton d'accès expiré ou absent." },
-        { status: 401 },
-      )
-    }
+  http.post(
+    '*/api/v1/cases/:caseId/investigations/:runId/gates/h2',
+    async ({ params, request }) => {
+      const authHeader = request.headers.get('Authorization')
+      if (!authHeader || !authHeader.startsWith('Bearer ')) {
+        return HttpResponse.json<ErrorResponse>(
+          { detail: "Jeton d'accès expiré ou absent." },
+          { status: 401 },
+        )
+      }
 
-    const caseId = String(params.caseId)
-    const runId = String(params.runId)
-    const simulation = request.headers.get('X-Simulation-H2')
+      const caseId = String(params.caseId)
+      const runId = String(params.runId)
+      const simulation = request.headers.get('X-Simulation-H2')
 
-    if (simulation === 'forbidden' || caseId === 'case-forbidden') {
-      return HttpResponse.json<ErrorResponse>(
-        { detail: "Accès refusé à la porte H2." },
-        { status: 403 },
-      )
-    }
-    if (simulation === 'server-error') {
-      return HttpResponse.json<ErrorResponse>(
-        { detail: 'Erreur interne lors de l’arbitrage H2.' },
-        { status: 500 },
-      )
-    }
+      if (simulation === 'forbidden' || caseId === 'case-forbidden') {
+        return HttpResponse.json<ErrorResponse>(
+          { detail: 'Accès refusé à la porte H2.' },
+          { status: 403 },
+        )
+      }
+      if (simulation === 'server-error') {
+        return HttpResponse.json<ErrorResponse>(
+          { detail: 'Erreur interne lors de l’arbitrage H2.' },
+          { status: 500 },
+        )
+      }
 
-    let body: components['schemas']['H2DecisionRequest']
-    try {
-      body = (await request.json()) as components['schemas']['H2DecisionRequest']
-    } catch {
-      return HttpResponse.json<ErrorResponse>({ detail: 'Requête H2 invalide.' }, { status: 400 })
-    }
+      let body: components['schemas']['H2DecisionRequest']
+      try {
+        body = (await request.json()) as components['schemas']['H2DecisionRequest']
+      } catch {
+        return HttpResponse.json<ErrorResponse>({ detail: 'Requête H2 invalide.' }, { status: 400 })
+      }
 
-    const findings = getOrInitMockFindings(caseId)
-    if (body.decision === 'proceed' && findings.some((f) => f.status === 'proposed')) {
-      return HttpResponse.json<ErrorResponse>(
-        { detail: 'Tous les constats doivent être arbitrés avant de poursuivre en porte H2.' },
-        { status: 400 },
-      )
-    }
+      const findings = getOrInitMockFindings(caseId)
+      if (body.decision === 'proceed' && findings.some((f) => f.status === 'proposed')) {
+        return HttpResponse.json<ErrorResponse>(
+          { detail: 'Tous les constats doivent être arbitrés avant de poursuivre en porte H2.' },
+          { status: 400 },
+        )
+      }
 
-    const res: components['schemas']['H2DecisionResponse'] = {
-      run_id: runId,
-      case_id: caseId,
-      status: body.decision === 'proceed' ? 'running' : 'paused',
-      current_phase: body.decision === 'proceed' ? 'gate_h3' : 'analysis',
-      decision: body.decision,
-      message:
-        body.decision === 'proceed'
-          ? 'Porte H2 validée. Passage à la vérification de confidentialité H3.'
-          : 'Porte H2 rejetée. Reprise de l’analyse demandée.',
-      phases: [],
-    }
-    mockH2Decisions.set(`${caseId}::${runId}`, res)
-    return HttpResponse.json(res, { status: 200 })
-  }),
+      const res: components['schemas']['H2DecisionResponse'] = {
+        run_id: runId,
+        case_id: caseId,
+        status: body.decision === 'proceed' ? 'running' : 'paused',
+        current_phase: body.decision === 'proceed' ? 'gate_h3' : 'analysis',
+        decision: body.decision,
+        message:
+          body.decision === 'proceed'
+            ? 'Porte H2 validée. Passage à la vérification de confidentialité H3.'
+            : 'Porte H2 rejetée. Reprise de l’analyse demandée.',
+        phases: [],
+      }
+      mockH2Decisions.set(`${caseId}::${runId}`, res)
+      return HttpResponse.json(res, { status: 200 })
+    },
+  ),
 
   /**
    * Aperçu pseudonymisé Presidio pour la porte H3 (Story 14.2).
@@ -3734,65 +3793,75 @@ export const handlers = [
    * Arbitrage de la porte de confidentialité H3 (Story 14.2).
    * Route réelle : POST /api/v1/cases/{case_id}/investigations/{run_id}/gates/h3
    */
-  http.post('*/api/v1/cases/:caseId/investigations/:runId/gates/h3', async ({ params, request }) => {
-    const authHeader = request.headers.get('Authorization')
-    if (!authHeader || !authHeader.startsWith('Bearer ')) {
-      return HttpResponse.json<ErrorResponse>(
-        { detail: "Jeton d'accès expiré ou absent." },
-        { status: 401 },
-      )
-    }
+  http.post(
+    '*/api/v1/cases/:caseId/investigations/:runId/gates/h3',
+    async ({ params, request }) => {
+      const authHeader = request.headers.get('Authorization')
+      if (!authHeader || !authHeader.startsWith('Bearer ')) {
+        return HttpResponse.json<ErrorResponse>(
+          { detail: "Jeton d'accès expiré ou absent." },
+          { status: 401 },
+        )
+      }
 
-    const caseId = String(params.caseId)
-    const runId = String(params.runId)
-    const simulation = request.headers.get('X-Simulation-H3')
+      const caseId = String(params.caseId)
+      const runId = String(params.runId)
+      const simulation = request.headers.get('X-Simulation-H3')
 
-    if (simulation === 'forbidden' || caseId === 'case-forbidden') {
-      return HttpResponse.json<ErrorResponse>(
-        { detail: 'Accès refusé à la porte H3.' },
-        { status: 403 },
-      )
-    }
-    if (simulation === 'server-error') {
-      return HttpResponse.json<ErrorResponse>(
-        { detail: "Erreur interne lors de l'arbitrage H3." },
-        { status: 500 },
-      )
-    }
+      if (simulation === 'forbidden' || caseId === 'case-forbidden') {
+        return HttpResponse.json<ErrorResponse>(
+          { detail: 'Accès refusé à la porte H3.' },
+          { status: 403 },
+        )
+      }
+      if (simulation === 'server-error') {
+        return HttpResponse.json<ErrorResponse>(
+          { detail: "Erreur interne lors de l'arbitrage H3." },
+          { status: 500 },
+        )
+      }
 
-    let body: components['schemas']['H3DecisionRequest']
-    try {
-      body = (await request.json()) as components['schemas']['H3DecisionRequest']
-    } catch {
-      return HttpResponse.json<ErrorResponse>({ detail: 'Requête H3 invalide.' }, { status: 400 })
-    }
+      let body: components['schemas']['H3DecisionRequest']
+      try {
+        body = (await request.json()) as components['schemas']['H3DecisionRequest']
+      } catch {
+        return HttpResponse.json<ErrorResponse>({ detail: 'Requête H3 invalide.' }, { status: 400 })
+      }
 
-    if (body.decision !== 'approve' && body.decision !== 'reject') {
-      return HttpResponse.json<ErrorResponse>({ detail: 'Décision H3 invalide.' }, { status: 422 })
-    }
+      if (body.decision !== 'approve' && body.decision !== 'reject') {
+        return HttpResponse.json<ErrorResponse>(
+          { detail: 'Décision H3 invalide.' },
+          { status: 422 },
+        )
+      }
 
-    const res: components['schemas']['H3DecisionResponse'] = {
-      run_id: runId,
-      case_id: caseId,
-      status: 'running',
-      current_phase: 'reporting',
-      decision: body.decision,
-      message:
-        body.decision === 'approve'
-          ? 'Envoi de la synthèse pseudonymisée autorisé vers le LLM externe.'
-          : 'Envoi externe refusé : génération déterministe locale activée sans appel LLM.',
-      phases: [],
-    }
-    mockH3Decisions.set(`${caseId}::${runId}`, res)
-    return HttpResponse.json(res, { status: 200 })
-  }),
+      const res: components['schemas']['H3DecisionResponse'] = {
+        run_id: runId,
+        case_id: caseId,
+        status: 'running',
+        current_phase: 'reporting',
+        decision: body.decision,
+        message:
+          body.decision === 'approve'
+            ? 'Envoi de la synthèse pseudonymisée autorisé vers le LLM externe.'
+            : 'Envoi externe refusé : génération déterministe locale activée sans appel LLM.',
+        phases: [],
+      }
+      mockH3Decisions.set(`${caseId}::${runId}`, res)
+      return HttpResponse.json(res, { status: 200 })
+    },
+  ),
 
   // =========================================================================
   // Piste d'audit immuable RBAC (Story 15.1)
   // =========================================================================
   http.get('*/api/v1/cases/:caseId/audit-trail', ({ params, request }) => {
     const authHeader = request.headers.get('Authorization')
-    if (!authHeader || !authHeader.startsWith('Bearer ') || authHeader === 'Bearer mock-expired-token') {
+    if (
+      !authHeader ||
+      !authHeader.startsWith('Bearer ') ||
+      authHeader === 'Bearer mock-expired-token'
+    ) {
       return HttpResponse.json<ErrorResponse>(
         { detail: "Jeton d'accès expiré ou absent." },
         { status: 401 },

@@ -194,11 +194,36 @@ export async function installMockApi(page: Page, options: MockApiOptions = {}) {
       })
     }
 
-    if (path === '/api/v1/cases' && method === 'GET') {
+    if (/^\/api\/v1\/organizations\/[^/]+\/members$/.test(path) && method === 'GET') {
       return json(route, {
-        items: cases.map((c) => ({ ...c, evidence_count: evidenceCount })),
-        total: cases.length,
-        total_items: cases.length,
+        items: [
+          {
+            user_id: '00000000-0000-0000-0000-000000000001',
+            email,
+            role,
+            created_at: '2026-11-01T00:00:00Z',
+            updated_at: '2026-11-20T00:00:00Z',
+          },
+        ],
+        total: 1,
+        total_items: 1,
+        limit: 50,
+        offset: 0,
+        has_more: false,
+      })
+    }
+
+    if (
+      (path === '/api/v1/cases' || /^\/api\/v1\/organizations\/[^/]+\/cases$/.test(path)) &&
+      method === 'GET'
+    ) {
+      const orgMatch = path.match(/^\/api\/v1\/organizations\/([^/]+)\/cases$/)
+      const orgId = orgMatch?.[1]
+      const filteredCases = orgId ? cases.filter((c) => c.organization_id === orgId) : cases
+      return json(route, {
+        items: filteredCases.map((c) => ({ ...c, evidence_count: evidenceCount })),
+        total: filteredCases.length,
+        total_items: filteredCases.length,
         limit: 10,
         offset: 0,
         has_more: false,
@@ -523,7 +548,10 @@ export async function installMockApi(page: Page, options: MockApiOptions = {}) {
           ? { ...f, status: body.action === 'validate' ? 'validated' : 'rejected' }
           : f,
       )
-      return json(route, findingsState.find((f) => f.id === findingId)!)
+      return json(
+        route,
+        findingsState.find((f) => f.id === findingId)!,
+      )
     }
 
     if (/\/gates\/h2$/.test(path) && method === 'POST') {
@@ -571,7 +599,7 @@ export async function installMockApi(page: Page, options: MockApiOptions = {}) {
             format: 'markdown',
             version: 2,
             status: 'validated',
-            sha256: '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef',
+            sha256: 'ff4dbdc771a4d8da01e1a46b65929966141f64691f128e62e966f062a673eeb6',
             content: "# Rapport d'incident\n\n## Synthèse\n\nExécution PowerShell confirmée.",
             created_at: '2026-11-20T12:30:00Z',
           },
@@ -589,7 +617,7 @@ export async function installMockApi(page: Page, options: MockApiOptions = {}) {
         status: 200,
         contentType: 'text/markdown;charset=utf-8',
         headers: {
-          'X-Report-SHA256': '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef',
+          'X-Report-SHA256': 'ff4dbdc771a4d8da01e1a46b65929966141f64691f128e62e966f062a673eeb6',
         },
         body: "# Rapport d'incident\n\n## Synthèse\n\nExécution PowerShell confirmée.",
       })

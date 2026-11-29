@@ -52,6 +52,9 @@ const EXPECTED_SEMANTIC_COLORS = {
 }
 
 const EXPECTED_TAILWIND_COLORS: Record<string, string> = {
+  transparent: 'transparent',
+  current: 'currentColor',
+  inherit: 'inherit',
   canvas: 'rgb(var(--irix-rgb-black) / <alpha-value>)',
   surface: 'rgb(var(--irix-rgb-shark) / <alpha-value>)',
   raised: 'rgb(var(--irix-rgb-midnight) / <alpha-value>)',

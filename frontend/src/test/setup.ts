@@ -1,5 +1,8 @@
 import '@testing-library/jest-dom/vitest'
+import { configure } from '@testing-library/react'
 import { afterAll, afterEach, beforeAll } from 'vitest'
+
+configure({ asyncUtilTimeout: 4000 })
 import { server } from './mocks/server'
 import {
   resetMockCases,

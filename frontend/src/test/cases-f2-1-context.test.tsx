@@ -7,7 +7,12 @@ import { http, HttpResponse } from 'msw'
 import { server } from './mocks/server'
 import { CaseShellLayout } from '../components/layout/CaseShellLayout'
 import { CaseContextPage } from '../pages/CaseContextPage'
-import { setAccessToken, clearAccessToken, setSessionUser, clearSessionUser } from '../api/auth-memory'
+import {
+  setAccessToken,
+  clearAccessToken,
+  setSessionUser,
+  clearSessionUser,
+} from '../api/auth-memory'
 
 // `delay: null` supprime le délai artificiel entre deux frappes userEvent.
 // Sous la charge parallèle de la suite, le délai par défaut faisait dépasser

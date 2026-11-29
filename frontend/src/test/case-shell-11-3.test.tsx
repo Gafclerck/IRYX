@@ -4,7 +4,12 @@ import { MemoryRouter, Routes, Route } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { CaseShellLayout } from '../components/layout/CaseShellLayout'
 import { useCaseShellContext } from '../components/layout/case-shell-context'
-import { clearAccessToken, setAccessToken, setSessionUser, clearSessionUser } from '../api/auth-memory'
+import {
+  clearAccessToken,
+  setAccessToken,
+  setSessionUser,
+  clearSessionUser,
+} from '../api/auth-memory'
 import { Toaster, clearToasts } from '../components/ui'
 
 function ChildProbe({ label }: { readonly label: string }) {

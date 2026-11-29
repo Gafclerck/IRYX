@@ -5,11 +5,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { clearAccessToken, setAccessToken } from '../api/auth-memory'
 import { ReportPage } from '../pages/ReportPage'
-import {
-  MOCK_REPORT_CONTENT,
-  MOCK_REPORT_SHA256_MD,
-  resetMockReport,
-} from './mocks/handlers'
+import { MOCK_REPORT_CONTENT, MOCK_REPORT_SHA256_MD, resetMockReport } from './mocks/handlers'
 import { server } from './mocks/server'
 
 function createTestQueryClient() {
@@ -154,9 +150,7 @@ describe('Story F5.2 / 14.3 - Téléchargement du rapport scellé et en-tête X-
     await screen.findByTestId('report-preview')
     await user.click(screen.getByTestId('report-filter-json'))
 
-    await waitFor(() =>
-      expect(screen.getByTestId('report-format')).toHaveTextContent('json'),
-    )
+    await waitFor(() => expect(screen.getByTestId('report-format')).toHaveTextContent('json'))
     await user.click(screen.getByTestId('report-download-button'))
 
     await waitFor(() => expect(clickedLinks).toHaveLength(1))
@@ -175,7 +169,9 @@ describe('Story F5.2 / 14.3 - Téléchargement du rapport scellé et en-tête X-
     await screen.findByTestId('report-preview')
 
     const value = screen.getByTestId('report-fingerprint-value')
-    expect(value).toHaveTextContent('01234567...89abcdef')
+    expect(value).toHaveTextContent(
+      `${MOCK_REPORT_SHA256_MD.slice(0, 8)}...${MOCK_REPORT_SHA256_MD.slice(-8)}`,
+    )
     expect(screen.getByTestId('report-fingerprint-copy')).toBeEnabled()
 
     await user.click(screen.getByTestId('report-fingerprint-copy'))

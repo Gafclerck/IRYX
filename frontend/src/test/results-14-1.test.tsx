@@ -23,7 +23,10 @@ function renderResultsPage(caseId = 'case-001') {
       <MemoryRouter initialEntries={[`/cases/${caseId}/results`]}>
         <Routes>
           <Route path="/cases/:caseId/results" element={<ResultsPage />} />
-          <Route path="/cases/:caseId/review" element={<div data-testid="review-target">Revue H2</div>} />
+          <Route
+            path="/cases/:caseId/review"
+            element={<div data-testid="review-target">Revue H2</div>}
+          />
           <Route path="/cases" element={<div>Liste des dossiers</div>} />
         </Routes>
       </MemoryRouter>
@@ -98,9 +101,7 @@ describe('Story 14.1 — Exploration des résultats en 3 onglets & tiroir Sheet'
       target: { value: 'evi-001' },
     })
     await user.click(screen.getByTestId('timeline-apply-filters'))
-    await waitFor(() =>
-      expect(screen.getByTestId('timeline-next-block')).toBeEnabled(),
-    )
+    await waitFor(() => expect(screen.getByTestId('timeline-next-block')).toBeEnabled())
     await user.click(screen.getByTestId('timeline-next-block'))
     await waitFor(() =>
       expect(screen.getByTestId('timeline-page-label')).toHaveTextContent('Bloc 2'),

@@ -122,9 +122,7 @@ describe('Story 14.2 — Arbitrage H2 actif & Porte de confidentialité H3 Presi
 
     await waitFor(() => expect(h2Calls).toHaveLength(1))
     expect(h2Calls[0]?.body).toEqual({ decision: 'proceed' })
-    expect(await screen.findByTestId('h2-decision-feedback')).toHaveTextContent(
-      'Porte H2 validée',
-    )
+    expect(await screen.findByTestId('h2-decision-feedback')).toHaveTextContent('Porte H2 validée')
     expect(storageSetItem).not.toHaveBeenCalled()
   })
 
@@ -140,9 +138,7 @@ describe('Story 14.2 — Arbitrage H2 actif & Porte de confidentialité H3 Presi
     // Validation de finding-001 -> déclenche GET anonymized-preview et débloque le gabarit local
     await user.click(screen.getByTestId('finding-validate-finding-001'))
 
-    expect(await screen.findByTestId('h3-anonymized-text')).toHaveTextContent(
-      '<HOSTNAME_1>',
-    )
+    expect(await screen.findByTestId('h3-anonymized-text')).toHaveTextContent('<HOSTNAME_1>')
     expect(screen.getByTestId('h3-entity-count-badge')).toHaveTextContent('3 entités caviardées')
 
     // Case non cochée -> envoi externe strictement désactivé, mais refus local actif
@@ -151,7 +147,9 @@ describe('Story 14.2 — Arbitrage H2 actif & Porte de confidentialité H3 Presi
 
     // Coche la case de consentement -> débloque l'approbation externe
     const checkbox = screen.getByTestId('h3-consent-checkbox')
-    expect(screen.getByText("J'autorise l'envoi de cette synthèse pseudonymisée")).toBeInTheDocument()
+    expect(
+      screen.getByText("J'autorise l'envoi de cette synthèse pseudonymisée"),
+    ).toBeInTheDocument()
     await user.click(checkbox)
     expect(screen.getByTestId('h3-approve-btn')).toBeEnabled()
 

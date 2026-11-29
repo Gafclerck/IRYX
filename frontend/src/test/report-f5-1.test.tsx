@@ -87,16 +87,16 @@ describe('Story F5.1 / 14.3 - Historique des rapports scellés et prévisualisat
 
     // Sélectionne la version 1 (JSON)
     await user.click(screen.getByTestId('report-select-version-case-001-rep-001'))
-    expect(within(screen.getByTestId('report-preview')).getByTestId('report-format')).toHaveTextContent(
-      'json',
-    )
-    expect(within(screen.getByTestId('report-preview')).getByTestId('report-content')).toHaveTextContent(
-      'Rapport structuré JSON scellé.',
-    )
-
     expect(
-      reportRequests.some((r) => r.method === 'GET' && r.pathname.endsWith('/reports')),
-    ).toBe(true)
+      within(screen.getByTestId('report-preview')).getByTestId('report-format'),
+    ).toHaveTextContent('json')
+    expect(
+      within(screen.getByTestId('report-preview')).getByTestId('report-content'),
+    ).toHaveTextContent('Rapport structuré JSON scellé.')
+
+    expect(reportRequests.some((r) => r.method === 'GET' && r.pathname.endsWith('/reports'))).toBe(
+      true,
+    )
     expect(screen.queryByText(/à réaligner/i)).not.toBeInTheDocument()
     expect(storageSetItem).not.toHaveBeenCalled()
   })

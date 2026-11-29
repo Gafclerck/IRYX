@@ -70,7 +70,9 @@ describe('Story F1.6 : Consultation paginée et recherche des dossiers (E2, open
     it('affiche le titre de la section, la barre de recherche et le tableau avec les colonnes requises', async () => {
       renderCasesPage()
 
-      expect(screen.getByRole('heading', { name: /Tableau de bord des enquêtes/i })).toBeInTheDocument()
+      expect(
+        screen.getByRole('heading', { name: /Tableau de bord des enquêtes/i }),
+      ).toBeInTheDocument()
       expect(screen.getByPlaceholderText('Rechercher par titre...')).toBeInTheDocument()
 
       await waitFor(() => {

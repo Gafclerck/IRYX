@@ -13,7 +13,10 @@ import { clearAccessToken, setAccessToken } from '../api/auth-memory'
 
 function renderCasesWithShell() {
   const queryClient = new QueryClient({
-    defaultOptions: { queries: { retry: false, staleTime: 0, gcTime: 0 }, mutations: { retry: false } },
+    defaultOptions: {
+      queries: { retry: false, staleTime: 0, gcTime: 0 },
+      mutations: { retry: false },
+    },
   })
   return render(
     <QueryClientProvider client={queryClient}>
@@ -21,7 +24,10 @@ function renderCasesWithShell() {
         <Routes>
           <Route element={<AppShellLayout />}>
             <Route path="/cases" element={<CasesPage />} />
-            <Route path="/cases/:caseId" element={<div data-testid="case-dest">Dossier créé</div>} />
+            <Route
+              path="/cases/:caseId"
+              element={<div data-testid="case-dest">Dossier créé</div>}
+            />
           </Route>
         </Routes>
       </MemoryRouter>
@@ -81,7 +87,7 @@ describe('Stories 12.1 & 12.2 : Tableau de bord KPI, filtres/tri, état vide 0 d
     let calledOrgEndpoint = false
 
     server.use(
-      http.get('*/api/v1/cases', () =>
+      http.get('*/api/v1/organizations/org-001/cases', () =>
         HttpResponse.json({
           items: [],
           total: 0,
@@ -126,6 +132,71 @@ describe('Stories 12.1 & 12.2 : Tableau de bord KPI, filtres/tri, état vide 0 d
     await waitFor(() => {
       expect(calledOrgEndpoint).toBe(true)
       expect(screen.getByTestId('case-dest')).toBeInTheDocument()
+    })
+  })
+
+  it('recharge les dossiers filtrés lorsque l’utilisateur change d’organisation active', async () => {
+    const user = userEvent.setup({ delay: null })
+    server.use(
+      http.get('*/api/v1/organizations', () =>
+        HttpResponse.json({
+          items: [
+            {
+              id: 'org-001',
+              name: 'CERT National',
+              created_at: '2026-11-01T00:00:00Z',
+              updated_at: '2026-11-20T00:00:00Z',
+            },
+            {
+              id: 'org-002',
+              name: 'SOC Financier',
+              created_at: '2026-11-05T00:00:00Z',
+              updated_at: '2026-11-20T00:00:00Z',
+            },
+          ],
+          total: 2,
+          total_items: 2,
+          limit: 50,
+          offset: 0,
+          has_more: false,
+        }),
+      ),
+      http.get('*/api/v1/organizations/org-002/cases', () =>
+        HttpResponse.json({
+          items: [
+            {
+              id: 'case-org2-001',
+              organization_id: 'org-002',
+              title: 'Fraude virement SWIFT',
+              description: 'Analyse journaux SWIFT',
+              status: 'open',
+              created_by: 'analyste@iryx.local',
+              created_at: '2026-11-25T10:00:00Z',
+              updated_at: '2026-11-25T11:00:00Z',
+              evidence_count: 1,
+            },
+          ],
+          total: 1,
+          total_items: 1,
+          limit: 10,
+          offset: 0,
+          has_more: false,
+        }),
+      ),
+    )
+
+    renderCasesWithShell()
+
+    await waitFor(() => {
+      expect(screen.getByTestId('kpi-total')).toHaveTextContent('25')
+    })
+
+    await user.click(screen.getByTestId('org-select-trigger'))
+    await user.click(await screen.findByText('SOC Financier'))
+
+    await waitFor(() => {
+      expect(screen.getByTestId('kpi-total')).toHaveTextContent('1')
+      expect(screen.getByText('Fraude virement SWIFT')).toBeInTheDocument()
     })
   })
 })
