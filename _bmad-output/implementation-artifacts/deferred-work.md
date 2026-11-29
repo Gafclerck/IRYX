@@ -64,3 +64,8 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-10-2-regeneration-du-contrat-openapi-reel-et-des-types-typescript.md`
   summary: Supprimer les casts `as unknown as` superflus sur les routes déjà typées dans `frontend/src/api/cases.ts` (ex. `updateCaseStatus` à la ligne 387).
   evidence: `cases.ts:387` contourne `apiClient.PATCH` avec `as unknown as` alors que `PATCH /api/v1/cases/{case_id}/status` est typé dans `schema.ts` (code préexistant F2.2, nettoyage prévu avec Story 10.4 / Épic 12).
+
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-10-3-migration-design-tokens-v1-typographies-et-declinaisons-du-logo-irix.md`
+  summary: Conserver les mots-clés CSS `transparent`, `current` et `inherit` dans `frontend/tailwind.config.ts` (`theme.colors`) pour supporter `fill-current` (`EvidenceTable.tsx:482`) et les primitives Radix/shadcn.
+  evidence: L'absence de `transparent`, `current` et `inherit` dans `theme.colors` est préexistante au `tailwind.config.ts` initial et empêche la compilation de `fill-current` et `bg-transparent`/`border-transparent` jusqu'à la Story 10.5.
