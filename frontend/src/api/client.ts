@@ -28,20 +28,27 @@ export function isAuthEndpoint(url: string): boolean {
     const pathname = parsed.pathname
     return (
       pathname === '/api/v1/auth/login' ||
+      pathname === '/api/v1/auth/register' ||
       pathname === '/api/v1/auth/refresh' ||
       pathname === '/api/v1/auth/logout' ||
+      pathname === '/api/v1/auth/logout-all' ||
       pathname.endsWith('/auth/login') ||
+      pathname.endsWith('/auth/register') ||
       pathname.endsWith('/auth/refresh') ||
-      pathname.endsWith('/auth/logout')
+      pathname.endsWith('/auth/logout') ||
+      pathname.endsWith('/auth/logout-all')
     )
   } catch {
     return (
       url.includes('/api/v1/auth/login') ||
+      url.includes('/api/v1/auth/register') ||
       url.includes('/api/v1/auth/refresh') ||
       url.includes('/api/v1/auth/logout')
     )
   }
 }
+
+const clonedRetryRequests = new WeakMap<Request, Request>()
 
 /**
  * RÈGLE D'INJECTION DU JETON D'ACCÈS ET RENOUVELLEMENT SILENCIEUX (Stories F1.3 et F1.4) :
@@ -67,6 +74,13 @@ export const authMiddleware: Middleware = {
     const token = getAccessToken()
     if (token) {
       request.headers.set('Authorization', `Bearer ${token}`)
+    }
+    if (request.method !== 'GET' && request.method !== 'HEAD' && request.headers.get('X-Retry') !== '1') {
+      try {
+        clonedRetryRequests.set(request, request.clone())
+      } catch {
+        // Fallback si le flux body n'est pas clonable dans l'environnement de test
+      }
     }
     // Règle documentée : Si aucun jeton n'est présent, la requête part sans en-tête Authorization
     return request
@@ -108,18 +122,28 @@ export const authMiddleware: Middleware = {
 
           if (newToken) {
             // Rejouer la requête initiale une seule fois avec le nouvel access token
-            const retryHeaders = new Headers(request.headers)
-            retryHeaders.set('Authorization', `Bearer ${newToken}`)
-            retryHeaders.set('X-Retry', '1')
+            const preCloned = clonedRetryRequests.get(request)
+            clonedRetryRequests.delete(request)
 
-            const retryRequest = new Request(request.url, {
-              method: request.method,
-              headers: retryHeaders,
-              body:
-                request.method !== 'GET' && request.method !== 'HEAD' ? request.body : undefined,
-              // @ts-expect-error duplex option for node environment
-              duplex: 'half',
-            })
+            let retryRequest: Request
+            if (preCloned) {
+              preCloned.headers.set('Authorization', `Bearer ${newToken}`)
+              preCloned.headers.set('X-Retry', '1')
+              retryRequest = preCloned
+            } else {
+              const retryHeaders = new Headers(request.headers)
+              retryHeaders.set('Authorization', `Bearer ${newToken}`)
+              retryHeaders.set('X-Retry', '1')
+
+              retryRequest = new Request(request.url, {
+                method: request.method,
+                headers: retryHeaders,
+                body:
+                  request.method !== 'GET' && request.method !== 'HEAD' ? request.body : undefined,
+                // @ts-expect-error duplex option for node environment
+                duplex: 'half',
+              })
+            }
 
             const retriedResponse = await globalThis.fetch(retryRequest)
 

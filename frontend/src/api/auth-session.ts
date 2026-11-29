@@ -19,7 +19,12 @@
  * 8. Politique d'inactivité de l'analyste : point C4, à décider.
  */
 
-import { setAccessToken, clearAccessToken } from './auth-memory'
+import {
+  getAccessToken,
+  isAccessTokenExpiringSoon,
+  setAccessToken,
+  clearAccessToken,
+} from './auth-memory'
 import { onAuthSignal } from './auth-signal'
 import { refreshApi, logoutApi } from './auth'
 
@@ -157,6 +162,32 @@ export async function executeSilentRefresh(): Promise<string> {
   })()
 
   return refreshPromise
+}
+
+/**
+ * Garantit un jeton d'accès valide avant une opération longue (ex. téléversement XHR multi-Go).
+ * Déclenche un renouvellement silencieux proactif si le jeton expire sous peu.
+ */
+export async function ensureFreshAccessToken(thresholdSeconds: number = 60): Promise<string | null> {
+  const current = getAccessToken()
+  if (!current) {
+    if (!isSilentRefreshEnabled()) return null
+    try {
+      return await executeSilentRefresh()
+    } catch {
+      return null
+    }
+  }
+
+  if (isAccessTokenExpiringSoon(thresholdSeconds) && isSilentRefreshEnabled()) {
+    try {
+      return await executeSilentRefresh()
+    } catch {
+      return null
+    }
+  }
+
+  return current
 }
 
 /**

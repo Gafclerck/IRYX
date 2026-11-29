@@ -1,4 +1,5 @@
 import { apiClient } from './client'
+import { extractApiErrorMessage } from './errors'
 import type {
   CaseListResponse,
   GetCasesParams,
@@ -89,9 +90,10 @@ export async function getCases(params: GetCasesParams = {}): Promise<CaseListRes
   }
 
   if (!response.ok || error) {
-    const detail =
-      (error as { detail?: string })?.detail ||
-      'Échec du chargement des dossiers. Veuillez réessayer ultérieurement.'
+    const detail = extractApiErrorMessage(
+      error,
+      'Échec du chargement des dossiers. Veuillez réessayer ultérieurement.',
+    )
     throw new CasesError(detail, response.status)
   }
 
@@ -446,9 +448,10 @@ export async function updateCaseStatus(
     }
 
     if (!response.ok || error) {
-      const detail =
-        (error as unknown as { detail?: string })?.detail ||
-        'Erreur serveur lors de la mise à jour du statut du dossier. Veuillez réessayer.'
+      const detail = extractApiErrorMessage(
+        error,
+        'Erreur serveur lors de la mise à jour du statut du dossier. Veuillez réessayer.',
+      )
       throw new CasesError(detail, response.status)
     }
 

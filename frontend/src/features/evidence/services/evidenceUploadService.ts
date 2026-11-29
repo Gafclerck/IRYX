@@ -1,6 +1,11 @@
-import { getAccessToken } from '../../../api/auth-memory'
-import { executeSilentRefresh, isSilentRefreshEnabled } from '../../../api/auth-session'
+import { getAccessToken, isAccessTokenExpiringSoon } from '../../../api/auth-memory'
+import {
+  ensureFreshAccessToken,
+  executeSilentRefresh,
+  isSilentRefreshEnabled,
+} from '../../../api/auth-session'
 import { emitAuthSignal } from '../../../api/auth-signal'
+import { extractApiErrorMessage } from '../../../api/errors'
 import type { EvidenceUploadResponse } from '../types'
 
 /**
@@ -62,15 +67,6 @@ export function uploadEvidenceFileXHR({
     rejectFn = reject
     const targetUrl = `/api/v1/cases/${encodeURIComponent(caseId)}/evidences`
 
-    xhr.open('POST', targetUrl, true)
-
-    // Injection du jeton d'accès Bearer en mémoire vive volatile (Story F1.3)
-    const token = getAccessToken()
-    if (token) {
-      xhr.setRequestHeader('Authorization', `Bearer ${token}`)
-    }
-
-    // Suivi de la progression en streaming (D-38)
     if (xhr.upload && onProgress) {
       xhr.upload.onprogress = (event: ProgressEvent) => {
         if (event.lengthComputable && event.total > 0) {
@@ -155,11 +151,7 @@ export function uploadEvidenceFileXHR({
         let detail = ''
         try {
           const parsed = JSON.parse(xhr.responseText)
-          if (parsed && typeof parsed.detail === 'string') {
-            detail = parsed.detail
-          } else if (parsed && Array.isArray(parsed.detail) && parsed.detail[0]?.msg) {
-            detail = parsed.detail[0].msg
-          }
+          detail = extractApiErrorMessage(parsed, '')
         } catch {
           // Utilisation du message HTTP par défaut
         }
@@ -194,9 +186,28 @@ export function uploadEvidenceFileXHR({
       reject(new UploadAbortError())
     }
 
-    const formData = new FormData()
-    formData.append('file', file)
-    xhr.send(formData)
+    const sendWithToken = (tokenToUse: string | null) => {
+      if (aborted) return
+      xhr.open('POST', targetUrl, true)
+
+      // Injection du jeton d'accès Bearer en mémoire vive volatile (Story F1.3)
+      if (tokenToUse) {
+        xhr.setRequestHeader('Authorization', `Bearer ${tokenToUse}`)
+      }
+
+      const formData = new FormData()
+      formData.append('file', file)
+      xhr.send(formData)
+    }
+
+    // Rafraîchissement proactif uniquement si un JWT réel est sur le point d'expirer
+    if (isAccessTokenExpiringSoon(60) && isSilentRefreshEnabled()) {
+      void ensureFreshAccessToken(60).then((freshToken) => {
+        sendWithToken(freshToken ?? getAccessToken())
+      })
+    } else {
+      sendWithToken(getAccessToken())
+    }
   })
 
   return {

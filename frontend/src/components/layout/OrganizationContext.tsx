@@ -37,9 +37,14 @@ export function OrganizationProvider({ children }: { readonly children: ReactNod
   })
 
   const activeOrgRole = useMemo(() => {
+    const me = meQuery.data
+    if (activeOrgId && me?.memberships && me.memberships.length > 0) {
+      const directMatch = me.memberships.find((m) => m.organization_id === activeOrgId)
+      if (directMatch?.role) return directMatch.role
+    }
+
     const members = membersQuery.data?.items ?? []
     if (members.length === 0) return null
-    const me = meQuery.data
     const currentSession = getSessionUser()
     const targetEmail = (me?.email ?? currentSession?.userName ?? '').toLowerCase()
     const match = members.find((m) => {
@@ -48,13 +53,13 @@ export function OrganizationProvider({ children }: { readonly children: ReactNod
       return false
     })
     return match?.role ?? null
-  }, [meQuery.data, membersQuery.data?.items])
+  }, [activeOrgId, meQuery.data, membersQuery.data?.items])
 
   useEffect(() => {
     if (!hasAuthSession()) return
     const current = getSessionUser()
-    const nextUserName = current?.userName || meQuery.data?.email
-    const nextRole = current?.role || activeOrgRole || undefined
+    const nextUserName = meQuery.data?.full_name?.trim() || current?.userName || meQuery.data?.email
+    const nextRole = activeOrgRole || current?.role || undefined
     const nextOrgName = activeOrganization?.name || current?.organizationName
 
     if (!nextUserName && !nextRole && !nextOrgName) return
@@ -70,7 +75,7 @@ export function OrganizationProvider({ children }: { readonly children: ReactNod
       role: nextRole,
       organizationName: nextOrgName,
     })
-  }, [activeOrgRole, activeOrganization?.name, meQuery.data?.email])
+  }, [activeOrgRole, activeOrganization?.name, meQuery.data?.email, meQuery.data?.full_name])
 
   const value = useMemo<OrganizationContextValue>(() => {
     return {

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useNavigate, useLocation } from 'react-router-dom'
+import { Link, useNavigate, useLocation } from 'react-router-dom'
 import { AlertCircle, AlertOctagon, Loader2 } from 'lucide-react'
 import { loginSchema, type LoginFormValues } from '../schemas/loginSchema'
 import { loginApi, AuthError } from '../../../api/auth'
@@ -143,6 +143,16 @@ export function LoginForm() {
           <span>Se connecter</span>
         )}
       </Button>
+
+      <div className="pt-2 text-center text-small text-secondary">
+        <span>Pas encore de compte ? </span>
+        <Link
+          to="/register"
+          className="font-semibold text-primary-text underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-text focus-visible:ring-offset-2 focus-visible:ring-offset-canvas rounded-sm"
+        >
+          Créer un compte
+        </Link>
+      </div>
     </form>
   )
 }

@@ -1,5 +1,7 @@
 export { AuthGuard } from './components/AuthGuard'
 export { LoginForm } from './components/LoginForm'
+export { RegisterForm } from './components/RegisterForm'
 export { RootRedirect } from './components/RootRedirect'
 export { loginSchema, type LoginFormValues } from './schemas/loginSchema'
+export { registerSchema, type RegisterFormValues } from './schemas/registerSchema'
 export { useSessionUser } from './hooks/useSessionUser'

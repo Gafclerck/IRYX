@@ -1,4 +1,5 @@
 import { apiClient } from './client'
+import { extractApiErrorMessage } from './errors'
 import type { components } from './schema'
 
 export type OrganizationItem = components['schemas']['OrganizationResponse']
@@ -41,9 +42,7 @@ export async function getOrganizations(): Promise<OrganizationListResponse> {
       )
     }
     if (!response.ok || error) {
-      const detail =
-        (error as { detail?: string } | undefined)?.detail ||
-        'Impossible de charger les organisations.'
+      const detail = extractApiErrorMessage(error, 'Impossible de charger les organisations.')
       throw new OrganizationsError(detail, response.status)
     }
     if (!data) {

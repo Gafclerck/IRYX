@@ -4,6 +4,26 @@
  */
 
 export interface paths {
+  '/api/v1/auth/register': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Création d'un compte utilisateur
+     * @description Crée un compte utilisateur (analyste seul ou organisation). Si organization_name est omis, un espace personnel est créé automatiquement et l'utilisateur reçoit le rôle admin. Ouvre directement la session.
+     */
+    post: operations['register_api_v1_auth_register_post']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/api/v1/auth/login': {
     parameters: {
       query?: never
@@ -15,9 +35,69 @@ export interface paths {
     put?: never
     /**
      * Authentification utilisateur et émission de jeton JWT
-     * @description Authentifie un utilisateur via email et mot de passe, et délivre un jeton JWT Bearer valide 3600 secondes.
+     * @description Authentifie un utilisateur via email et mot de passe, délivre un jeton JWT Bearer de courte durée et positionne un cookie httpOnly de renouvellement.
      */
     post: operations['login_api_v1_auth_login_post']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/auth/refresh': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Renouvellement silencieux du jeton d'accès
+     * @description Valide le cookie httpOnly de renouvellement, applique une rotation unitaire avec détection de réutilisation, et délivre un nouvel access token JWT.
+     */
+    post: operations['refresh_session_api_v1_auth_refresh_post']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/auth/logout': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Déconnexion explicite et révocation du refresh token
+     * @description Révoque le jeton de renouvellement côté serveur et supprime le cookie httpOnly côté navigateur.
+     */
+    post: operations['logout_api_v1_auth_logout_post']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/auth/logout-all': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Déconnexion de toutes les sessions actives
+     * @description Révoque l'ensemble des jetons de renouvellement actifs de l'utilisateur connecté.
+     */
+    post: operations['logout_all_api_v1_auth_logout_all_post']
     delete?: never
     options?: never
     head?: never
@@ -33,7 +113,7 @@ export interface paths {
     }
     /**
      * Profil de l'utilisateur connecté
-     * @description Retourne les informations du compte utilisateur pour le jeton Bearer fourni.
+     * @description Retourne les informations du compte utilisateur ainsi que ses adhésions organisationnelles et rôles RBAC pour le jeton Bearer fourni.
      */
     get: operations['get_me_api_v1_auth_me_get']
     put?: never
@@ -1586,6 +1666,24 @@ export interface components {
       password: string
     }
     /**
+     * LogoutAllResponse
+     * @description Schema returned upon global session revocation.
+     */
+    LogoutAllResponse: {
+      /** Revoked Count */
+      revoked_count: number
+      /** Message */
+      message: string
+    }
+    /**
+     * LogoutResponse
+     * @description Schema returned upon explicit logout.
+     */
+    LogoutResponse: {
+      /** Message */
+      message: string
+    }
+    /**
      * MemberAddRequest
      * @description Schema for adding a member to an organization.
      */
@@ -1824,6 +1922,56 @@ export interface components {
      * @enum {string}
      */
     PhaseStatus: 'pending' | 'active' | 'completed' | 'failed'
+    /**
+     * RegisterRequest
+     * @description Schema for self-service user registration (solo analyst or organization).
+     */
+    RegisterRequest: {
+      /**
+       * Email
+       * Format: email
+       * @description Adresse email professionnelle de l'utilisateur.
+       */
+      email: string
+      /**
+       * Password
+       * @description Mot de passe robuste (>= 12 car., majuscule, minuscule, chiffre, spécial).
+       */
+      password: string
+      /**
+       * Full Name
+       * @description Nom complet de l'analyste ou de l'administrateur.
+       */
+      full_name: string
+      /**
+       * Organization Name
+       * @description Nom de l'organisation (optionnel). S'il est omis, un espace personnel est créé automatiquement avec l'utilisateur comme administrateur.
+       */
+      organization_name?: string | null
+    }
+    /**
+     * RegisterResponse
+     * @description Schema returned after account registration and automatic session opening.
+     */
+    RegisterResponse: {
+      /**
+       * Access Token
+       * @description Jeton d'accès JWT signé (HS256).
+       */
+      access_token: string
+      /**
+       * Token Type
+       * @description Type de jeton (bearer).
+       * @default bearer
+       */
+      token_type: string
+      /**
+       * Expires In
+       * @description Durée de validité du jeton en secondes (900s).
+       */
+      expires_in: number
+      user: components['schemas']['UserMeResponse']
+    }
     /**
      * ReportFormat
      * @description Supported sealed report serialization formats.
@@ -2101,7 +2249,7 @@ export interface components {
       token_type: string
       /**
        * Expires In
-       * @description Durée de validité du jeton en secondes (3600s).
+       * @description Durée de validité du jeton en secondes (900s).
        */
       expires_in: number
     }
@@ -2269,10 +2417,10 @@ export interface components {
       timestamp_utc?: string | null
     }
     /**
-     * UserResponse
-     * @description Public user representation excluding sensitive authentication credentials.
+     * UserMeResponse
+     * @description Enriched authenticated user profile including active organization memberships.
      */
-    UserResponse: {
+    UserMeResponse: {
       /**
        * Id
        * Format: uuid
@@ -2283,6 +2431,8 @@ export interface components {
        * Format: email
        */
       email: string
+      /** Full Name */
+      full_name?: string | null
       /** Is Active */
       is_active: boolean
       /**
@@ -2295,6 +2445,22 @@ export interface components {
        * Format: date-time
        */
       updated_at: string
+      /** Memberships */
+      memberships?: components['schemas']['UserMembershipOut'][]
+    }
+    /**
+     * UserMembershipOut
+     * @description Organization membership summary attached to /auth/me and /auth/register.
+     */
+    UserMembershipOut: {
+      /**
+       * Organization Id
+       * Format: uuid
+       */
+      organization_id: string
+      /** Organization Name */
+      organization_name: string
+      role: components['schemas']['MembershipRole']
     }
     /** ValidationError */
     ValidationError: {
@@ -2318,6 +2484,39 @@ export interface components {
 }
 export type $defs = Record<string, never>
 export interface operations {
+  register_api_v1_auth_register_post: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['RegisterRequest']
+      }
+    }
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['RegisterResponse']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
   login_api_v1_auth_login_post: {
     parameters: {
       query?: never
@@ -2351,6 +2550,66 @@ export interface operations {
       }
     }
   }
+  refresh_session_api_v1_auth_refresh_post: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['TokenResponse']
+        }
+      }
+    }
+  }
+  logout_api_v1_auth_logout_post: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['LogoutResponse']
+        }
+      }
+    }
+  }
+  logout_all_api_v1_auth_logout_all_post: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['LogoutAllResponse']
+        }
+      }
+    }
+  }
   get_me_api_v1_auth_me_get: {
     parameters: {
       query?: never
@@ -2366,7 +2625,7 @@ export interface operations {
           [name: string]: unknown
         }
         content: {
-          'application/json': components['schemas']['UserResponse']
+          'application/json': components['schemas']['UserMeResponse']
         }
       }
     }

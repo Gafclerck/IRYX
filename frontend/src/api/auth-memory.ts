@@ -49,6 +49,31 @@ export function hasAccessToken(): boolean {
 }
 
 /**
+ * Détermine si le jeton JWT en mémoire expire dans moins de `thresholdSeconds` secondes.
+ * Retourne `false` pour les jetons simulés non-JWT (MSW/tests).
+ */
+export function isAccessTokenExpiringSoon(thresholdSeconds: number = 60): boolean {
+  const token = inMemoryAccessToken
+  if (!token) return false
+
+  const parts = token.split('.')
+  if (parts.length !== 3) return false
+  const payloadSegment = parts[1]
+  if (!payloadSegment) return false
+
+  try {
+    const base64 = payloadSegment.replace(/-/g, '+').replace(/_/g, '/')
+    const padded = base64.padEnd(base64.length + ((4 - (base64.length % 4)) % 4), '=')
+    const payload = JSON.parse(atob(padded)) as { exp?: unknown }
+    if (typeof payload.exp !== 'number') return false
+    const nowSeconds = Math.floor(Date.now() / 1000)
+    return payload.exp - nowSeconds <= thresholdSeconds
+  } catch {
+    return false
+  }
+}
+
+/**
  * Récupère les informations d'utilisateur et d'organisation en mémoire vive.
  */
 export function getSessionUser(): SessionUser | null {

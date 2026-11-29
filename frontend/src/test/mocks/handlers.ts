@@ -1,6 +1,8 @@
 import { http, HttpResponse, delay } from 'msw'
 import type {
   LoginRequest,
+  RegisterRequest,
+  RegisterResponse,
   TokenResponse,
   LogoutResponse,
   ErrorResponse,
@@ -1314,6 +1316,74 @@ export const handlers = [
 
   http.get('*/api/health', () => {
     return HttpResponse.json({ status: 'healthy' })
+  }),
+
+  // POST /api/v1/auth/register (simulée, contrat cible backend E1+)
+  http.post('*/api/v1/auth/register', async ({ request }) => {
+    try {
+      const body = (await request.json()) as Partial<RegisterRequest>
+      const { email, password, full_name, organization_name } = body
+
+      if (!email || !password || !full_name?.trim()) {
+        return HttpResponse.json<ErrorResponse>(
+          {
+            error: {
+              code: 'VALIDATION_ERROR',
+              message: 'Données de requête invalides.',
+            },
+          },
+          { status: 422 },
+        )
+      }
+
+      if (email.trim().toLowerCase() === 'existant@iryx.local') {
+        return HttpResponse.json<ErrorResponse>(
+          {
+            error: {
+              code: 'USER_ALREADY_EXISTS',
+              message: 'Un utilisateur avec cette adresse email existe déjà.',
+            },
+          },
+          { status: 409 },
+        )
+      }
+
+      const orgName = organization_name?.trim() || `Espace personnel — ${full_name.trim()}`
+      const now = new Date().toISOString()
+      const registerResponse: RegisterResponse = {
+        access_token: 'mock-registered-access-token-bearer-15min',
+        token_type: 'bearer',
+        expires_in: 900,
+        user: {
+          id: 'user-registered-001',
+          email: email.trim().toLowerCase(),
+          full_name: full_name.trim(),
+          is_active: true,
+          created_at: now,
+          updated_at: now,
+          memberships: [
+            {
+              organization_id: 'org-registered-001',
+              organization_name: orgName,
+              role: 'admin',
+            },
+          ],
+        },
+      }
+
+      return HttpResponse.json(registerResponse, {
+        status: 201,
+        headers: {
+          'Set-Cookie':
+            'refresh_token=mock-refresh-token-jwt-7d; Path=/api/v1/auth; Max-Age=604800; HttpOnly; SameSite=Strict',
+        },
+      })
+    } catch {
+      return HttpResponse.json<ErrorResponse>(
+        { error: { code: 'BAD_REQUEST', message: 'Requête malformée.' } },
+        { status: 400 },
+      )
+    }
   }),
 
   // POST /api/v1/auth/login (simulée, contrat cible : auth-contrat-cible.yaml)
