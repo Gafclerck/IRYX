@@ -36,7 +36,7 @@ RUN apt-get update \
 
 COPY --from=builder --chown=iryx:iryx /opt/venv /opt/venv
 COPY --chown=iryx:iryx backend /app/backend
-COPY --chown=iryx:iryx docker/entrypoint-api.sh /usr/local/bin/entrypoint-api.sh
+COPY --chown=iryx:iryx backend/docker/entrypoint-api.sh /usr/local/bin/entrypoint-api.sh
 
 RUN chmod 0755 /usr/local/bin/entrypoint-api.sh
 
