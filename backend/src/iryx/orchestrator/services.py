@@ -61,7 +61,18 @@ class InvestigationService:
 
     def __init__(self, db: Session, checkpointer: Any | None = None) -> None:
         self.db = db
-        self.checkpointer = checkpointer or get_checkpointer()
+        self._checkpointer = checkpointer
+
+    @property
+    def checkpointer(self) -> Any:
+        """Lazily resolve the LangGraph checkpointer only when graph operations require it."""
+        if self._checkpointer is None:
+            self._checkpointer = get_checkpointer()
+        return self._checkpointer
+
+    @checkpointer.setter
+    def checkpointer(self, value: Any | None) -> None:
+        self._checkpointer = value
 
     def start_investigation(self, case_id: uuid.UUID) -> InvestigationRun:
         """Create a new investigation run and initial triage phase for a case.

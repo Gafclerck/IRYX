@@ -69,6 +69,11 @@ class EvidenceService:
         total_bytes = 0
         staging_committed = False
 
+        # Release any read transaction opened by auth/RBAC dependencies before
+        # streaming the upload payload to disk so the DB connection is not held idle.
+        if self.db.in_transaction():
+            self.db.rollback()
+
         try:
             # Stream chunks to disk to prevent RAM exhaustion (ADR-0005)
             try:

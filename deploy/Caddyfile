@@ -12,7 +12,7 @@
         }
     }
 
-    handle /health {
+    handle /health* {
         reverse_proxy iryx-api:8000
     }
 

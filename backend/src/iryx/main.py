@@ -3,9 +3,11 @@
 import logging
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, status
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel
+from sqlalchemy import text
 
 from iryx import __version__
 from iryx.analytics.router import router as analytics_router
@@ -31,6 +33,15 @@ class HealthResponse(BaseModel):
     version: str
 
 
+class ReadinessResponse(BaseModel):
+    """Schema for readiness check endpoint response."""
+
+    status: str
+    version: str
+    database: str
+    redis: str
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """Application lifespan managing startup and shutdown tasks."""
@@ -46,9 +57,16 @@ async def lifespan(app: FastAPI):
             }
         },
     )
+    from iryx.orchestrator.checkpointer import close_checkpointer, initialize_checkpointer
+
+    try:
+        initialize_checkpointer()
+    except Exception as exc:
+        logger.warning("Failed to pre-initialize checkpointer at startup: %s", exc)
     yield
     from iryx.db.session import engine
 
+    close_checkpointer()
     engine.dispose()
     logger.info("Stopping IRYX API")
 
@@ -104,6 +122,48 @@ def create_app() -> FastAPI:
     )
     async def health_check() -> HealthResponse:
         return HealthResponse(status="ok", version=__version__)
+
+    @application.get(
+        "/health/ready",
+        response_model=ReadinessResponse,
+        tags=["Health"],
+        summary="Vérification de disponibilité réelle (PostgreSQL et Redis)",
+    )
+    def readiness_check() -> JSONResponse:
+        from iryx.core.rate_limit import _get_redis_client
+        from iryx.db.session import engine
+
+        db_status = "ok"
+        try:
+            with engine.connect() as conn:
+                conn.execute(text("SELECT 1"))
+        except Exception as exc:
+            logger.error("Readiness check failed for database: %s", type(exc).__name__)
+            db_status = "unavailable"
+
+        redis_status = "skipped"
+        redis_client = _get_redis_client()
+        if redis_client is not None:
+            try:
+                redis_client.ping()
+                redis_status = "ok"
+            except Exception as exc:
+                logger.error("Readiness check failed for Redis: %s", type(exc).__name__)
+                redis_status = "unavailable"
+
+        is_ready = db_status == "ok" and redis_status in {"ok", "skipped"}
+        payload = ReadinessResponse(
+            status="ok" if is_ready else "unavailable",
+            version=__version__,
+            database=db_status,
+            redis=redis_status,
+        )
+        return JSONResponse(
+            status_code=(
+                status.HTTP_200_OK if is_ready else status.HTTP_503_SERVICE_UNAVAILABLE
+            ),
+            content=payload.model_dump(),
+        )
 
     return application
 

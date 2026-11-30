@@ -78,6 +78,10 @@ class Settings(BaseSettings):
 
     # Database Configuration (D-05, D-06)
     database_url: str = "postgresql+psycopg://iryx:iryx_password@localhost:5432/iryx_db"
+    db_pool_size: int = Field(10, gt=0, description="SQLAlchemy permanent connection pool size")
+    db_max_overflow: int = Field(20, ge=0, description="SQLAlchemy overflow connections limit")
+    db_pool_timeout: int = Field(30, gt=0, description="Seconds to wait for a pooled connection")
+    db_pool_recycle: int = Field(1800, ge=0, description="Recycle DB connections after N seconds")
 
     # Celery & Redis (D-08)
     redis_url: str = "redis://localhost:6379/0"
