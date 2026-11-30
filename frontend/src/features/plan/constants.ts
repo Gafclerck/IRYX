@@ -4,7 +4,7 @@ import {
   ADR0008_POLLING_MAX_BACKOFF_MS,
   DP05_MAX_CONSECUTIVE_NETWORK_ERRORS,
 } from '../../api/polling'
-import type { PlanStatusDisplayInfo } from './types'
+import type { InvestigationRunOut, PlanStatusDisplayInfo } from './types'
 
 export {
   ADR0008_POLLING_DEFAULT_INTERVAL_MS,
@@ -99,4 +99,39 @@ export function formatInvestigationPhase(phase: string | undefined | null): Plan
     isKnown: false,
     isTerminal: true,
   }
+}
+
+const PRE_H1_PHASES = new Set<string>(['triage', 'planner', 'planning', 'gate_h1', 'waiting_h1'])
+
+const POST_H1_PHASES = new Set<string>([
+  'executor',
+  'execution',
+  'analyst',
+  'analysis',
+  'verifier',
+  'verification',
+  'gate_h2',
+  'waiting_h2',
+  'pseudonymization',
+  'gate_h3',
+  'waiting_h3',
+  'reporting',
+])
+
+/**
+ * Détermine si le plan d'une session a déjà franchi la porte H1.
+ * Note : côté backend, le Planner stocke le plan proposé dans `run.validated_plan`
+ * dès `waiting_h1` ; seule l'avancée vers une phase post-H1 (ou la complétion hors gate_h1)
+ * signifie que le plan a été formellement validé.
+ */
+export function isPlanAlreadyValidated(run: InvestigationRunOut): boolean {
+  const phase = String(run.current_phase ?? '')
+  if (POST_H1_PHASES.has(phase)) return true
+  if (run.status === 'completed' && phase !== 'gate_h1' && phase !== 'waiting_h1') {
+    return run.validated_plan != null
+  }
+  if (run.validated_plan != null && !PRE_H1_PHASES.has(phase) && run.status !== 'paused') {
+    return true
+  }
+  return false
 }

@@ -94,6 +94,7 @@ class Settings(BaseSettings):
     max_evidence_size_gb: int = 16
 
     # LLM Settings (D-10, D-11)
+    llm_provider: str = "openai_compatible"
     openai_api_base: str = "https://api.groq.com/openai/v1"
     openai_api_key: str = "dummy-key-for-local-dev"
     planner_model: str = "llama-3.3-70b-versatile"
@@ -101,6 +102,20 @@ class Settings(BaseSettings):
     rapporteur_model: str = "llama-3.3-70b-versatile"
     llm_timeout_seconds: int = 60
     llm_max_retries: int = 3
+
+    # Optional per-role provider/endpoint overrides (OCP hybrid routing)
+    planner_provider: str | None = None
+    planner_api_base: str | None = None
+    planner_api_key: str | None = None
+    planner_timeout_seconds: int | None = None
+    analyst_provider: str | None = None
+    analyst_api_base: str | None = None
+    analyst_api_key: str | None = None
+    analyst_timeout_seconds: int | None = None
+    rapporteur_provider: str | None = None
+    rapporteur_api_base: str | None = None
+    rapporteur_api_key: str | None = None
+    rapporteur_timeout_seconds: int | None = None
 
     # Polling & Protocol (ADR-0008, D-24)
     polling_retry_after_seconds: int = 3

@@ -15,8 +15,9 @@ from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from iryx.ai.client import UnifiedLLMClient, get_llm_client
+from iryx.ai.ports import LLMClientFactory, LLMClientPort
 from iryx.ai.prompts import build_system_prompt, wrap_forensic_data
+from iryx.ai.registry import get_llm_client
 from iryx.ai.schemas import LLMRole
 from iryx.core.exceptions import InvalidPlanException
 from iryx.evidence.models import Evidence
@@ -87,23 +88,46 @@ def _extract_json_payload(raw_content: str) -> str:
 
 
 class PlannerAgent:
-    """Forensic Planner Agent generating bounded investigation plans via UnifiedLLMClient."""
+    """Forensic Planner Agent generating bounded investigation plans via LLMClientPort."""
 
     def __init__(
         self,
-        llm_client: UnifiedLLMClient | None = None,
+        llm_client: LLMClientPort | None = None,
         tool_registry: ToolRegistry | None = None,
         db: Session | None = None,
+        llm_factory: LLMClientFactory | None = None,
     ) -> None:
-        self.llm_client = llm_client or get_llm_client(role=LLMRole.PLANNER)
+        factory = llm_factory or get_llm_client
+        self.llm_client: LLMClientPort = llm_client or factory(LLMRole.PLANNER)
         self.tool_registry = tool_registry or get_tool_registry()
         self.db = db
 
     def _resolve_authorized_tools(self) -> set[str]:
-        """Collect authorized tool names from registry registered tools and whitelist."""
+        """Collect authorized tool names, preferring actually registered tools."""
         registered = set(self.tool_registry.list_tool_names())
-        whitelist = set(getattr(self.tool_registry, "_whitelist", set()))
-        return registered | whitelist
+        if registered:
+            return registered
+        return set(getattr(self.tool_registry, "_whitelist", set()))
+
+    def _format_authorized_tools(self, authorized_tools: set[str]) -> str:
+        """Render authorized tools dynamically with descriptions when registered (OCP)."""
+        registered_tools = {
+            tool.name: tool
+            for tool in self.tool_registry.list_tools()
+            if getattr(tool, "name", None) in authorized_tools
+        }
+        if not registered_tools:
+            return ", ".join(sorted(authorized_tools))
+
+        lines: list[str] = []
+        for tool_name in sorted(authorized_tools):
+            tool = registered_tools.get(tool_name)
+            desc = (getattr(tool, "description", "") or "").strip() if tool is not None else ""
+            if desc:
+                lines.append(f"- {tool_name} : {desc}")
+            else:
+                lines.append(f"- {tool_name}")
+        return "\n".join(lines)
 
     def _filter_sealed_evidences(
         self,
@@ -274,6 +298,19 @@ class PlannerAgent:
 
         authorized_tools = self._resolve_authorized_tools()
         valid_evidence_ids = {ev["id"] for ev in sealed_evidences}
+        logger.info(
+            "Starting PlannerAgent plan generation (evidences=%d, tools=%d)",
+            len(sealed_evidences),
+            len(authorized_tools),
+            extra={
+                "context": {
+                    "case_id": str(case_id) if case_id else None,
+                    "run_id": str(run_id) if run_id else None,
+                    "sealed_evidences_count": len(sealed_evidences),
+                    "tools_count": len(authorized_tools),
+                }
+            },
+        )
 
         # Build secure prompt with NFR-SEC-06 immunization
         system_prompt = build_system_prompt(
@@ -299,9 +336,10 @@ class PlannerAgent:
         user_content_parts.append(
             f"Consultez les preuves matérielles scellées suivantes :\n{wrapped_forensic_data}"
         )
+        tools_formatted = self._format_authorized_tools(authorized_tools)
         user_content_parts.append(
-            f"Outils forensiques autorisés (ToolRegistry) : "
-            f"{', '.join(sorted(authorized_tools))}\n"
+            "Outils forensiques autorisés (ToolRegistry) :\n"
+            f"{tools_formatted}\n\n"
             f"Veuillez proposer un plan d'investigation adapté (maximum {MAX_PLAN_STEPS} étapes) "
             "au format JSON."
         )

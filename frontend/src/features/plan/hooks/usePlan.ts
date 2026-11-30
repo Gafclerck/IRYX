@@ -6,7 +6,11 @@ import {
   usePollingQuery,
 } from '../../../api/polling'
 import { queryKeys } from '../../../app/queryKeys'
-import { PLAN_NOT_FOUND_CODE, formatInvestigationStatus } from '../constants'
+import {
+  PLAN_NOT_FOUND_CODE,
+  formatInvestigationStatus,
+  isPlanAlreadyValidated,
+} from '../constants'
 import { PlanApiError, getInvestigationPlan, getInvestigationRuns } from '../services/planService'
 import type { InvestigationPlan, InvestigationRunOut, PlanViewState } from '../types'
 
@@ -34,7 +38,7 @@ export interface UsePlanReturn {
 }
 
 interface PlanPollData {
-  readonly kind: 'planning' | 'ready' | 'empty' | 'validated'
+  readonly kind: 'not_started' | 'planning' | 'ready' | 'empty' | 'validated'
   readonly run: InvestigationRunOut | null
   readonly plan: InvestigationPlan | null
   readonly retryAfterSeconds: number | null
@@ -69,22 +73,39 @@ export function usePlan({
 
       if (!latestRun) {
         return {
-          kind: 'planning',
+          kind: 'not_started',
           run: null,
           plan: null,
-          retryAfterSeconds:
-            runsResponse.retryAfterSeconds ?? ADR0008_POLLING_DEFAULT_INTERVAL_SECONDS,
+          retryAfterSeconds: null,
+        }
+      }
+
+      if (latestRun.status === 'failed') {
+        throw new PlanApiError(
+          'La phase de planification a échoué côté serveur. Consultez les journaux du worker ou relancez l’analyse.',
+          500,
+        )
+      }
+
+      if (
+        latestRun.status === 'paused' &&
+        (latestRun.current_phase === 'planner' || latestRun.current_phase === 'planning')
+      ) {
+        return {
+          kind: 'empty',
+          run: latestRun,
+          plan: null,
+          retryAfterSeconds: null,
         }
       }
 
       try {
         const planResponse = await getInvestigationPlan(caseId, latestRun.id)
-        const kind: PlanPollData['kind'] =
-          latestRun.validated_plan != null
-            ? 'validated'
-            : planResponse.data.steps.length === 0
-              ? 'empty'
-              : 'ready'
+        const kind: PlanPollData['kind'] = isPlanAlreadyValidated(latestRun)
+          ? 'validated'
+          : planResponse.data.steps.length === 0
+            ? 'empty'
+            : 'ready'
 
         return {
           kind,

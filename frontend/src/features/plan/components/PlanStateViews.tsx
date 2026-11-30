@@ -1,5 +1,6 @@
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowLeft, Database, LoaderCircle } from 'lucide-react'
+import { ArrowLeft, Database, LoaderCircle, Play } from 'lucide-react'
 import { Button } from '../../../components/ui/Button'
 import {
   EmptyState,
@@ -24,6 +25,17 @@ export interface PlanPlanningStateProps {
 
 /** État d'attente : le Planner IA élabore encore la stratégie (scrutation active). */
 export function PlanPlanningState({ isFetching = false }: PlanPlanningStateProps) {
+  const [elapsedSeconds, setElapsedSeconds] = useState(0)
+
+  useEffect(() => {
+    const started = Date.now()
+    setElapsedSeconds(0)
+    const interval = setInterval(() => {
+      setElapsedSeconds(Math.floor((Date.now() - started) / 1000))
+    }, 1000)
+    return () => clearInterval(interval)
+  }, [])
+
   return (
     <div
       className="flex flex-col items-center gap-3 rounded-lg border border-agent/40 bg-surface p-10 text-center"
@@ -40,8 +52,83 @@ export function PlanPlanningState({ isFetching = false }: PlanPlanningStateProps
         Planification en cours
       </p>
       <p className="text-body text-secondary">Élaboration du plan par le Planner en cours...</p>
+      <p className="text-small text-secondary" data-testid="plan-planning-elapsed">
+        Temps écoulé : {elapsedSeconds}s · Durée habituelle : quelques secondes à une minute selon le
+        modèle LLM.
+      </p>
       {isFetching && <span className="sr-only">Scrutation en cours</span>}
     </div>
+  )
+}
+
+export interface PlanNotStartedStateProps {
+  readonly caseId: string
+  readonly canLaunch?: boolean
+  readonly isLaunching?: boolean
+  readonly launchError?: string | null
+  readonly onLaunch?: () => void
+}
+
+/** État initial : aucune session d'investigation n'a encore été démarrée sur ce dossier. */
+export function PlanNotStartedState({
+  caseId,
+  canLaunch = false,
+  isLaunching = false,
+  launchError = null,
+  onLaunch,
+}: PlanNotStartedStateProps) {
+  return (
+    <EmptyState
+      data-testid="plan-not-started-state"
+      icon={<Database className="h-10 w-10 text-secondary" strokeWidth={1.5} />}
+      title="Aucune planification lancée"
+      description={
+        canLaunch
+          ? "Aucune session d'investigation n'est en cours sur ce dossier. Lancez l'analyse pour que le Planner génère un plan d'actions forensiques."
+          : "Aucune session d'investigation n'est active. Déposez et scellez d'abord au moins une preuve pour pouvoir lancer la planification."
+      }
+      action={
+        <div className="flex flex-col items-center gap-3">
+          {launchError && (
+            <p className="text-small text-critical" role="alert" data-testid="plan-launch-error">
+              {launchError}
+            </p>
+          )}
+          <div className="flex flex-wrap items-center justify-center gap-3">
+            {canLaunch && onLaunch && (
+              <Button
+                type="button"
+                variant="primary"
+                size="md"
+                onClick={onLaunch}
+                disabled={isLaunching}
+                data-testid="plan-launch-analysis-button"
+              >
+                {isLaunching ? (
+                  <LoaderCircle
+                    className="h-4 w-4 animate-spin"
+                    strokeWidth={1.5}
+                    aria-hidden="true"
+                  />
+                ) : (
+                  <Play className="h-4 w-4 fill-current" strokeWidth={1.5} aria-hidden="true" />
+                )}
+                <span>{isLaunching ? 'Lancement en cours...' : 'Lancer l’analyse'}</span>
+              </Button>
+            )}
+            <Button asChild variant="outline" size="md">
+              <Link
+                to={`/cases/${caseId}/evidence`}
+                data-testid="plan-not-started-back-to-evidence"
+              >
+                <ArrowLeft className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
+                <span>Voir les preuves</span>
+              </Link>
+            </Button>
+          </div>
+        </div>
+      }
+    />
   )
 }
 

@@ -298,4 +298,84 @@ describe('Story F4.2 - Arbitrage et validation formelle de la porte H1', () => {
     )
     expect(await screen.findByTestId('plan-validate-button')).toBeEnabled()
   })
+
+  it('réaffiche les actions H1 lorsqu’un nouveau plan arrive après un refus et un 404 transitoire', async () => {
+    const user = userEvent.setup()
+    let rejected = false
+    let postRejectPlanPollCount = 0
+
+    server.use(
+      http.get('*/api/v1/cases/:caseId/investigations', () =>
+        HttpResponse.json([
+          {
+            id: 'run-plan-001',
+            case_id: 'case-001',
+            status: rejected && postRejectPlanPollCount < 2 ? 'running' : 'paused',
+            current_phase: rejected && postRejectPlanPollCount < 2 ? 'planner' : 'waiting_h1',
+            validated_plan: null,
+            iteration_count: rejected ? 1 : 0,
+            error_count: 0,
+            started_at: '2026-11-20T09:00:00Z',
+            updated_at: '2026-11-20T09:05:00Z',
+          },
+        ]),
+      ),
+      http.get('*/api/v1/cases/:caseId/investigations/:runId/plan', () => {
+        if (rejected) {
+          postRejectPlanPollCount += 1
+          if (postRejectPlanPollCount === 1) {
+            return HttpResponse.json(
+              { error: { code: 'PLAN_NOT_FOUND', message: 'Aucun plan.' } },
+              { status: 404, headers: { 'Retry-After': '0' } },
+            )
+          }
+          return HttpResponse.json({
+            summary: 'Plan révisé après feedback analyste',
+            steps: [
+              {
+                step_id: 1,
+                tool_name: 'parse_evtx',
+                target_evidence_id: 'evi-001',
+                rationale: 'Nouvelle étape ciblée',
+              },
+            ],
+          })
+        }
+        return HttpResponse.json({
+          summary: 'Plan initial',
+          steps: [
+            {
+              step_id: 1,
+              tool_name: 'parse_evtx',
+              target_evidence_id: 'evi-001',
+              rationale: 'Étape initiale',
+            },
+          ],
+        })
+      }),
+      http.post('*/api/v1/cases/:caseId/investigations/:runId/gates/h1', () => {
+        rejected = true
+        return HttpResponse.json({
+          run_id: 'run-plan-001',
+          case_id: 'case-001',
+          status: 'running',
+          current_phase: 'planner',
+          decision: 'reject',
+          validated_plan: null,
+          message: 'Plan refusé. Replanification engagée.',
+          phases: [],
+        })
+      }),
+    )
+
+    renderPlanPage()
+    await waitForReadyPlan()
+
+    await user.click(screen.getByTestId('plan-refuse-button'))
+    await user.type(screen.getByTestId('plan-reject-reason'), 'Cibler uniquement EVTX')
+    await user.click(screen.getByTestId('plan-decision-confirm'))
+
+    expect(await screen.findByText('Plan révisé après feedback analyste', {}, { timeout: 5000 })).toBeInTheDocument()
+    expect(screen.getByTestId('plan-validate-button')).toBeEnabled()
+  })
 })

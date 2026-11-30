@@ -15,7 +15,14 @@ export type H1DecisionResponse = components['schemas']['H1DecisionResponse']
  * États d'affichage de l'écran de consultation du plan (Story F4.1).
  */
 export type PlanViewState =
-  'loading' | 'planning' | 'ready' | 'empty' | 'validated' | 'error' | 'forbidden'
+  | 'loading'
+  | 'not_started'
+  | 'planning'
+  | 'ready'
+  | 'empty'
+  | 'validated'
+  | 'error'
+  | 'forbidden'
 
 export interface PlanStatusDisplayInfo {
   readonly label: string

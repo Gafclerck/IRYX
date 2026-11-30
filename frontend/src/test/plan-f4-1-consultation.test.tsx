@@ -197,4 +197,110 @@ describe('Story F4.1 - Consultation du plan proposé par le Planner', () => {
     unmount()
     expect(planCalls).toBe(callsAtTerminalState)
   })
+
+  it('affiche l’état non démarré sans boucle de scrutation lorsqu’aucune session n’existe', async () => {
+    let listCalls = 0
+    let postCalls = 0
+    server.use(
+      http.get('*/api/v1/cases/:caseId/investigations', () => {
+        listCalls += 1
+        return HttpResponse.json([], { headers: { 'Retry-After': '3' } })
+      }),
+      http.post('*/api/v1/cases/:caseId/investigations', () => {
+        postCalls += 1
+        return HttpResponse.json(
+          {
+            id: 'run-plan-new',
+            case_id: 'case-001',
+            status: 'running',
+            current_phase: 'triage',
+            validated_plan: null,
+            iteration_count: 0,
+            error_count: 0,
+            started_at: '2026-11-30T10:00:00Z',
+            updated_at: '2026-11-30T10:00:00Z',
+          },
+          { status: 201 },
+        )
+      }),
+    )
+
+    renderPlanPage()
+
+    expect(await screen.findByTestId('plan-not-started-state')).toBeInTheDocument()
+    expect(screen.getByText('Aucune planification lancée')).toBeInTheDocument()
+    expect(screen.getByTestId('plan-launch-analysis-button')).toBeInTheDocument()
+    const callsAfterLoad = listCalls
+    await new Promise((resolve) => setTimeout(resolve, 40))
+    expect(listCalls).toBe(callsAfterLoad)
+    expect(postCalls).toBe(0)
+  })
+
+  it('garde les actions H1 actives pour une vraie session backend en attente H1 avec validated_plan renseigné', async () => {
+    server.use(
+      http.get('*/api/v1/cases/:caseId/investigations', () =>
+        HttpResponse.json([
+          {
+            id: 'run-plan-001',
+            case_id: 'case-001',
+            status: 'paused',
+            current_phase: 'waiting_h1',
+            validated_plan: {
+              summary: 'Plan proposé par le Planner',
+              steps: [
+                {
+                  step_id: 1,
+                  tool_name: 'parse_evtx',
+                  target_evidence_id: 'evi-001',
+                  rationale: 'Analyse EVTX',
+                },
+              ],
+            },
+            iteration_count: 0,
+            error_count: 0,
+            started_at: '2026-11-30T10:00:00Z',
+            updated_at: '2026-11-30T10:00:02Z',
+          },
+        ]),
+      ),
+    )
+
+    renderPlanPage()
+
+    expect(await screen.findByTestId('plan-page-content')).toBeInTheDocument()
+    expect(screen.getByTestId('plan-validate-button')).toBeEnabled()
+    expect(screen.getByTestId('plan-refuse-button')).toBeEnabled()
+    expect(screen.queryByTestId('plan-validated-badge')).not.toBeInTheDocument()
+  })
+
+  it('affiche une erreur explicite lorsque la session est en échec même si GET /plan répond 404', async () => {
+    server.use(
+      http.get('*/api/v1/cases/:caseId/investigations', () =>
+        HttpResponse.json([
+          {
+            id: 'run-plan-failed',
+            case_id: 'case-001',
+            status: 'failed',
+            current_phase: 'planner',
+            validated_plan: null,
+            iteration_count: 0,
+            error_count: 1,
+            started_at: '2026-11-30T10:00:00Z',
+            updated_at: '2026-11-30T10:00:05Z',
+          },
+        ]),
+      ),
+      http.get('*/api/v1/cases/:caseId/investigations/:runId/plan', () =>
+        HttpResponse.json(
+          { error: { code: 'PLAN_NOT_FOUND', message: 'Aucun plan associé.' } },
+          { status: 404 },
+        ),
+      ),
+    )
+
+    renderPlanPage()
+
+    expect(await screen.findByTestId('plan-error-state')).toBeInTheDocument()
+    expect(screen.getByText(/La phase de planification a échoué côté serveur/)).toBeInTheDocument()
+  })
 })

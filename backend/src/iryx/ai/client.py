@@ -4,6 +4,7 @@ Conforms to ADR-0003, D-10, D-11, and NFR-SEC-06.
 """
 
 import logging
+import time
 from typing import Any
 
 import openai
@@ -16,6 +17,9 @@ from tenacity import (
     wait_exponential,
 )
 
+from iryx.ai.policies import ModelPolicyRegistry, get_model_policy_registry
+from iryx.ai.ports import LLMClientPort
+from iryx.ai.registry import resolve_role_config
 from iryx.ai.schemas import LLMMessage, LLMRequest, LLMResponse, LLMRole
 from iryx.core.config import Settings, get_settings
 from iryx.core.exceptions import LLMServiceUnavailableException
@@ -47,10 +51,11 @@ def _log_retry_attempt(retry_state: RetryCallState) -> None:
 
 
 class UnifiedLLMClient:
-    """Unified OpenAI-compatible asynchronous client for IRYX AI agents.
+    """Unified OpenAI-compatible asynchronous client implementing LLMClientPort.
 
-    Configured per agent role with automatic Tenacity exponential backoff retries,
-    strict secret masking, and translation to LLMServiceUnavailableException on failure.
+    Configured dynamically per agent role via ``resolve_role_config`` with Tenacity
+    exponential backoff retries, extensible model parameter policies, strict secret
+    masking, and translation to LLMServiceUnavailableException on failure.
     """
 
     def __init__(
@@ -63,22 +68,31 @@ class UnifiedLLMClient:
         timeout: float | None = None,
         max_retries: int | None = None,
         retry_wait: Any | None = None,
+        policy_registry: ModelPolicyRegistry | None = None,
     ) -> None:
         self._settings = settings or get_settings()
-        if role is None:
-            self._role = LLMRole.PLANNER
-        else:
-            self._role = LLMRole(role) if isinstance(role, str) else role
+        self._role = (
+            LLMRole.PLANNER
+            if role is None
+            else (LLMRole(role) if isinstance(role, str) else role)
+        )
+        self._explicit_base_url = base_url
+        self._explicit_api_key = api_key
+        self._explicit_timeout = float(timeout) if timeout is not None else None
+        self._explicit_max_retries = int(max_retries) if max_retries is not None else None
 
-        self._base_url = base_url or self._settings.openai_api_base
-        self._api_key = api_key or self._settings.openai_api_key
-        timeout_val = timeout if timeout is not None else self._settings.llm_timeout_seconds
-        self._timeout = float(timeout_val)
-        retries_val = max_retries if max_retries is not None else self._settings.llm_max_retries
-        self._max_retries = int(retries_val)
+        role_config = resolve_role_config(self._role, settings=self._settings)
+        self._base_url = base_url or role_config.base_url
+        self._api_key = api_key or role_config.api_key
+        self._timeout = (
+            float(timeout) if timeout is not None else role_config.timeout_seconds
+        )
+        self._max_retries = (
+            int(max_retries) if max_retries is not None else role_config.max_retries
+        )
         self._retry_wait = retry_wait
-
-        self._model = model or self._resolve_model_for_role(self._role)
+        self._policy_registry = policy_registry or get_model_policy_registry()
+        self._model = model or role_config.model
 
         # Initialize official AsyncOpenAI SDK client
         # max_retries=0 ensures that Tenacity exclusively controls the retry strategy
@@ -120,18 +134,8 @@ class UnifiedLLMClient:
         return "***"
 
     def _resolve_model_for_role(self, role: LLMRole | None) -> str:
-        """Resolve model name from configuration settings based on agent role."""
-        if role is None:
-            return self._settings.planner_model
-        match role:
-            case LLMRole.PLANNER:
-                return self._settings.planner_model
-            case LLMRole.ANALYST:
-                return self._settings.analyst_model
-            case LLMRole.RAPPORTEUR:
-                return self._settings.rapporteur_model
-            case _:
-                return self._settings.planner_model
+        """Resolve model name dynamically from role configuration."""
+        return resolve_role_config(role, settings=self._settings).model
 
     def for_role(self, role: LLMRole | str) -> "UnifiedLLMClient":
         """Return a client instance configured for another role, sharing settings."""
@@ -139,11 +143,12 @@ class UnifiedLLMClient:
         return UnifiedLLMClient(
             role=role_enum,
             settings=self._settings,
-            base_url=self._base_url,
-            api_key=self._api_key,
-            timeout=self._timeout,
-            max_retries=self._max_retries,
+            base_url=self._explicit_base_url,
+            api_key=self._explicit_api_key,
+            timeout=self._explicit_timeout,
+            max_retries=self._explicit_max_retries,
             retry_wait=self._retry_wait,
+            policy_registry=self._policy_registry,
         )
 
     def __repr__(self) -> str:
@@ -206,7 +211,8 @@ class UnifiedLLMClient:
                 if response_format is not None:
                     kwargs["response_format"] = response_format
 
-                return await self._client.chat.completions.create(**kwargs)
+                adapted_kwargs = self._policy_registry.adapt(model, kwargs)
+                return await self._client.chat.completions.create(**adapted_kwargs)
 
     async def complete(
         self,
@@ -238,6 +244,23 @@ class UnifiedLLMClient:
                 else:
                     raw_messages.append({"role": "user", "content": str(msg)})
 
+        logger.info(
+            "Calling LLM completion (role=%s, model=%s, base_url=%s, messages=%d)",
+            self._role.value,
+            target_model,
+            self._base_url,
+            len(raw_messages),
+            extra={
+                "context": {
+                    "role": self._role.value,
+                    "model": target_model,
+                    "base_url": self._base_url,
+                    "message_count": len(raw_messages),
+                }
+            },
+        )
+        started_at = time.perf_counter()
+
         try:
             raw_response = await self._call_chat_completions(
                 messages=raw_messages,
@@ -252,8 +275,13 @@ class UnifiedLLMClient:
                 message="Service d'inférence LLM temporairement indisponible.",
             ) from None
         except openai.APIError as exc:
-            # Map other OpenAI API errors (e.g. auth, bad gateway) to 503 without leaking secrets
-            logger.error("LLM API error encountered: %s", type(exc).__name__)
+            # Map API errors (e.g. auth, balance, bad gateway) to 503 without leaking secrets
+            status_code = getattr(exc, "status_code", None)
+            logger.error(
+                "LLM API error encountered: %s (status_code=%s)",
+                type(exc).__name__,
+                status_code,
+            )
             raise LLMServiceUnavailableException(
                 message="Service d'inférence LLM indisponible.",
             ) from None
@@ -263,6 +291,7 @@ class UnifiedLLMClient:
                 message="Erreur inattendue lors de la communication avec le service LLM.",
             ) from None
 
+        duration_ms = round((time.perf_counter() - started_at) * 1000)
         choice = raw_response.choices[0] if raw_response.choices else None
         content = choice.message.content if choice and choice.message else ""
         finish_reason = choice.finish_reason if choice else None
@@ -272,10 +301,29 @@ class UnifiedLLMClient:
         completion_tokens = usage.completion_tokens if usage else None
         total_tokens = usage.total_tokens if usage else None
 
+        resolved_model = getattr(raw_response, "model", target_model)
+        logger.info(
+            "LLM completion succeeded (role=%s, model=%s, duration_ms=%d, total_tokens=%s)",
+            self._role.value,
+            resolved_model,
+            duration_ms,
+            total_tokens,
+            extra={
+                "context": {
+                    "role": self._role.value,
+                    "model": resolved_model,
+                    "duration_ms": duration_ms,
+                    "prompt_tokens": prompt_tokens,
+                    "completion_tokens": completion_tokens,
+                    "total_tokens": total_tokens,
+                }
+            },
+        )
+
         return LLMResponse(
             content=content or "",
             role=choice.message.role if choice and choice.message else "assistant",
-            model=getattr(raw_response, "model", target_model),
+            model=resolved_model,
             finish_reason=finish_reason,
             prompt_tokens=prompt_tokens,
             completion_tokens=completion_tokens,
@@ -302,6 +350,8 @@ class UnifiedLLMClient:
         await self._client.close()
 
 
-def get_llm_client(role: LLMRole = LLMRole.PLANNER) -> UnifiedLLMClient:
-    """Dependency factory returning a UnifiedLLMClient configured for the given role."""
-    return UnifiedLLMClient(role=role)
+def get_llm_client(role: LLMRole | str = LLMRole.PLANNER) -> LLMClientPort:
+    """Dependency factory returning an LLMClientPort configured for the given role."""
+    from iryx.ai.registry import get_llm_client as resolve_llm_client
+
+    return resolve_llm_client(role=role)

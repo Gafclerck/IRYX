@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
+import { useQueryClient } from '@tanstack/react-query'
 import { Ban, CheckCircle2, LoaderCircle } from 'lucide-react'
+import { queryKeys } from '../app/queryKeys'
 import { AgentBadge } from '../components/common/AgentBadge'
 import { HumanGateBanner } from '../components/common/HumanGateBanner'
 import { Badge } from '../components/ui/Badge'
@@ -8,6 +10,7 @@ import { Button } from '../components/ui/Button'
 import { useCaseShellContext } from '../components/layout/case-shell-context'
 import { useCaseDetail } from '../features/cases/hooks/useCaseDetail'
 import { useSessionUser } from '../features/auth/hooks/useSessionUser'
+import { useLaunchInvestigation } from '../features/evidence/hooks/useLaunchInvestigation'
 import { usePlan } from '../features/plan/hooks/usePlan'
 import { useH1Decision } from '../features/plan/hooks/useH1Decision'
 import {
@@ -19,6 +22,7 @@ import {
   PlanForbiddenState,
   PlanLoadingSkeleton,
   PlanNetworkCutoffState,
+  PlanNotStartedState,
   PlanPlanningState,
   PlanReplanificationView,
   PlanStepList,
@@ -48,7 +52,9 @@ export function PlanPage() {
   const sessionUser = useSessionUser()
   const isViewer = shell?.isReadOnly ?? sessionUser?.role?.toUpperCase() === 'VIEWER'
 
+  const queryClient = useQueryClient()
   const standaloneDetail = useCaseDetail(safeCaseId, { enabled: !shell })
+  const caseData = shell?.caseData ?? standaloneDetail.data
   const isCaseLoading = shell ? false : standaloneDetail.isLoading
   const caseError = shell ? null : standaloneDetail.error
   const caseForbidden = caseError?.status === 403
@@ -73,6 +79,26 @@ export function PlanPage() {
     forcePolling: isReplanning,
   })
 
+  const {
+    launch: launchInvestigationRun,
+    isLaunching: isLaunchingAnalysis,
+    isError: isLaunchError,
+    error: launchError,
+    reset: resetLaunchError,
+  } = useLaunchInvestigation({
+    caseId: safeCaseId,
+    onSuccess: () => {
+      refetch()
+    },
+  })
+
+  const handleLaunchFromPlan = useCallback(() => {
+    resetLaunchError()
+    void launchInvestigationRun().catch(() => {
+      // Erreur exposée dans launchError
+    })
+  }, [launchInvestigationRun, resetLaunchError])
+
   const decision = useH1Decision({ caseId: safeCaseId, runId: run?.id ?? '' })
   const { outcome, isSubmitting, reset: resetDecision } = decision
 
@@ -81,30 +107,59 @@ export function PlanPage() {
     return JSON.stringify({ summary: plan.summary, stepIds: plan.steps.map((s) => s.step_id) })
   }, [plan])
 
-  const prevKeyRef = useRef<{ caseId: string; fingerprint: string | null }>({
-    caseId: safeCaseId,
-    fingerprint: planFingerprint,
-  })
+  const prevCaseIdRef = useRef(safeCaseId)
+  const lastNonNullFingerprintRef = useRef<string | null>(planFingerprint)
+  const sawReplanPendingRef = useRef(false)
 
   useEffect(() => {
     setIsReplanning(outcome.kind === 'refused')
+    if (outcome.kind !== 'refused') {
+      sawReplanPendingRef.current = false
+    }
   }, [outcome.kind])
 
-  // Réinitialise l'état local uniquement au changement de dossier ou lors d'un nouveau plan serveur.
   useEffect(() => {
-    if (
-      prevKeyRef.current.caseId !== safeCaseId ||
-      (planFingerprint !== null &&
-        prevKeyRef.current.fingerprint !== null &&
-        prevKeyRef.current.fingerprint !== planFingerprint)
-    ) {
+    if (outcome.kind === 'refused' && (state === 'planning' || plan === null)) {
+      sawReplanPendingRef.current = true
+    }
+  }, [outcome.kind, plan, state])
+
+  // Réinitialise l'état local au changement de dossier ou à l'arrivée d'un nouveau plan serveur.
+  useEffect(() => {
+    if (prevCaseIdRef.current !== safeCaseId) {
+      prevCaseIdRef.current = safeCaseId
+      lastNonNullFingerprintRef.current = planFingerprint
+      sawReplanPendingRef.current = false
       setRemovedStepIds([])
       setPendingDecision(null)
       setIsReplanning(false)
       resetDecision()
+      return
     }
-    prevKeyRef.current = { caseId: safeCaseId, fingerprint: planFingerprint }
-  }, [safeCaseId, planFingerprint, resetDecision])
+
+    if (planFingerprint !== null) {
+      const fingerprintChanged =
+        lastNonNullFingerprintRef.current !== null &&
+        lastNonNullFingerprintRef.current !== planFingerprint
+      const replanCompleted = outcome.kind === 'refused' && sawReplanPendingRef.current && state === 'ready'
+
+      if (fingerprintChanged || replanCompleted) {
+        setRemovedStepIds([])
+        setPendingDecision(null)
+        setIsReplanning(false)
+        sawReplanPendingRef.current = false
+        resetDecision()
+      }
+      lastNonNullFingerprintRef.current = planFingerprint
+    }
+  }, [outcome.kind, planFingerprint, resetDecision, safeCaseId, state])
+
+  // Synchronise le badge de la barre latérale lorsque la session évolue.
+  const runSignature = run ? `${run.id}:${run.status}:${run.current_phase}` : ''
+  useEffect(() => {
+    if (!safeCaseId || !runSignature) return
+    void queryClient.invalidateQueries({ queryKey: queryKeys.run.latest(safeCaseId) })
+  }, [queryClient, runSignature, safeCaseId])
 
   useEffect(() => {
     if (!caseForbidden && state !== 'forbidden') return
@@ -269,6 +324,18 @@ export function PlanPage() {
 
       {!isForbidden && !isNetworkCutoff && state === 'error' && (
         <PlanErrorState message={errorMessage} onRetry={refetch} />
+      )}
+
+      {!isForbidden && state === 'not_started' && (
+        <PlanNotStartedState
+          caseId={safeCaseId}
+          canLaunch={!isViewer && (caseData?.evidence_count ?? 1) > 0}
+          isLaunching={isLaunchingAnalysis}
+          launchError={
+            isLaunchError ? (launchError?.message ?? "Échec du lancement de l'analyse.") : null
+          }
+          onLaunch={handleLaunchFromPlan}
+        />
       )}
 
       {!isForbidden && state === 'planning' && <PlanPlanningState isFetching={isFetching} />}

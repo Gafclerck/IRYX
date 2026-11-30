@@ -15,8 +15,9 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from iryx.ai.client import UnifiedLLMClient, get_llm_client
+from iryx.ai.ports import LLMClientFactory, LLMClientPort
 from iryx.ai.prompts import build_system_prompt, wrap_forensic_data
+from iryx.ai.registry import get_llm_client
 from iryx.ai.schemas import LLMRole
 from iryx.analytics.models import (
     FindingConfidence,
@@ -167,10 +168,12 @@ class AnalystAgent:
 
     def __init__(
         self,
-        llm_client: UnifiedLLMClient | None = None,
+        llm_client: LLMClientPort | None = None,
         db: Session | None = None,
+        llm_factory: LLMClientFactory | None = None,
     ) -> None:
-        self.llm_client = llm_client or get_llm_client(role=LLMRole.ANALYST)
+        factory = llm_factory or get_llm_client
+        self.llm_client: LLMClientPort = llm_client or factory(LLMRole.ANALYST)
         self.db = db
 
     def _format_observations(

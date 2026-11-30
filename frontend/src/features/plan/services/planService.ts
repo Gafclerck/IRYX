@@ -1,5 +1,10 @@
 import { apiClient } from '../../../api/client'
 import {
+  extractApiErrorCode,
+  extractApiErrorMessage,
+  readErrorTextField,
+} from '../../../api/errors'
+import {
   ADR0008_POLLING_DEFAULT_INTERVAL_SECONDS,
   readRetryAfterSeconds,
 } from '../../../api/polling'
@@ -53,33 +58,12 @@ export class PlanApiError extends Error {
   }
 }
 
-interface ApiErrorPayload {
-  readonly detail?: unknown
-  readonly code?: unknown
-  readonly status?: unknown
-  readonly current_phase?: unknown
-  readonly message?: unknown
-  readonly [key: string]: unknown
-}
-
-function readErrorPayload(error: unknown): ApiErrorPayload {
-  if (error && typeof error === 'object') {
-    return error as ApiErrorPayload
-  }
-  return {}
-}
-
-function readTextField(error: unknown, field: string): string | null {
-  const value = readErrorPayload(error)[field]
-  return typeof value === 'string' && value.trim() ? value : null
-}
-
 function readDetail(error: unknown, fallback: string): string {
-  return readTextField(error, 'detail') ?? fallback
+  return extractApiErrorMessage(error, fallback)
 }
 
 function readCode(error: unknown): string | null {
-  return readTextField(error, 'code')
+  return extractApiErrorCode(error)
 }
 
 /**
@@ -209,9 +193,9 @@ export async function submitH1Decision(
         null,
         null,
         {
-          returnedStatus: readTextField(error, 'status'),
-          returnedPhase: readTextField(error, 'current_phase'),
-          serverMessage: readTextField(error, 'message'),
+          returnedStatus: readErrorTextField(error, 'status'),
+          returnedPhase: readErrorTextField(error, 'current_phase'),
+          serverMessage: readErrorTextField(error, 'message'),
         },
       )
     }

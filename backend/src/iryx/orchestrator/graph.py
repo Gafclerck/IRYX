@@ -8,7 +8,9 @@ from typing import Any
 from langgraph.graph import END, START, StateGraph
 from langgraph.graph.state import CompiledStateGraph
 
-from iryx.ai import LLMRole, get_llm_client
+from iryx.ai.ports import LLMClientPort
+from iryx.ai.registry import get_llm_client
+from iryx.ai.schemas import LLMRole
 from iryx.orchestrator.state import InvestigationState
 from iryx.reporting.verdicts import verdict_flag
 
@@ -47,18 +49,47 @@ def _sanitize_context(ctx: dict[str, Any]) -> dict[str, Any]:
 
 def triage_node(state: InvestigationState) -> dict[str, Any]:
     """Triage phase: initial qualification of evidence and incident scope."""
+    logger.info(
+        "Entering triage node",
+        extra={
+            "context": {
+                "case_id": str(state.get("case_id")) if state.get("case_id") else None,
+                "run_id": str(state.get("run_id")) if state.get("run_id") else None,
+            }
+        },
+    )
     return {"current_phase": "triage"}
+
+
+def _resolve_case_description(db: Any, case_id: Any) -> str:
+    """Best-effort lookup of case title/description when incident_description is absent."""
+    if db is None or not case_id:
+        return ""
+    try:
+        from iryx.cases.models import Case
+
+        case_uuid = uuid.UUID(str(case_id))
+        case_obj = db.get(Case, case_uuid)
+        if case_obj is None:
+            return ""
+        parts = [
+            str(getattr(case_obj, "title", "") or "").strip(),
+            str(getattr(case_obj, "description", "") or "").strip(),
+        ]
+        return "\n".join(part for part in parts if part)
+    except Exception:
+        return ""
 
 
 def planner_node(state: InvestigationState) -> dict[str, Any]:
     """Planner phase: proposes a bounded investigation plan (Story 5.3)."""
-    from iryx.core.exceptions import InvalidPlanException
+    from iryx.core.exceptions import InvalidPlanException, LLMServiceUnavailableException
     from iryx.orchestrator.planner import PlannerAgent
     from iryx.orchestrator.schemas import InvestigationPlan
 
     runtime_ctx = get_runtime_context()
     context = dict(state.get("context") or {})
-    llm_client = context.get("llm_client") or runtime_ctx.get("llm_client")
+    llm_client: LLMClientPort | None = context.get("llm_client") or runtime_ctx.get("llm_client")
     tool_registry = context.get("tool_registry") or runtime_ctx.get("tool_registry")
     db = context.get("db") or runtime_ctx.get("db")
 
@@ -83,6 +114,16 @@ def planner_node(state: InvestigationState) -> dict[str, Any]:
     case_id = state.get("case_id")
     run_id = state.get("run_id")
 
+    logger.info(
+        "Entering planner node",
+        extra={
+            "context": {
+                "case_id": str(case_id) if case_id else None,
+                "run_id": str(run_id) if run_id else None,
+            }
+        },
+    )
+
     agent = PlannerAgent(
         llm_client=llm_client,
         tool_registry=tool_registry,
@@ -91,6 +132,8 @@ def planner_node(state: InvestigationState) -> dict[str, Any]:
 
     replan_feedback = context.get("replan_feedback")
     base_desc = context.get("incident_description") or state.get("incident_description") or ""
+    if not base_desc.strip():
+        base_desc = _resolve_case_description(db, case_id)
     if replan_feedback:
         incident_desc = f"{base_desc}\nFeedback analyste : {replan_feedback}".strip()
     else:
@@ -104,7 +147,20 @@ def planner_node(state: InvestigationState) -> dict[str, Any]:
             incident_description=incident_desc,
             db=db,
         )
-    except InvalidPlanException as exc:
+    except (InvalidPlanException, LLMServiceUnavailableException, Exception) as exc:
+        logger.error(
+            "Planner node failed (%s): %s",
+            type(exc).__name__,
+            exc,
+            extra={
+                "context": {
+                    "case_id": str(case_id) if case_id else None,
+                    "run_id": str(run_id) if run_id else None,
+                    "phase": "planner",
+                }
+            },
+            exc_info=True,
+        )
         return {
             "current_phase": "planner",
             "status": "failed",
@@ -125,6 +181,16 @@ def planner_node(state: InvestigationState) -> dict[str, Any]:
         }
 
     plan_dict = result.plan.model_dump(mode="json")
+    logger.info(
+        "Planner node completed; transitioning to gate_h1",
+        extra={
+            "context": {
+                "case_id": str(case_id) if case_id else None,
+                "run_id": str(run_id) if run_id else None,
+                "steps_count": len(plan_dict.get("steps", [])),
+            }
+        },
+    )
     return {
         "current_phase": "gate_h1",
         "status": "running",
@@ -281,7 +347,7 @@ def analyst_node(state: InvestigationState) -> dict[str, Any]:
 
     runtime_ctx = get_runtime_context()
     context = dict(state.get("context") or {})
-    llm_client = context.get("llm_client") or runtime_ctx.get("llm_client")
+    llm_client: LLMClientPort | None = context.get("llm_client") or runtime_ctx.get("llm_client")
     db = context.get("db") or runtime_ctx.get("db")
 
     agent = AnalystAgent(

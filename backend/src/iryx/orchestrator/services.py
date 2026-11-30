@@ -24,6 +24,10 @@ from iryx.core.exceptions import (
     ValidationException,
 )
 from iryx.orchestrator.checkpointer import get_checkpointer
+from iryx.orchestrator.dispatcher import (
+    InvestigationDispatcher,
+    get_investigation_dispatcher,
+)
 from iryx.orchestrator.graph import (
     _sanitize_context,
     build_investigation_graph,
@@ -59,9 +63,15 @@ logger = logging.getLogger("iryx.orchestrator")
 class InvestigationService:
     """Service handling investigation run lifecycles, concurrency checks, and phase transitions."""
 
-    def __init__(self, db: Session, checkpointer: Any | None = None) -> None:
+    def __init__(
+        self,
+        db: Session,
+        checkpointer: Any | None = None,
+        dispatcher: InvestigationDispatcher | None = None,
+    ) -> None:
         self.db = db
         self._checkpointer = checkpointer
+        self._dispatcher = dispatcher
 
     @property
     def checkpointer(self) -> Any:
@@ -73,6 +83,83 @@ class InvestigationService:
     @checkpointer.setter
     def checkpointer(self, value: Any | None) -> None:
         self._checkpointer = value
+
+    @property
+    def dispatcher(self) -> InvestigationDispatcher:
+        """Lazily resolve the asynchronous investigation dispatcher."""
+        if self._dispatcher is None:
+            self._dispatcher = get_investigation_dispatcher()
+        return self._dispatcher
+
+    @dispatcher.setter
+    def dispatcher(self, value: InvestigationDispatcher | None) -> None:
+        self._dispatcher = value
+
+    def _dispatch_step(
+        self,
+        run: InvestigationRun,
+        user_id: uuid.UUID | None = None,
+    ) -> None:
+        """Dispatch background graph progression, marking the run failed if publish fails."""
+        try:
+            self.dispatcher.dispatch(case_id=run.case_id, run_id=run.id, user_id=user_id)
+        except Exception as exc:
+            logger.error(
+                "Échec de publication de la tâche Celery d'investigation",
+                extra={
+                    "context": {
+                        "case_id": str(run.case_id),
+                        "run_id": str(run.id),
+                        "current_phase": str(run.current_phase),
+                        "error": str(exc),
+                    }
+                },
+                exc_info=True,
+            )
+            run.status = InvestigationStatus.FAILED
+            run.error_count += 1
+            run.updated_at = datetime.now(UTC)
+            self.db.commit()
+
+    def _reset_checkpointer_for_replan(
+        self,
+        run: InvestigationRun,
+        feedback: str | None,
+    ) -> None:
+        """Clear stale plan and propagate analyst feedback in the checkpointer before replanning."""
+        try:
+            graph = build_investigation_graph(checkpointer=self.checkpointer)
+            config = {"configurable": {"thread_id": str(run.id)}}
+            snapshot = graph.get_state(config)
+            values = dict(snapshot.values or {}) if snapshot else {}
+            context = dict(values.get("context") or {})
+            if feedback:
+                context["replan_feedback"] = feedback
+            update: dict[str, Any] = {
+                "plan": None,
+                "h1_approved": False,
+                "h1_rejected": False,
+                "return_to_planner": False,
+                "current_phase": "planner",
+                "status": "running",
+                "context": _sanitize_context(context),
+            }
+            if not values:
+                update.update(
+                    {
+                        "case_id": str(run.case_id),
+                        "run_id": str(run.id),
+                        "iteration_count": run.iteration_count,
+                        "error_count": run.error_count,
+                    }
+                )
+            graph.update_state(config, update)
+        except Exception as exc:
+            logger.warning(
+                "Could not reset checkpointer state for H1 replanification: %s",
+                exc,
+                extra={"context": {"case_id": str(run.case_id), "run_id": str(run.id)}},
+            )
 
     def start_investigation(self, case_id: uuid.UUID) -> InvestigationRun:
         """Create a new investigation run and initial triage phase for a case.
@@ -144,6 +231,8 @@ class InvestigationService:
                 }
             },
         )
+
+        self._dispatch_step(run)
 
         return self.get_investigation_run(case_id=case_id, run_id=run.id)
 
@@ -558,6 +647,9 @@ class InvestigationService:
         self.db.commit()
         self.db.refresh(run)
 
+        if decision_request.decision == H1Decision.REJECT and decision_request.return_to_planner:
+            self._reset_checkpointer_for_replan(run, decision_request.feedback)
+
         logger.info(
             "Human Gate H1 arbitration recorded",
             extra={
@@ -573,6 +665,10 @@ class InvestigationService:
                 }
             },
         )
+
+        if run.status == InvestigationStatus.RUNNING:
+            self._dispatch_step(run, user_id=user_id)
+            self.db.refresh(run)
 
         return H1DecisionResponse(
             run_id=run.id,
@@ -797,6 +893,10 @@ class InvestigationService:
                 }
             },
         )
+
+        if run.status == InvestigationStatus.RUNNING:
+            self._dispatch_step(run, user_id=user_id)
+            self.db.refresh(run)
 
         return H2DecisionResponse(
             run_id=run.id,
@@ -1034,6 +1134,10 @@ class InvestigationService:
                 }
             },
         )
+
+        if run.status == InvestigationStatus.RUNNING:
+            self._dispatch_step(run, user_id=user_id)
+            self.db.refresh(run)
 
         return H3DecisionResponse(
             run_id=run.id,
@@ -1442,7 +1546,14 @@ class InvestigationService:
             if state_snapshot and state_snapshot.values:
                 state_update: dict[str, Any] = {}
 
-                if run.current_phase in (PhaseName.EXECUTOR, PhaseName.EXECUTION):
+                if run.current_phase in (PhaseName.PLANNER, "planner"):
+                    state_update["plan"] = None
+                    state_update["h1_approved"] = False
+                    state_update["h1_rejected"] = False
+                    state_update["return_to_planner"] = False
+                    state_update["current_phase"] = "planner"
+                    state_update["status"] = "running"
+                elif run.current_phase in (PhaseName.EXECUTOR, PhaseName.EXECUTION):
                     state_update["h1_approved"] = True
                     state_update["current_phase"] = "executor"
                     state_update["status"] = "running"
@@ -1491,7 +1602,12 @@ class InvestigationService:
                     "error_count": run.error_count,
                     "plan": run.validated_plan,
                 }
-                if run.current_phase in (PhaseName.EXECUTOR, PhaseName.EXECUTION):
+                if run.current_phase in (PhaseName.PLANNER, "planner"):
+                    initial_state["plan"] = None
+                    initial_state["h1_approved"] = False
+                    initial_state["h1_rejected"] = False
+                    initial_state["return_to_planner"] = False
+                elif run.current_phase in (PhaseName.EXECUTOR, PhaseName.EXECUTION):
                     initial_state["h1_approved"] = True
                 elif run.current_phase in (
                     PhaseName.GATE_H3,

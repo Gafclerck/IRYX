@@ -29,7 +29,7 @@ celery_app.conf.update(
     task_acks_late=True,
 )
 
-celery_app.autodiscover_tasks(["iryx.evidence"])
+celery_app.autodiscover_tasks(["iryx.evidence", "iryx.orchestrator"])
 
 
 def mask_broker_url(url: str) -> str:

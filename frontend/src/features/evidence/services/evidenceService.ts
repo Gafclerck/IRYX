@@ -1,4 +1,5 @@
 import { apiClient } from '../../../api/client'
+import { extractApiErrorMessage } from '../../../api/errors'
 import {
   ADR0008_POLLING_DEFAULT_INTERVAL_SECONDS,
   readRetryAfterSeconds,
@@ -184,9 +185,10 @@ export async function launchInvestigation(caseId: string): Promise<LaunchInvesti
   }
 
   if (!response.ok || error || !data) {
-    const detail =
-      (error as { detail?: string })?.detail ||
-      "Échec du lancement de l'analyse forensique. Veuillez réessayer."
+    const detail = extractApiErrorMessage(
+      error,
+      "Échec du lancement de l'analyse forensique. Veuillez réessayer.",
+    )
     throw new EvidenceApiError(detail, response.status || 500)
   }
 
