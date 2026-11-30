@@ -1,0 +1,145 @@
+# Stack de production autonome IRYX (EC2 m7i-flex.large, images GHCR pré-buildées).
+# Déployée automatiquement dans /opt/iryx par GitHub Actions (.github/workflows/ci-cd.yml).
+
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "20m"
+    max-file: "5"
+
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?POSTGRES_USER est requis dans .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD est requis dans .env}
+      POSTGRES_DB: ${POSTGRES_DB:?POSTGRES_DB est requis dans .env}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+    restart: unless-stopped
+    logging: *default-logging
+
+  redis:
+    image: redis:7
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+    restart: unless-stopped
+    logging: *default-logging
+
+  iryx-api:
+    image: ghcr.io/${GHCR_OWNER:-gafclerck}/iryx-api:${IMAGE_TAG:-latest}
+    env_file: ${IRYX_ENV_FILE:-.env}
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:?POSTGRES_USER est requis dans .env}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD est requis dans .env}@postgres:5432/${POSTGRES_DB:?POSTGRES_DB est requis dans .env}
+      REDIS_URL: redis://redis:6379/0
+      CELERY_BROKER_URL: redis://redis:6379/0
+      CELERY_RESULT_BACKEND: redis://redis:6379/0
+      EVIDENCE_STORAGE_PATH: /data/evidence/raw
+      EVIDENCE_STAGING_PATH: /data/evidence/staging
+      VOLATILITY_SYMBOLS_PATH: /opt/volatility3/symbols
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - evidence_data:/data/evidence/raw:ro
+      - evidence_staging_data:/data/evidence/staging
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import sys, urllib.request; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3).status == 200 else 1)\""]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 45s
+    restart: unless-stopped
+    logging: *default-logging
+
+  iryx-worker:
+    image: ghcr.io/${GHCR_OWNER:-gafclerck}/iryx-worker:${IMAGE_TAG:-latest}
+    env_file: ${IRYX_ENV_FILE:-.env}
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:?POSTGRES_USER est requis dans .env}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD est requis dans .env}@postgres:5432/${POSTGRES_DB:?POSTGRES_DB est requis dans .env}
+      REDIS_URL: redis://redis:6379/0
+      CELERY_BROKER_URL: redis://redis:6379/0
+      CELERY_RESULT_BACKEND: redis://redis:6379/0
+      EVIDENCE_STORAGE_PATH: /data/evidence/raw
+      EVIDENCE_STAGING_PATH: /data/evidence/staging
+      VOLATILITY_SYMBOLS_PATH: /opt/volatility3/symbols
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
+    volumes:
+      - evidence_data:/data/evidence/raw:ro
+      - evidence_staging_data:/data/evidence/staging
+      - symbols_data:/opt/volatility3/symbols:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      iryx-api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import glob, sys; ok=any((parts := open(p, encoding='utf-8', errors='ignore').read().split(chr(0))) and any(part.endswith('celery') for part in parts) and 'worker' in parts for p in glob.glob('/proc/[0-9]*/cmdline')); sys.exit(0 if ok else 1)\""]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+    restart: unless-stopped
+    logging: *default-logging
+
+  iryx-analysis:
+    image: ghcr.io/${GHCR_OWNER:-gafclerck}/iryx-worker:${IMAGE_TAG:-latest}
+    profiles: ["analysis"]
+    network_mode: none
+    environment:
+      EVIDENCE_STORAGE_PATH: /data/evidence/raw
+      EVIDENCE_STAGING_PATH: /data/evidence/staging
+      VOLATILITY_SYMBOLS_PATH: /opt/volatility3/symbols
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
+    command: ["python", "/app/backend/docker/check_airgap.py"]
+    volumes:
+      - evidence_data:/data/evidence/raw:ro
+      - evidence_staging_data:/data/evidence/staging
+      - symbols_data:/opt/volatility3/symbols:ro
+    logging: *default-logging
+
+  iryx-proxy:
+    image: caddy:2-alpine
+    environment:
+      IRYX_API_DOMAIN: ${IRYX_API_DOMAIN:?IRYX_API_DOMAIN est requis dans .env}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      iryx-api:
+        condition: service_healthy
+    restart: unless-stopped
+    logging: *default-logging
+
+volumes:
+  postgres_data:
+  evidence_data:
+  evidence_staging_data:
+  symbols_data:
+  caddy_data:
+  caddy_config:

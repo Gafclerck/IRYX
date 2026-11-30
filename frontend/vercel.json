@@ -2,6 +2,14 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "rewrites": [
     {
+      "source": "/api/:path*",
+      "destination": "https://iryx-api.duckdns.org/api/:path*"
+    },
+    {
+      "source": "/health",
+      "destination": "https://iryx-api.duckdns.org/health"
+    },
+    {
       "source": "/(.*)",
       "destination": "/index.html"
     }

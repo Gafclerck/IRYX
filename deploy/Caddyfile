@@ -1,0 +1,29 @@
+{$IRYX_API_DOMAIN} {
+    encode gzip zstd
+
+    # Endpoints API et téléversements forensiques (timeouts étendus)
+    handle /api/* {
+        reverse_proxy iryx-api:8000 {
+            flush_interval -1
+            transport http {
+                read_timeout 600s
+                write_timeout 600s
+            }
+        }
+    }
+
+    handle /health {
+        reverse_proxy iryx-api:8000
+    }
+
+    handle {
+        respond "IRYX API Gateway" 404
+    }
+
+    header {
+        X-Content-Type-Options "nosniff"
+        X-Frame-Options "DENY"
+        Referrer-Policy "strict-origin-when-cross-origin"
+        -Server
+    }
+}

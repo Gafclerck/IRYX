@@ -105,6 +105,8 @@ jobs:
           cp backend/.env.example backend/.env
           docker compose -f backend/docker-compose.yml config --quiet
           docker compose -f backend/docker-compose.yml --profile analysis config --quiet
+          IRYX_ENV_FILE=.env.prod.example docker compose --env-file deploy/.env.prod.example -f deploy/docker-compose.prod.yml config --quiet
+          IRYX_ENV_FILE=.env.prod.example docker compose --env-file deploy/.env.prod.example -f deploy/docker-compose.prod.yml --profile analysis config --quiet
 
   docker-build-api:
     name: Docker Build & Push — iryx-api
@@ -113,6 +115,9 @@ jobs:
     permissions:
       contents: read
       packages: write
+    outputs:
+      owner: ${{ steps.repo.outputs.owner }}
+      image_tag: ${{ steps.tag.outputs.sha_tag }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -148,11 +153,19 @@ jobs:
         with:
           context: .
           file: backend/docker/Dockerfile.api
-          push: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+          push: ${{ (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main' }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha,scope=iryx-api
           cache-to: type=gha,mode=max,scope=iryx-api
+
+      - name: Export pushed SHA tag
+        id: tag
+        env:
+          META_TAGS: ${{ steps.meta.outputs.tags }}
+        run: |
+          SHA_TAG="$(printf '%s\n' "$META_TAGS" | grep -oE 'sha-[0-9a-f]+' | head -n1 || true)"
+          echo "sha_tag=${SHA_TAG:-latest}" >> "$GITHUB_OUTPUT"
 
   docker-build-worker:
     name: Docker Build & Push — iryx-worker
@@ -240,8 +253,102 @@ jobs:
         with:
           context: .
           file: backend/docker/Dockerfile.worker
-          push: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+          push: ${{ (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main' }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha,scope=iryx-worker
           cache-to: type=gha,mode=max,scope=iryx-worker
+
+  deploy-ec2:
+    name: Deploy to EC2 (m7i-flex.large)
+    needs: [docker-build-api, docker-build-worker]
+    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - name: Check EC2 deployment secrets
+        id: check
+        env:
+          EC2_HOST: ${{ secrets.EC2_HOST }}
+          EC2_SSH_KEY: ${{ secrets.EC2_SSH_KEY }}
+        run: |
+          if [ -z "$EC2_HOST" ] || [ -z "$EC2_SSH_KEY" ]; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            echo "::warning::Déploiement EC2 ignoré : configurez les secrets EC2_HOST et EC2_SSH_KEY pour activer le CD automatique."
+            echo "⚠️ **deploy-ec2** ignoré : secrets \`EC2_HOST\` / \`EC2_SSH_KEY\` non configurés." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Checkout repository
+        if: steps.check.outputs.skip != 'true'
+        uses: actions/checkout@v4
+
+      - name: Configure SSH client
+        if: steps.check.outputs.skip != 'true'
+        env:
+          EC2_HOST: ${{ secrets.EC2_HOST }}
+          EC2_SSH_KEY: ${{ secrets.EC2_SSH_KEY }}
+        run: |
+          mkdir -p ~/.ssh
+          chmod 700 ~/.ssh
+          printf '%s\n' "$EC2_SSH_KEY" > ~/.ssh/iryx_deploy_key
+          chmod 600 ~/.ssh/iryx_deploy_key
+          ssh-keyscan -H "$EC2_HOST" >> ~/.ssh/known_hosts 2>/dev/null || true
+
+      - name: Upload production manifests to EC2 (/opt/iryx)
+        if: steps.check.outputs.skip != 'true'
+        env:
+          EC2_HOST: ${{ secrets.EC2_HOST }}
+          EC2_USER: ${{ secrets.EC2_USER }}
+        run: |
+          TARGET_USER="${EC2_USER:-ubuntu}"
+          scp -i ~/.ssh/iryx_deploy_key -o StrictHostKeyChecking=accept-new \
+            deploy/docker-compose.prod.yml \
+            deploy/Caddyfile \
+            deploy/backup-and-reset-demo.sh \
+            "${TARGET_USER}@${EC2_HOST}:/opt/iryx/"
+
+      - name: Pull GHCR images and restart production stack
+        if: steps.check.outputs.skip != 'true'
+        env:
+          EC2_HOST: ${{ secrets.EC2_HOST }}
+          EC2_USER: ${{ secrets.EC2_USER }}
+          GHCR_OWNER: ${{ needs.docker-build-api.outputs.owner }}
+          IMAGE_TAG: ${{ needs.docker-build-api.outputs.image_tag }}
+          REGISTRY_USER: ${{ github.actor }}
+          REGISTRY_TOKEN: ${{ secrets.GHCR_PULL_TOKEN || secrets.GITHUB_TOKEN }}
+        run: |
+          TARGET_USER="${EC2_USER:-ubuntu}"
+          SSH_OPTS=(-i ~/.ssh/iryx_deploy_key -o StrictHostKeyChecking=accept-new)
+
+          printf '%s\n' "$REGISTRY_TOKEN" | ssh "${SSH_OPTS[@]}" "${TARGET_USER}@${EC2_HOST}" \
+            "docker login ${REGISTRY} -u '${REGISTRY_USER}' --password-stdin"
+
+          ssh "${SSH_OPTS[@]}" "${TARGET_USER}@${EC2_HOST}" \
+            "GHCR_OWNER='${GHCR_OWNER}' IMAGE_TAG='${IMAGE_TAG}' bash -s" <<'EOF'
+          set -euo pipefail
+          cd /opt/iryx
+          if [ ! -f .env ]; then
+            echo "ERREUR: /opt/iryx/.env est manquant sur l'instance EC2." >&2
+            exit 1
+          fi
+          chmod +x /opt/iryx/backup-and-reset-demo.sh
+          export GHCR_OWNER IMAGE_TAG
+          docker compose -f docker-compose.prod.yml --env-file .env pull
+          docker compose -f docker-compose.prod.yml --env-file .env up -d --remove-orphans
+          docker image prune -f
+          docker compose -f docker-compose.prod.yml --env-file .env ps
+          EOF
+
+      - name: Verify public HTTPS health endpoint
+        if: steps.check.outputs.skip != 'true'
+        run: |
+          curl -fsS --max-time 10 --retry 12 --retry-delay 5 --retry-all-errors \
+            https://iryx-api.duckdns.org/health
+
+      - name: Clean up SSH key
+        if: always()
+        run: rm -f ~/.ssh/iryx_deploy_key
