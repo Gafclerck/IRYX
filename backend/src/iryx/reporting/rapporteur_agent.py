@@ -312,7 +312,7 @@ class RapporteurAgent:
 
     @staticmethod
     def _resolve_timeout(client: Any | None = None) -> float:
-        """Resolve execution timeout from client port without coupling to Settings (DIP)."""
+        """Resolve execution timeout accounting for LLM client per-attempt retries."""
         if _SYNC_TIMEOUT_SECONDS != _DEFAULT_SYNC_TIMEOUT_SECONDS:
             return float(_SYNC_TIMEOUT_SECONDS)
         client_timeout = getattr(client, "timeout", None)
@@ -321,7 +321,14 @@ class RapporteurAgent:
             and not isinstance(client_timeout, bool)
             and float(client_timeout) > 0
         ):
-            return float(client_timeout)
+            max_retries = getattr(client, "max_retries", 0)
+            is_valid_retries = (
+                isinstance(max_retries, int)
+                and not isinstance(max_retries, bool)
+                and max_retries > 0
+            )
+            retries = int(max_retries) if is_valid_retries else 0
+            return float(client_timeout) * (retries + 1) + (15.0 if retries > 0 else 0.0)
         return float(_SYNC_TIMEOUT_SECONDS)
 
     @staticmethod
@@ -582,17 +589,21 @@ class RapporteurAgent:
                 [_as_dict(item) for item in (_get(payload, "evidences") or [])],
                 normalized_case_id,
             )
+            raw_observations = [_as_dict(item) for item in (_get(payload, "observations") or [])]
+            raw_timeline = [
+                _as_dict(item)
+                for item in (
+                    _get(payload, "timeline") or _get(payload, "timeline_events") or []
+                )
+            ]
+            max_obs = 200
+            max_tl = 200
             observations_payload = self._opaque_free_text_tree(
-                [_as_dict(item) for item in (_get(payload, "observations") or [])],
+                raw_observations[:max_obs],
                 normalized_case_id,
             )
             timeline_payload = self._opaque_free_text_tree(
-                [
-                    _as_dict(item)
-                    for item in (
-                        _get(payload, "timeline") or _get(payload, "timeline_events") or []
-                    )
-                ],
+                raw_timeline[:max_tl],
                 normalized_case_id,
             )
             prompt_invalid_titles = excluded_titles - invalid_titles
@@ -606,7 +617,9 @@ class RapporteurAgent:
                 "case": case_payload,
                 "evidences": evidences_payload,
                 "observations": observations_payload,
+                "observations_total": len(raw_observations),
                 "timeline": timeline_payload,
+                "timeline_total": len(raw_timeline),
                 "facts": prepared_facts,
                 "allowed_titles": sorted(validated_titles),
                 "invalid_titles": sorted(prompt_invalid_titles),

@@ -1,5 +1,6 @@
 """Forensic Windows Prefetch parser tool via dissect with UTC normalization."""
 
+import asyncio
 import contextlib
 import io
 import logging
@@ -244,7 +245,7 @@ class PrefetchParserTool(BaseTool):
         params: BaseModel,
         context: ToolExecutionContext,
     ) -> ToolExecutionResult:
-        """Execute prefetch parsing logic under passive forensic boundaries."""
+        """Execute prefetch parsing in a worker thread without blocking the event loop."""
         if not isinstance(params, PrefetchParserParameters):
             try:
                 params = PrefetchParserParameters.model_validate(params)
@@ -252,6 +253,15 @@ class PrefetchParserTool(BaseTool):
                 raise ValidationException(
                     f"Paramètres invalides pour PrefetchParserTool: {e}"
                 ) from e
+
+        return await asyncio.to_thread(self._execute_sync, params, context)
+
+    def _execute_sync(
+        self,
+        params: PrefetchParserParameters,
+        context: ToolExecutionContext,
+    ) -> ToolExecutionResult:
+        """Synchronous Prefetch parsing implementation executed off the event loop."""
 
         # 1. Resolve source path and evidence identifier
         target_path, source_id = self._resolve_source(params, context)
@@ -390,6 +400,10 @@ class PrefetchParserTool(BaseTool):
         if file_size < 8:
             raise PrefetchParsingError(
                 f"Fichier Prefetch trop court ou vide ({file_size} octets < 8) : '{path.name}'."
+            )
+        if file_size > 100 * 1024 * 1024:
+            raise PrefetchParsingError(
+                f"Fichier Prefetch trop volumineux ({file_size} octets > 100 Mo) : '{path.name}'."
             )
 
         try:

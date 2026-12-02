@@ -1,4 +1,5 @@
 import { useCallback, useMemo } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import {
   ADR0008_POLLING_DEFAULT_INTERVAL_SECONDS,
   DP05_MAX_CONSECUTIVE_NETWORK_ERRORS,
@@ -62,6 +63,7 @@ export function usePlan({
   forcePolling = false,
   pollIntervalMs,
 }: UsePlanOptions): UsePlanReturn {
+  const queryClient = useQueryClient()
   const isQueryEnabled = Boolean(caseId && enabled)
 
   const poll = usePollingQuery<PlanPollData, PlanApiError | Error>({
@@ -70,6 +72,7 @@ export function usePlan({
     queryFn: async () => {
       const runsResponse = await getInvestigationRuns(caseId)
       const latestRun = selectLatestRun(runsResponse.data)
+      queryClient.setQueryData(queryKeys.run.latest(caseId), latestRun)
 
       if (!latestRun) {
         return {

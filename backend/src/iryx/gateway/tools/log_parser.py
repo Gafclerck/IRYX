@@ -1,5 +1,6 @@
 """Log and CSV forensic parser tool with UTC timestamp normalization."""
 
+import asyncio
 import contextlib
 import csv
 import io
@@ -313,6 +314,23 @@ class LogCsvParserParameters(BaseModel):
         return self
 
 
+_MAX_LOG_READ_BYTES = 64 * 1024 * 1024  # 64 MB cap per parsed file to prevent OOM
+
+
+def _read_bounded_text(path: Path, encoding: str, max_bytes: int = _MAX_LOG_READ_BYTES) -> str:
+    """Read up to max_bytes in chunks from disk instead of loading unbounded files in RAM."""
+    chunks: list[bytes] = []
+    remaining = max_bytes
+    with open(path, "rb") as handle:
+        while remaining > 0:
+            chunk = handle.read(min(65536, remaining))
+            if not chunk:
+                break
+            chunks.append(chunk)
+            remaining -= len(chunk)
+    return b"".join(chunks).decode(encoding, errors="replace").lstrip("\ufeff")
+
+
 class LogCsvParserTool(BaseTool):
     """Forensic log and CSV parser tool with UTC normalization."""
 
@@ -339,12 +357,21 @@ class LogCsvParserTool(BaseTool):
         params: BaseModel,
         context: ToolExecutionContext,
     ) -> ToolExecutionResult:
-        """Execute log parsing logic under strict passive security boundaries."""
+        """Execute log parsing logic in a worker thread without blocking the event loop."""
         if not isinstance(params, LogCsvParserParameters):
             try:
                 params = LogCsvParserParameters.model_validate(params)
             except Exception as e:
                 raise ValidationException(f"Paramètres invalides pour LogCsvParserTool: {e}") from e
+
+        return await asyncio.to_thread(self._execute_sync, params, context)
+
+    def _execute_sync(
+        self,
+        params: LogCsvParserParameters,
+        context: ToolExecutionContext,
+    ) -> ToolExecutionResult:
+        """Synchronous log parsing implementation executed off the event loop."""
 
         # 1. Resolve source data and evidence identifier
         raw_text, source_id = self._resolve_source(params, context)
@@ -451,9 +478,7 @@ class LogCsvParserTool(BaseTool):
             if not path.is_file():
                 raise ValidationException(f"Fichier journal introuvable: '{params.file_path}'.")
             try:
-                content = (
-                    path.read_bytes().decode(params.encoding, errors="replace").lstrip("\ufeff")
-                )
+                content = _read_bounded_text(path, params.encoding)
                 return content, source_id
             except Exception as exc:
                 raise ValidationException(
@@ -487,11 +512,7 @@ class LogCsvParserTool(BaseTool):
                 allowed_roots=(settings.evidence_storage_path, settings.evidence_staging_path),
             )
             try:
-                content = (
-                    confined_target.read_bytes()
-                    .decode(params.encoding, errors="replace")
-                    .lstrip("\ufeff")
-                )
+                content = _read_bounded_text(confined_target, params.encoding)
                 return content, params.evidence_id
             except Exception as exc:
                 raise ValidationException(

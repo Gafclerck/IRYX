@@ -89,33 +89,45 @@ export function AgentCard({ agent }: AgentCardProps) {
       >
         <div
           className={
-            agent.statusLabel === 'TERMINÉ'
-              ? 'h-full w-full bg-success'
-              : agent.statusLabel === 'EN COURS'
-                ? 'h-full w-1/2 bg-agent'
-                : agent.isFailed
-                  ? 'h-full w-1/3 bg-critical'
-                  : 'h-full w-0'
+            agent.isFailed
+              ? 'h-full bg-critical'
+              : agent.hasPartialErrors
+                ? 'h-full bg-warning'
+                : agent.progressPercent !== null
+                  ? agent.statusLabel === 'TERMINÉ'
+                    ? 'h-full bg-success'
+                    : 'h-full bg-agent'
+                  : agent.statusLabel === 'EN COURS'
+                    ? 'h-full w-1/2 animate-pulse bg-agent'
+                    : 'h-full w-0'
+          }
+          style={
+            agent.progressPercent !== null
+              ? { width: `${agent.progressPercent}%` }
+              : undefined
           }
         />
       </div>
 
-      {agent.isFailed && (
+      {(agent.isFailed || agent.hasPartialErrors) && (
         <div className="space-y-2 border-t border-subtle pt-3">
           <p className="text-small text-primary" data-testid={`run-agent-diagnostic-${agent.key}`}>
-            Diagnostic : {agent.diagnosticLabel}
+            {agent.hasPartialErrors && !agent.isFailed ? 'Avertissement : ' : 'Diagnostic : '}
+            {agent.diagnosticLabel}
           </p>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled
-            title={AGENT_RETRY_UNAVAILABLE_NOTE}
-            data-testid={`run-agent-retry-${agent.key}`}
-          >
+          {agent.isFailed && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled
+              title={AGENT_RETRY_UNAVAILABLE_NOTE}
+              data-testid={`run-agent-retry-${agent.key}`}
+            >
             <RotateCw className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
             <span>Réessayer cet agent (Indisponible)</span>
           </Button>
+          )}
         </div>
       )}
     </article>

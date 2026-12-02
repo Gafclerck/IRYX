@@ -1,5 +1,6 @@
 """Evidence domain service handling staging upload, homonym detection, and persistence."""
 
+import asyncio
 import logging
 import uuid
 from datetime import UTC, datetime
@@ -75,15 +76,16 @@ class EvidenceService:
             self.db.rollback()
 
         try:
-            # Stream chunks to disk to prevent RAM exhaustion (ADR-0005)
+            # Stream chunks to disk in a worker thread to avoid blocking the event loop
+            destination = await asyncio.to_thread(open, staging_file_path, "wb")
             try:
-                with open(staging_file_path, "wb") as destination:
-                    while chunk := await file.read(CHUNK_SIZE):
-                        total_bytes += len(chunk)
-                        if total_bytes > max_bytes:
-                            raise PayloadTooLargeException()
-                        destination.write(chunk)
+                while chunk := await file.read(CHUNK_SIZE):
+                    total_bytes += len(chunk)
+                    if total_bytes > max_bytes:
+                        raise PayloadTooLargeException()
+                    await asyncio.to_thread(destination.write, chunk)
             finally:
+                await asyncio.to_thread(destination.close)
                 await file.close()
 
             # Enforce non-empty payload requirement

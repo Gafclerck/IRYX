@@ -1,5 +1,6 @@
 """Forensic Windows Event Log (EVTX) parser tool with UTC normalization."""
 
+import asyncio
 import contextlib
 import logging
 import uuid
@@ -159,12 +160,21 @@ class EvtxParserTool(BaseTool):
         params: BaseModel,
         context: ToolExecutionContext,
     ) -> ToolExecutionResult:
-        """Execute EVTX parsing logic under strict passive boundaries."""
+        """Execute EVTX parsing in a worker thread without blocking the event loop."""
         if not isinstance(params, EvtxParserParameters):
             try:
                 params = EvtxParserParameters.model_validate(params)
             except Exception as e:
                 raise ValidationException(f"Paramètres invalides pour EvtxParserTool: {e}") from e
+
+        return await asyncio.to_thread(self._execute_sync, params, context)
+
+    def _execute_sync(
+        self,
+        params: EvtxParserParameters,
+        context: ToolExecutionContext,
+    ) -> ToolExecutionResult:
+        """Synchronous EVTX parsing implementation executed off the event loop."""
 
         # 1. Resolve source file path and evidence identifier
         target_path, source_id = self._resolve_source(params, context)

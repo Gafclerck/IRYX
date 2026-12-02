@@ -1,4 +1,5 @@
 import { apiClient } from '../../../api/client'
+import { extractApiErrorMessage } from '../../../api/errors'
 import {
   ADR0008_POLLING_DEFAULT_INTERVAL_SECONDS,
   readRetryAfterSeconds,
@@ -22,18 +23,8 @@ export class RunApiError extends Error {
   }
 }
 
-interface ApiErrorPayload {
-  readonly detail?: unknown
-  readonly [key: string]: unknown
-}
-
-function readErrorPayload(error: unknown): ApiErrorPayload {
-  return error && typeof error === 'object' ? (error as ApiErrorPayload) : {}
-}
-
 function readDetail(error: unknown, fallback: string): string {
-  const detail = readErrorPayload(error).detail
-  return typeof detail === 'string' && detail.trim() ? detail : fallback
+  return extractApiErrorMessage(error, fallback)
 }
 
 function resolveRetryAfter(response: Response): number {

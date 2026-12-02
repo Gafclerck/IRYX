@@ -44,6 +44,7 @@ class InvestigationState(TypedDict, total=False):
     run_id: str
     status: str
     current_phase: str
+    resume_target: str | None
     plan: dict[str, Any] | None
     tool_executions: Annotated[list[dict[str, Any]], operator.add]
     observations: Annotated[list[dict[str, Any]], operator.add]

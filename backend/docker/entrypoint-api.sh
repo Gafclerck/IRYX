@@ -45,5 +45,6 @@ if ! alembic upgrade head; then
 fi
 log_json INFO "Migrations Alembic terminées"
 
-log_json INFO "Démarrage de l'API HTTP sur 0.0.0.0:8000"
-exec uvicorn iryx.main:app --host 0.0.0.0 --port 8000
+API_WORKERS="${API_WORKERS:-2}"
+log_json INFO "Démarrage de l'API HTTP sur 0.0.0.0:8000 (workers=${API_WORKERS})"
+exec uvicorn iryx.main:app --host 0.0.0.0 --port 8000 --workers "$API_WORKERS"

@@ -1,5 +1,6 @@
 """IRYX Authentication API Router."""
 
+import ipaddress
 import uuid
 from datetime import timedelta
 from typing import Annotated
@@ -38,15 +39,29 @@ router = APIRouter(prefix="/api/v1/auth", tags=["Authentication"])
 _UNKNOWN_TARGET_UUID = uuid.UUID(int=0)
 
 
+def _is_trusted_proxy(host: str | None) -> bool:
+    """Return True only when the immediate peer is a loopback or private proxy address."""
+    if not host:
+        return False
+    if host == "testclient":
+        return True
+    try:
+        ip = ipaddress.ip_address(host.strip())
+        return ip.is_loopback or ip.is_private
+    except ValueError:
+        return False
+
+
 def _get_client_ip(request: Request) -> str | None:
-    """Extract client IP address safely without trusting arbitrary spoofing chains."""
+    """Extract client IP, honoring X-Forwarded-For only from a trusted proxy peer."""
+    peer_host = request.client.host if request.client and request.client.host else None
     forwarded_for = request.headers.get("x-forwarded-for")
-    if forwarded_for:
+    if forwarded_for and _is_trusted_proxy(peer_host):
         first_hop = forwarded_for.split(",")[0].strip()
         if first_hop:
             return first_hop[:45]
-    if request.client and request.client.host:
-        return request.client.host[:45]
+    if peer_host:
+        return peer_host[:45]
     return None
 
 

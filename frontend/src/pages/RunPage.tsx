@@ -7,7 +7,12 @@ import { Button } from '../components/ui/Button'
 import { useCaseShellContext } from '../components/layout/case-shell-context'
 import { useCaseDetail } from '../features/cases/hooks/useCaseDetail'
 import { useSessionUser } from '../features/auth/hooks/useSessionUser'
-import { PAUSE_UNAVAILABLE_NOTE, waitingAgentCards } from '../features/run/constants'
+import {
+  PAUSE_UNAVAILABLE_NOTE,
+  formatUtcTimestamp,
+  resolveGatePauseInfo,
+  waitingAgentCards,
+} from '../features/run/constants'
 import { useRunControls, useRunSupervision } from '../features/run'
 import {
   ActivityLog,
@@ -53,6 +58,7 @@ export function RunPage() {
     errorMessage,
     isFetching,
     isNetworkCutoff,
+    lastUpdatedAt,
     agentCards,
     activityEntries,
     refetch,
@@ -85,7 +91,8 @@ export function RunPage() {
   const showConsole = !isForbidden && !isNetworkCutoff && state !== 'error' && state !== 'loading'
   const controlsAvailable =
     Boolean(run) && showConsole && !isViewer && state !== 'unknown' && !isSubmitting
-  const canResume = controlsAvailable && state === 'paused'
+  const gatePause = run?.status === 'paused' ? resolveGatePauseInfo(run, safeCaseId) : null
+  const canResume = controlsAvailable && state === 'paused' && !gatePause
   const canCancel = controlsAvailable
 
   const displayedCards = useMemo(
@@ -132,9 +139,14 @@ export function RunPage() {
             )}
           </div>
         </div>
-        <p className="mt-2 text-body text-secondary">
-          Supervision temps réel par scrutation des phases et agents spécialisés.
-        </p>
+        <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-body text-secondary">
+          <p>Supervision temps réel par scrutation des phases et agents spécialisés.</p>
+          {lastUpdatedAt && (
+            <p className="font-mono text-small text-secondary" data-testid="run-last-updated-at">
+              Dernière mise à jour : {formatUtcTimestamp(lastUpdatedAt)}
+            </p>
+          )}
+        </div>
       </div>
 
       {showSkeleton && <RunLoadingSkeleton />}
@@ -148,7 +160,14 @@ export function RunPage() {
       {!isForbidden && !isNetworkCutoff && state === 'waiting' && (
         <RunWaitingState isFetching={isFetching} />
       )}
-      {!isForbidden && !isNetworkCutoff && state === 'paused' && <RunPausedState />}
+      {!isForbidden && !isNetworkCutoff && state === 'paused' && (
+        <RunPausedState reason={run?.pause_reason} gatePause={gatePause} />
+      )}
+      {!isForbidden &&
+        !isNetworkCutoff &&
+        (run?.error_count ?? 0) > 0 &&
+        state !== 'partialFailure' &&
+        state !== 'failed' && <RunPartialFailureBanner />}
       {!isForbidden && !isNetworkCutoff && state === 'partialFailure' && (
         <RunPartialFailureBanner />
       )}
@@ -201,7 +220,13 @@ export function RunPage() {
                 size="sm"
                 onClick={() => void resume()}
                 disabled={!canResume}
-                title={canResume ? undefined : 'Reprise disponible uniquement en pause'}
+                title={
+                  gatePause
+                    ? gatePause.reason
+                    : canResume
+                      ? undefined
+                      : 'Reprise disponible uniquement en pause'
+                }
                 data-testid="run-resume-button"
               >
                 <Play className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />

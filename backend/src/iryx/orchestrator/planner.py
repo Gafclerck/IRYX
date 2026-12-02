@@ -110,7 +110,7 @@ class PlannerAgent:
         return set(getattr(self.tool_registry, "_whitelist", set()))
 
     def _format_authorized_tools(self, authorized_tools: set[str]) -> str:
-        """Render authorized tools dynamically with descriptions when registered (OCP)."""
+        """Render authorized tools dynamically with descriptions and parameter schemas (OCP)."""
         registered_tools = {
             tool.name: tool
             for tool in self.tool_registry.list_tools()
@@ -123,10 +123,33 @@ class PlannerAgent:
         for tool_name in sorted(authorized_tools):
             tool = registered_tools.get(tool_name)
             desc = (getattr(tool, "description", "") or "").strip() if tool is not None else ""
+            schema_summary = ""
+            schema_cls = getattr(tool, "parameters_schema", None) if tool is not None else None
+            if schema_cls is not None and hasattr(schema_cls, "model_json_schema"):
+                try:
+                    raw_schema = schema_cls.model_json_schema()
+                    props = {
+                        k: v
+                        for k, v in (raw_schema.get("properties") or {}).items()
+                        if k not in ("evidence_id", "file_path")
+                    }
+                    required = [
+                        r
+                        for r in (raw_schema.get("required") or [])
+                        if r not in ("evidence_id", "file_path")
+                    ]
+                    if props:
+                        param_parts = []
+                        for pname in props:
+                            req_mark = " (requis)" if pname in required else ""
+                            param_parts.append(f"{pname}{req_mark}")
+                        schema_summary = f" | Paramètres: {', '.join(param_parts)}"
+                except Exception:
+                    schema_summary = ""
             if desc:
-                lines.append(f"- {tool_name} : {desc}")
+                lines.append(f"- {tool_name} : {desc}{schema_summary}")
             else:
-                lines.append(f"- {tool_name}")
+                lines.append(f"- {tool_name}{schema_summary}")
         return "\n".join(lines)
 
     def _filter_sealed_evidences(
@@ -221,6 +244,29 @@ class PlannerAgent:
                     f"Preuve cible '{step.target_evidence_id}' inexistante dans le dossier. "
                     f"Preuves scellées disponibles : {sorted(valid_evidence_ids)}"
                 )
+
+            if self.tool_registry.has(step.tool_name):
+                tool = self.tool_registry.get(step.tool_name)
+                schema_cls = getattr(tool, "parameters_schema", None)
+                if schema_cls is not None and hasattr(schema_cls, "model_validate"):
+                    if "file_path" in step.parameters and step.parameters["file_path"] is not None:
+                        raise ValueError(
+                            f"Étape {step.step_id} ({step.tool_name}) : le paramètre 'file_path' "
+                            "est interdit ; utilisez exclusivement target_evidence_id."
+                        )
+                    params_to_validate = {
+                        k: v
+                        for k, v in step.parameters.items()
+                        if k not in ("is_blocking", "continue_on_error")
+                    }
+                    params_to_validate["evidence_id"] = str(step.target_evidence_id)
+                    try:
+                        schema_cls.model_validate(params_to_validate)
+                    except Exception as exc:
+                        raise ValueError(
+                            f"Paramètres invalides pour l'outil '{step.tool_name}' "
+                            f"(étape {step.step_id}) : {exc}"
+                        ) from exc
 
     def _parse_and_validate(
         self,

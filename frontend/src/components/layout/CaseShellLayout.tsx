@@ -71,11 +71,16 @@ export function CaseShellLayout({ children }: CaseShellLayoutProps) {
     }
   }, [isForbidden, safeCaseId])
 
-  // Récupération légère du run actif pour refléter l'avancement dynamique dans la sidebar
+  // Récupération et rafraîchissement cohérent du run actif pour refléter l'avancement dans la sidebar
   const runsQuery = useQuery<InvestigationRunOut | null>({
     queryKey: queryKeys.run.latest(safeCaseId),
     enabled: Boolean(safeCaseId && caseData && !isForbidden && !isNotFound),
     retry: false,
+    staleTime: 0,
+    refetchInterval: (query) => {
+      const currentStatus = query.state.data?.status
+      return currentStatus === 'pending' || currentStatus === 'running' ? 3000 : false
+    },
     queryFn: () => getLatestCaseInvestigationRun(safeCaseId),
   })
 

@@ -48,11 +48,20 @@ export interface AgentCardData {
   readonly name: string
   readonly statusLabel: string
   readonly isFailed: boolean
+  readonly hasPartialErrors: boolean
   readonly isRealigned: boolean
   readonly elapsedLabel: string
+  readonly progressPercent: number | null
   readonly progressLabel: string
   readonly lastMessageLabel: string
   readonly diagnosticLabel: string
+}
+
+export interface GatePauseInfo {
+  readonly gate: 'H1' | 'H2' | 'H3'
+  readonly label: string
+  readonly routePath: string
+  readonly reason: string
 }
 
 export interface ActivityEntry {

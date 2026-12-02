@@ -646,6 +646,23 @@ class InvalidGateStateException(ValidationException):
         )
 
 
+class GateActionRequiredException(ConflictException):
+    """Raised when /resume is called while paused at a human gate (HTTP 409)."""
+
+    def __init__(
+        self,
+        message: str = (
+            "La session est en attente d'une validation humaine sur une porte de contrôle "
+            "et ne peut pas être reprise via /resume."
+        ),
+        code: str = "GATE_ACTION_REQUIRED",
+    ) -> None:
+        super().__init__(
+            message=message,
+            code=code,
+        )
+
+
 class UnreviewedFindingsException(ValidationException):
     """Raised when Gate H2 proceed is attempted while proposed findings remain unreviewed."""
 

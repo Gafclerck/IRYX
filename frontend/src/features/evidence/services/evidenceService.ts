@@ -53,9 +53,10 @@ export async function getEvidences(
   }
 
   if (!response.ok || error) {
-    const detail =
-      (error as { detail?: string })?.detail || 'Échec de la récupération des preuves du dossier.'
-    throw new EvidenceApiError(detail, response.status)
+    throw new EvidenceApiError(
+      extractApiErrorMessage(error, 'Échec de la récupération des preuves du dossier.'),
+      response.status,
+    )
   }
 
   if (!data) {
@@ -93,9 +94,10 @@ export async function getEvidenceIngestionStatus(
   }
 
   if (!response.ok || error) {
-    const detail =
-      (error as { detail?: string })?.detail || "Échec de l'interrogation du statut d'ingestion."
-    throw new EvidenceApiError(detail, response.status)
+    throw new EvidenceApiError(
+      extractApiErrorMessage(error, "Échec de l'interrogation du statut d'ingestion."),
+      response.status,
+    )
   }
 
   if (!data) {
@@ -148,9 +150,10 @@ export async function getEvidenceDetail(
   }
 
   if (!response.ok || error) {
-    const detail =
-      (error as { detail?: string })?.detail || 'Échec de la récupération des détails de la preuve.'
-    throw new EvidenceApiError(detail, response.status)
+    throw new EvidenceApiError(
+      extractApiErrorMessage(error, 'Échec de la récupération des détails de la preuve.'),
+      response.status,
+    )
   }
 
   if (!data) {

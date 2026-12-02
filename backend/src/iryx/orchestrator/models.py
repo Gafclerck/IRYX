@@ -11,6 +11,7 @@ from sqlalchemy import (
     ForeignKey,
     Integer,
     String,
+    Text,
     func,
     text,
 )
@@ -161,6 +162,25 @@ class InvestigationRun(Base):
             kw["error_count"] = 0
         super().__init__(**kw)
 
+    @property
+    def pause_reason(self) -> str | None:
+        """Human-readable explanation when the investigation run is paused."""
+        if self.status != InvestigationStatus.PAUSED:
+            return None
+        phase = str(self.current_phase)
+        if phase in (PhaseName.WAITING_H1, PhaseName.GATE_H1):
+            return "En attente de validation humaine du plan d'investigation (Porte H1)."
+        if phase in (PhaseName.WAITING_H2, PhaseName.GATE_H2):
+            return "En attente de revue et validation des constats par l'analyste (Porte H2)."
+        if phase in (PhaseName.WAITING_H3, PhaseName.GATE_H3):
+            return "En attente d'autorisation d'envoi externe / pseudonymisation (Porte H3)."
+        if phase in (PhaseName.PLANNER, PhaseName.PLANNING):
+            return (
+                "Planification suspendue : aucune preuve scellée exploitable "
+                "ou intervention requise."
+            )
+        return f"Traitement suspendu sur la phase '{phase}'."
+
     def __repr__(self) -> str:
         return (
             f"<InvestigationRun id={self.id!r} case_id={self.case_id!r} "
@@ -187,6 +207,10 @@ class Phase(Base):
         nullable=False,
         index=True,
     )
+    progress: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    last_message: Mapped[str | None] = mapped_column(String(512), nullable=True)
+    error_message: Mapped[str | None] = mapped_column(Text, nullable=True)
+    duration_ms: Mapped[int | None] = mapped_column(Integer, nullable=True)
     started_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         default=lambda: datetime.now(UTC),

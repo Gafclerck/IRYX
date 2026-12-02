@@ -163,6 +163,10 @@ def _extract_json_payload(raw_content: str) -> str:
     return stripped
 
 
+_MAX_ANALYST_OBSERVATIONS: int = 80
+_MAX_ANALYST_CONTENT_CHARS: int = 2000
+
+
 class AnalystAgent:
     """Forensic Analyst Agent interpreting technical observations to formulate findings (FR22)."""
 
@@ -181,7 +185,7 @@ class AnalystAgent:
         raw_observations: list[Any],
         tool_executions: list[Any] | None = None,
     ) -> tuple[str, set[str], set[str]]:
-        """Format raw observations for prompt encapsulation and collect valid UUIDs."""
+        """Format raw observations for prompt encapsulation within a bounded context budget."""
         lines: list[str] = []
         valid_obs_ids: set[str] = set()
         valid_tool_exec_ids: set[str] = set()
@@ -194,6 +198,13 @@ class AnalystAgent:
                     te_id = str(getattr(te, "tool_execution_id", getattr(te, "id", "")) or "")
                 if te_id:
                     valid_tool_exec_ids.add(te_id)
+
+        total_count = len(raw_observations)
+        if total_count > _MAX_ANALYST_OBSERVATIONS:
+            lines.append(
+                f"[NOTE CONTEXTE : Affichage borné à {_MAX_ANALYST_OBSERVATIONS} observations "
+                f"sur {total_count} enregistrées en base.]\n"
+            )
 
         for idx, obs in enumerate(raw_observations, 1):
             if isinstance(obs, Observation):
@@ -222,6 +233,9 @@ class AnalystAgent:
             if tool_exec_id:
                 valid_tool_exec_ids.add(tool_exec_id)
 
+            if idx > _MAX_ANALYST_OBSERVATIONS:
+                continue
+
             try:
                 content_str = (
                     json.dumps(content, ensure_ascii=False)
@@ -230,6 +244,9 @@ class AnalystAgent:
                 )
             except Exception:
                 content_str = str(content)
+
+            if len(content_str) > _MAX_ANALYST_CONTENT_CHARS:
+                content_str = content_str[:_MAX_ANALYST_CONTENT_CHARS] + "... [tronqué]"
 
             lines.append(
                 f"Observation #{idx} :\n"

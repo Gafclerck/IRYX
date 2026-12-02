@@ -5,8 +5,10 @@ Conforms to FR17, D-08, D-09. Strictly zero LLM calls.
 
 import asyncio
 import concurrent.futures
+import hashlib
 import logging
 import uuid
+from pathlib import Path
 from typing import Any
 
 from pydantic import BaseModel, Field
@@ -193,6 +195,20 @@ class ExecutorAgent:
                         break
                     continue
 
+                integrity_error = self._verify_evidence_disk_integrity(
+                    session_db=session_db,
+                    evidence=evidence,
+                    step_id=step.step_id,
+                )
+                if integrity_error is not None:
+                    logger.warning(integrity_error)
+                    errors.append(integrity_error)
+                    error_count += 1
+                    if step_blocking or not step_continue:
+                        is_paused = True
+                        break
+                    continue
+
             # Prepare parameters and enforce target_evidence_id confinement (CWE-22 / cross-case)
             params = dict(step.parameters)
             if "file_path" in params and params["file_path"] is not None:
@@ -327,3 +343,78 @@ class ExecutorAgent:
                 return future.result()
         except RuntimeError:
             return asyncio.run(coro)
+
+    @staticmethod
+    def _verify_evidence_disk_integrity(
+        *,
+        session_db: Session,
+        evidence: Evidence,
+        step_id: int,
+    ) -> str | None:
+        """Re-compute physical file SHA-256 and size before tool execution when backed by disk."""
+        from iryx.core.config import get_settings
+        from iryx.evidence.models import IngestionRun, IngestionStatus
+
+        settings = get_settings()
+        staging_dir = Path(settings.evidence_staging_path)
+        storage_dir = Path(settings.evidence_storage_path)
+
+        candidates = [
+            staging_dir / f"{evidence.id}.bin",
+            staging_dir / str(evidence.id),
+            storage_dir / f"{evidence.id}.bin",
+            storage_dir / str(evidence.id),
+        ]
+        latest_ingestion = session_db.scalar(
+            select(IngestionRun)
+            .where(IngestionRun.evidence_id == evidence.id)
+            .order_by(IngestionRun.started_at.desc())
+        )
+
+        target_path: Path | None = None
+        for candidate in candidates:
+            try:
+                if candidate.is_file():
+                    target_path = candidate
+                    break
+            except OSError:
+                continue
+
+        if target_path is None:
+            if (
+                latest_ingestion is not None
+                and latest_ingestion.status == IngestionStatus.COMPLETED
+            ):
+                return (
+                    f"Étape {step_id} : Intégrité invérifiable — fichier physique introuvable "
+                    f"pour la preuve '{evidence.original_name}' ({evidence.id})."
+                )
+            return None
+
+        sha = hashlib.sha256()
+        actual_size = 0
+        try:
+            with open(target_path, "rb") as handle:
+                while chunk := handle.read(65536):
+                    actual_size += len(chunk)
+                    sha.update(chunk)
+        except OSError as exc:
+            return (
+                f"Étape {step_id} : Impossible de relire la preuve '{evidence.original_name}' "
+                f"sur disque : {exc}"
+            )
+
+        expected_sha = evidence.sha256.strip().lower() if evidence.sha256 else ""
+        actual_sha = sha.hexdigest().lower()
+        if expected_sha and actual_sha != expected_sha:
+            return (
+                f"Étape {step_id} : Altération détectée sur '{evidence.original_name}' — "
+                f"SHA-256 disque ({actual_sha[:12]}...) != base ({expected_sha[:12]}...)."
+            )
+        if evidence.file_size > 0 and actual_size != evidence.file_size:
+            return (
+                f"Étape {step_id} : Troncature ou incohérence de taille sur "
+                f"'{evidence.original_name}' ({actual_size} octets sur disque vs "
+                f"{evidence.file_size} octets attendus)."
+            )
+        return None

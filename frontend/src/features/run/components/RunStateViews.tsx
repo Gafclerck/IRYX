@@ -7,6 +7,7 @@ import {
   LoadingSkeleton,
   NetworkCutoffState,
 } from '../../../components/feedback/StateView'
+import type { GatePauseInfo } from '../types'
 
 export interface RunLoadingSkeletonProps {
   readonly label?: string
@@ -40,15 +41,39 @@ export function RunWaitingState({ isFetching = false }: { readonly isFetching?: 
   )
 }
 
-/** Session suspendue : la reprise est disponible. */
-export function RunPausedState() {
+export interface RunPausedStateProps {
+  readonly reason?: string | null
+  readonly gatePause?: GatePauseInfo | null
+}
+
+/** Session suspendue : précise la cause (porte humaine ou interruption) et l'action attendue. */
+export function RunPausedState({ reason, gatePause }: RunPausedStateProps) {
+  const displayMessage =
+    gatePause?.reason ??
+    reason ??
+    'Traitement suspendu. Utilisez « Reprendre » pour poursuivre la session.'
+
   return (
     <div
-      className="rounded-lg border border-warning/60 bg-surface p-4 text-body text-primary"
+      className="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-warning/60 bg-surface p-4 text-body text-primary"
       role="status"
       data-testid="run-paused-state"
     >
-      Traitement suspendu. Utilisez « Reprendre » pour poursuivre la session.
+      <div className="space-y-1">
+        {gatePause && (
+          <p className="font-display text-small font-semibold uppercase tracking-wide text-warning">
+            Porte humaine {gatePause.gate} requise
+          </p>
+        )}
+        <p>{displayMessage}</p>
+      </div>
+      {gatePause && (
+        <Button asChild variant="primary" size="sm">
+          <Link to={gatePause.routePath} data-testid={`run-paused-gate-${gatePause.gate.toLowerCase()}-link`}>
+            {gatePause.label}
+          </Link>
+        </Button>
+      )}
     </div>
   )
 }

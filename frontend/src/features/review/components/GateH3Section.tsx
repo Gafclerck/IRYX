@@ -11,6 +11,7 @@ import type { AnonymizedPreviewOut, H3DecisionRequest, H3DecisionResponse } from
 export interface GateH3SectionProps {
   readonly runId: string | null
   readonly hasValidatedFinding: boolean
+  readonly isH2Closed?: boolean
   readonly isReadOnly: boolean
   readonly preview: AnonymizedPreviewOut | null
   readonly isPreviewLoading: boolean
@@ -31,6 +32,7 @@ export interface GateH3SectionProps {
 export function GateH3Section({
   runId,
   hasValidatedFinding,
+  isH2Closed = true,
   isReadOnly,
   preview,
   isPreviewLoading,
@@ -103,6 +105,12 @@ export function GateH3Section({
             <p className="text-body text-secondary" data-testid="h3-blocked-note">
               Validez au moins un constat en porte H2 pour générer l’aperçu pseudonymisé et arbitrer
               la porte H3.
+            </p>
+          )}
+          {hasValidatedFinding && !isH2Closed && (
+            <p className="text-small text-warning" data-testid="h3-pending-h2-hint">
+              Rappel : clôturez la porte H2 (« Valider la porte H2 ») avant d’exécuter l’arbitrage
+              H3 côté serveur.
             </p>
           )}
 

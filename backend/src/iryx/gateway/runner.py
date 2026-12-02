@@ -259,8 +259,9 @@ class ToolRunner:
             self.db.add(execution)
             self.db.flush()
 
-            created_observations: list[tuple[dict[str, Any], uuid.UUID, uuid.UUID | None]] = []
+            created_observations: list[tuple[dict[str, Any], Observation, uuid.UUID | None]] = []
             if result.observations:
+                obs_models: list[Observation] = []
                 for obs_data in result.observations:
                     ts = obs_data.get("timestamp_utc")
                     if isinstance(ts, str):
@@ -285,9 +286,10 @@ class ToolRunner:
                         timestamp_utc=ts,
                         source_location=obs_data.get("source_location"),
                     )
-                    self.db.add(obs)
-                    self.db.flush()
-                    created_observations.append((obs_data, obs.id, obs.source_id))
+                    obs_models.append(obs)
+                    created_observations.append((obs_data, obs, src_id))
+                self.db.add_all(obs_models)
+                self.db.flush()
 
             exec_id_str = str(execution.id)
             try:
@@ -296,8 +298,8 @@ class ToolRunner:
             except Exception:
                 self.db.rollback()
                 raise
-            for obs_data, obs_id, obs_source_id in created_observations:
-                obs_data["id"] = str(obs_id)
+            for obs_data, obs_model, obs_source_id in created_observations:
+                obs_data["id"] = str(obs_model.id)
                 obs_data["tool_name"] = tool.name
                 obs_data["tool_execution_id"] = exec_id_str
                 if obs_source_id is not None:

@@ -817,6 +817,23 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/health/ready': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /** Vérification de disponibilité réelle (PostgreSQL et Redis) */
+    get: operations['readiness_check_health_ready_get']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
 }
 export type webhooks = Record<string, never>
 export interface components {
@@ -1615,6 +1632,8 @@ export interface components {
       status: components['schemas']['InvestigationStatus']
       /** Current Phase */
       current_phase: components['schemas']['PhaseName'] | string
+      /** Pause Reason */
+      pause_reason?: string | null
       /** Validated Plan */
       validated_plan?: {
         [key: string]: unknown
@@ -1908,6 +1927,14 @@ export interface components {
       /** Phase Name */
       phase_name: components['schemas']['PhaseName'] | string
       status: components['schemas']['PhaseStatus']
+      /** Progress */
+      progress?: number | null
+      /** Last Message */
+      last_message?: string | null
+      /** Error Message */
+      error_message?: string | null
+      /** Duration Ms */
+      duration_ms?: number | null
       /**
        * Started At
        * Format: date-time
@@ -1922,6 +1949,20 @@ export interface components {
      * @enum {string}
      */
     PhaseStatus: 'pending' | 'active' | 'completed' | 'failed'
+    /**
+     * ReadinessResponse
+     * @description Schema for readiness check endpoint response.
+     */
+    ReadinessResponse: {
+      /** Status */
+      status: string
+      /** Version */
+      version: string
+      /** Database */
+      database: string
+      /** Redis */
+      redis: string
+    }
     /**
      * RegisterRequest
      * @description Schema for self-service user registration (solo analyst or organization).
@@ -4064,6 +4105,26 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['HealthResponse']
+        }
+      }
+    }
+  }
+  readiness_check_health_ready_get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ReadinessResponse']
         }
       }
     }

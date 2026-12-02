@@ -274,7 +274,7 @@ export function PlanPage() {
             <h1 className="font-display text-h1 text-primary">Plan d’investigation proposé</h1>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <AgentBadge label="Planner IA" />
+            <AgentBadge label="IA · Planner" />
             {statusLabel && (
               <Badge variant="outline" data-testid="plan-status-badge">
                 {statusLabel}

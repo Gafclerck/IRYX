@@ -21,6 +21,29 @@ logger = logging.getLogger(__name__)
 CHUNK_SIZE = 65536  # 64 KB buffer per ADR-0005, D-14
 
 
+def _detect_forensic_mime(first_chunk: bytes | None) -> str:
+    """Identify forensic binary signatures before falling back to filetype.guess."""
+    if not first_chunk:
+        return "application/octet-stream"
+    if first_chunk.startswith(b"ElfFile\x00"):
+        return "application/x-ms-evtx"
+    if first_chunk.startswith(b"regf"):
+        return "application/x-ms-regf"
+    if (
+        (len(first_chunk) >= 8 and first_chunk[4:8] == b"SCCA")
+        or first_chunk.startswith(b"MAM\x04")
+    ):
+        return "application/x-ms-prefetch"
+    if (
+        first_chunk.startswith(b"MDMP")
+        or first_chunk.startswith(b"PAGEDUMP")
+        or first_chunk.startswith(b"PAGEDU64")
+    ):
+        return "application/x-ms-minidump"
+    kind = filetype.guess(first_chunk)
+    return kind.mime if kind is not None else "application/octet-stream"
+
+
 @celery_app.task(name="iryx.evidence.tasks.process_evidence_ingestion")
 def process_evidence_ingestion(evidence_id: str, staging_path: str) -> dict[str, Any]:
     """Background Celery task processing evidence ingestion.
@@ -164,9 +187,8 @@ def process_evidence_ingestion(evidence_id: str, staging_path: str) -> dict[str,
                 f"vs {evidence.file_size} octets enregistrés pour la preuve."
             )
 
-        # 4. Binary inspection via filetype from in-memory first chunk (D-15)
-        kind = filetype.guess(first_chunk if first_chunk is not None else b"")
-        detected_type = kind.mime if kind is not None else "application/octet-stream"
+        # 4. Binary inspection via forensic signatures & filetype from in-memory first chunk (D-15)
+        detected_type = _detect_forensic_mime(first_chunk)
 
         # 5. Update Evidence & IngestionRun to completed (100%)
         evidence.sha256 = calculated_sha256

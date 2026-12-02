@@ -1,4 +1,5 @@
 import { useCallback, useMemo } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import {
   ADR0008_POLLING_DEFAULT_INTERVAL_SECONDS,
   DP05_MAX_CONSECUTIVE_NETWORK_ERRORS,
@@ -29,6 +30,7 @@ export interface UseRunSupervisionReturn {
   readonly errorMessage: string | null
   readonly isFetching: boolean
   readonly isNetworkCutoff: boolean
+  readonly lastUpdatedAt: string | null
   readonly agentCards: readonly AgentCardData[]
   readonly activityEntries: readonly ActivityEntry[]
   readonly refetch: () => void
@@ -39,6 +41,7 @@ interface RunPollData {
   readonly run: InvestigationRunOut | null
   readonly viewState: RunViewState
   readonly retryAfterSeconds: number
+  readonly polledAt: string
 }
 
 function selectLatestRun(runs: readonly InvestigationRunOut[]): InvestigationRunOut | null {
@@ -68,6 +71,7 @@ export function useRunSupervision({
   enabled = true,
   pollIntervalMs,
 }: UseRunSupervisionOptions): UseRunSupervisionReturn {
+  const queryClient = useQueryClient()
   const isQueryEnabled = Boolean(caseId && enabled)
 
   const poll = usePollingQuery<RunPollData, RunApiError | Error>({
@@ -77,19 +81,23 @@ export function useRunSupervision({
       const runsResponse = await getInvestigationRuns(caseId)
       const latestRun = selectLatestRun(runsResponse.data)
       if (!latestRun) {
+        queryClient.setQueryData(queryKeys.run.latest(caseId), null)
         return {
           run: null,
           viewState: 'waiting',
           retryAfterSeconds:
             runsResponse.retryAfterSeconds ?? ADR0008_POLLING_DEFAULT_INTERVAL_SECONDS,
+          polledAt: new Date().toISOString(),
         }
       }
 
       const detailResponse = await getInvestigationRun(caseId, latestRun.id)
+      queryClient.setQueryData(queryKeys.run.latest(caseId), detailResponse.data)
       return {
         run: detailResponse.data,
         viewState: resolveRunViewState(detailResponse.data),
         retryAfterSeconds: detailResponse.retryAfterSeconds,
+        polledAt: detailResponse.data.updated_at ?? new Date().toISOString(),
       }
     },
     isTerminal: (data) => isTerminalViewState(data.viewState),
@@ -144,6 +152,7 @@ export function useRunSupervision({
     errorMessage,
     isFetching: poll.isFetching,
     isNetworkCutoff: poll.isNetworkCutoff,
+    lastUpdatedAt: poll.data?.polledAt ?? run?.updated_at ?? null,
     agentCards,
     activityEntries,
     refetch,

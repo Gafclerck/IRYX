@@ -280,6 +280,7 @@ export function ReviewPage() {
         <GateH3Section
           runId={review.runId}
           hasValidatedFinding={hasValidatedFinding}
+          isH2Closed={isH2Closed}
           isReadOnly={isReadOnly}
           preview={review.anonymizedPreview}
           isPreviewLoading={review.isPreviewLoading}

@@ -87,6 +87,10 @@ class PhaseOut(BaseModel):
     investigation_run_id: uuid.UUID
     phase_name: PhaseName | str
     status: PhaseStatus
+    progress: int | None = None
+    last_message: str | None = None
+    error_message: str | None = None
+    duration_ms: int | None = None
     started_at: datetime
     completed_at: datetime | None = None
 
@@ -106,6 +110,7 @@ class InvestigationRunOut(BaseModel):
     case_id: uuid.UUID
     status: InvestigationStatus
     current_phase: PhaseName | str
+    pause_reason: str | None = None
     validated_plan: dict[str, Any] | None = None
     iteration_count: int = 0
     error_count: int = 0

@@ -1,4 +1,5 @@
 import { useCallback, useMemo, useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import {
   ADR0008_POLLING_DEFAULT_INTERVAL_SECONDS,
   DP05_MAX_CONSECUTIVE_NETWORK_ERRORS,
@@ -55,6 +56,7 @@ export function useReport({
   enabled = true,
   pollIntervalMs,
 }: UseReportOptions): UseReportReturn {
+  const queryClient = useQueryClient()
   const [formatFilter, setFormatFilterState] = useState<ReportFormatFilter>('all')
   const [selectedReportId, setSelectedReportId] = useState<string | null>(null)
   const isQueryEnabled = Boolean(caseId && enabled)
@@ -72,9 +74,13 @@ export function useReport({
         getInvestigationRuns(caseId).catch(() => null),
       ])
       const runs = runsRes?.data ?? []
-      const latestRun = [...runs].sort((a, b) =>
-        String(b.started_at).localeCompare(String(a.started_at)),
-      )[0]
+      const latestRun =
+        [...runs].sort((a, b) =>
+          String(b.started_at).localeCompare(String(a.started_at)),
+        )[0] ?? null
+      if (runsRes) {
+        queryClient.setQueryData(queryKeys.run.latest(caseId), latestRun)
+      }
       const isRunReporting = Boolean(
         latestRun && latestRun.status === 'running' && latestRun.current_phase === 'reporting',
       )

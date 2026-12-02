@@ -1,12 +1,17 @@
 """LangGraph state graph initialization and compilation for digital forensics investigation."""
 
+import contextlib
 import contextvars
 import logging
+import time
 import uuid
+from datetime import UTC, datetime
 from typing import Any
 
 from langgraph.graph import END, START, StateGraph
 from langgraph.graph.state import CompiledStateGraph
+from sqlalchemy import select
+from sqlalchemy.orm import Session
 
 from iryx.ai.ports import LLMClientPort
 from iryx.ai.registry import get_llm_client
@@ -19,6 +24,166 @@ logger = logging.getLogger("iryx.orchestrator.graph")
 _runtime_context: contextvars.ContextVar[dict[str, Any] | None] = contextvars.ContextVar(
     "_runtime_context", default=None
 )
+
+_ENTRY_ROUTE_MAP: dict[str, str] = {
+    "triage": "triage",
+    "planner": "planner",
+    "planning": "planner",
+    "gate_h1": "gate_h1",
+    "waiting_h1": "gate_h1",
+    "executor": "executor",
+    "execution": "executor",
+    "analyst": "analyst",
+    "analysis": "analyst",
+    "verifier": "verifier",
+    "verification": "verifier",
+    "gate_h2": "gate_h2",
+    "waiting_h2": "gate_h2",
+    "gate_h3": "gate_h3",
+    "waiting_h3": "gate_h3",
+    "pseudonymization": "gate_h3",
+    "reporting": "reporting",
+}
+
+
+def _utc(dt: datetime) -> datetime:
+    """Normalize naive datetimes (e.g. SQLite) to timezone-aware UTC."""
+    return dt.replace(tzinfo=UTC) if dt.tzinfo is None else dt
+
+
+def _sync_phase_start(
+    db: Any,
+    run_id: Any,
+    phase_name: str,
+    *,
+    message: str | None = None,
+) -> None:
+    """Persist real-time start of a node phase in DB without altering isolated test mocks."""
+    if not isinstance(db, Session) or not run_id:
+        return
+    try:
+        run_uuid = uuid.UUID(str(run_id))
+    except (ValueError, TypeError):
+        return
+
+    try:
+        from iryx.orchestrator.models import InvestigationRun, Phase, PhaseStatus
+
+        run = db.get(InvestigationRun, run_uuid)
+        if run is None:
+            return
+        now = datetime.now(UTC)
+        active_phases = list(
+            db.scalars(
+                select(Phase)
+                .where(
+                    Phase.investigation_run_id == run_uuid,
+                    Phase.status == PhaseStatus.ACTIVE,
+                )
+                .order_by(Phase.started_at.desc())
+            ).all()
+        )
+        matching_active = None
+        for active in active_phases:
+            if active.phase_name == phase_name and matching_active is None:
+                matching_active = active
+            else:
+                active.status = PhaseStatus.COMPLETED
+                active.completed_at = now
+                if active.progress is None:
+                    active.progress = 100
+                if active.duration_ms is None:
+                    active.duration_ms = max(
+                        0, int((now - _utc(active.started_at)).total_seconds() * 1000)
+                    )
+
+        if matching_active is not None:
+            if message:
+                matching_active.last_message = message[:512]
+        else:
+            db.add(
+                Phase(
+                    id=uuid.uuid4(),
+                    investigation_run_id=run_uuid,
+                    phase_name=phase_name,
+                    status=PhaseStatus.ACTIVE,
+                    progress=0,
+                    last_message=message[:512] if message else None,
+                    started_at=now,
+                )
+            )
+        run.current_phase = phase_name
+        run.updated_at = now
+        db.commit()
+    except Exception as exc:
+        logger.debug("Could not sync phase start '%s': %s", phase_name, exc)
+        with contextlib.suppress(Exception):
+            db.rollback()
+
+
+def _sync_phase_end(
+    db: Any,
+    run_id: Any,
+    phase_name: str,
+    *,
+    failed: bool = False,
+    paused: bool = False,
+    progress: int | None = None,
+    message: str | None = None,
+    error_message: str | None = None,
+    duration_ms: int | None = None,
+) -> None:
+    """Persist real-time completion or failure telemetry of a node phase in DB."""
+    if not isinstance(db, Session) or not run_id:
+        return
+    try:
+        run_uuid = uuid.UUID(str(run_id))
+    except (ValueError, TypeError):
+        return
+
+    try:
+        from iryx.orchestrator.models import Phase, PhaseStatus
+
+        active = db.scalar(
+            select(Phase)
+            .where(
+                Phase.investigation_run_id == run_uuid,
+                Phase.phase_name == phase_name,
+                Phase.status == PhaseStatus.ACTIVE,
+            )
+            .order_by(Phase.started_at.desc())
+        )
+        if active is None:
+            return
+        now = datetime.now(UTC)
+        if message is not None:
+            active.last_message = message[:512]
+        if error_message is not None:
+            active.error_message = error_message[:2000]
+        if paused:
+            if progress is not None:
+                active.progress = progress
+        else:
+            active.status = PhaseStatus.FAILED if failed else PhaseStatus.COMPLETED
+            active.completed_at = now
+            active.progress = progress if progress is not None else (0 if failed else 100)
+            active.duration_ms = (
+                duration_ms
+                if duration_ms is not None
+                else max(0, int((now - _utc(active.started_at)).total_seconds() * 1000))
+            )
+        db.commit()
+    except Exception as exc:
+        logger.debug("Could not sync phase end '%s': %s", phase_name, exc)
+        with contextlib.suppress(Exception):
+            db.rollback()
+
+
+def _with_clear_resume_target(state: InvestigationState, update: dict[str, Any]) -> dict[str, Any]:
+    """Clear resume_target once the targeted node runs without altering baseline dicts."""
+    if state.get("resume_target") is not None:
+        update["resume_target"] = None
+    return update
 
 
 def set_runtime_context(ctx: dict[str, Any]) -> None:
@@ -49,16 +214,23 @@ def _sanitize_context(ctx: dict[str, Any]) -> dict[str, Any]:
 
 def triage_node(state: InvestigationState) -> dict[str, Any]:
     """Triage phase: initial qualification of evidence and incident scope."""
+    runtime_ctx = get_runtime_context()
+    context = dict(state.get("context") or {})
+    db = context.get("db") or runtime_ctx.get("db")
+    run_id = state.get("run_id")
+
     logger.info(
         "Entering triage node",
         extra={
             "context": {
                 "case_id": str(state.get("case_id")) if state.get("case_id") else None,
-                "run_id": str(state.get("run_id")) if state.get("run_id") else None,
+                "run_id": str(run_id) if run_id else None,
             }
         },
     )
-    return {"current_phase": "triage"}
+    _sync_phase_start(db, run_id, "triage", message="Qualification initiale des preuves...")
+    _sync_phase_end(db, run_id, "triage", message="Qualification initiale terminée.")
+    return _with_clear_resume_target(state, {"current_phase": "triage"})
 
 
 def _resolve_case_description(db: Any, case_id: Any) -> str:
@@ -93,26 +265,41 @@ def planner_node(state: InvestigationState) -> dict[str, Any]:
     tool_registry = context.get("tool_registry") or runtime_ctx.get("tool_registry")
     db = context.get("db") or runtime_ctx.get("db")
 
+    run_id = state.get("run_id")
+    _sync_phase_start(db, run_id, "planner", message="Élaboration du plan d'investigation...")
+
     # If plan is already provided in state, validate against InvestigationPlan
     if state.get("plan") is not None:
         try:
             validated = InvestigationPlan.model_validate(state["plan"])
-            return {
-                "current_phase": "gate_h1",
-                "status": state.get("status", "running"),
-                "plan": validated.model_dump(mode="json"),
-            }
+            _sync_phase_end(
+                db,
+                run_id,
+                "planner",
+                message=f"Plan pré-chargé validé ({len(validated.steps)} étape(s)).",
+            )
+            return _with_clear_resume_target(
+                state,
+                {
+                    "current_phase": "gate_h1",
+                    "status": state.get("status", "running"),
+                    "plan": validated.model_dump(mode="json"),
+                },
+            )
         except Exception as exc:
-            return {
-                "current_phase": "planner",
-                "status": "failed",
-                "plan": None,
-                "errors": [str(exc)],
-            }
+            _sync_phase_end(db, run_id, "planner", failed=True, error_message=str(exc))
+            return _with_clear_resume_target(
+                state,
+                {
+                    "current_phase": "planner",
+                    "status": "failed",
+                    "plan": None,
+                    "errors": [str(exc)],
+                },
+            )
 
     evidences = state.get("evidences") or context.get("evidences")
     case_id = state.get("case_id")
-    run_id = state.get("run_id")
 
     logger.info(
         "Entering planner node",
@@ -161,42 +348,67 @@ def planner_node(state: InvestigationState) -> dict[str, Any]:
             },
             exc_info=True,
         )
-        return {
-            "current_phase": "planner",
-            "status": "failed",
-            "plan": None,
-            "errors": [str(exc)],
-            "context": _sanitize_context(context),
-        }
+        _sync_phase_end(db, run_id, "planner", failed=True, error_message=str(exc))
+        return _with_clear_resume_target(
+            state,
+            {
+                "current_phase": "planner",
+                "status": "failed",
+                "plan": None,
+                "errors": [str(exc)],
+                "context": _sanitize_context(context),
+            },
+        )
 
     if result.status == "paused" or result.plan is None:
         notification = (
             result.notification or "Aucune matière analysable : attente de preuves scellées."
         )
-        return {
-            "current_phase": "planner",
-            "status": "paused",
-            "plan": None,
-            "context": _sanitize_context({**context, "notification": notification}),
-        }
+        _sync_phase_end(
+            db,
+            run_id,
+            "planner",
+            paused=True,
+            progress=0,
+            message=notification,
+        )
+        return _with_clear_resume_target(
+            state,
+            {
+                "current_phase": "planner",
+                "status": "paused",
+                "plan": None,
+                "context": _sanitize_context({**context, "notification": notification}),
+            },
+        )
 
     plan_dict = result.plan.model_dump(mode="json")
+    steps_count = len(plan_dict.get("steps", []))
+    _sync_phase_end(
+        db,
+        run_id,
+        "planner",
+        message=f"Plan proposé ({steps_count} étape(s)) en attente de validation H1.",
+    )
     logger.info(
         "Planner node completed; transitioning to gate_h1",
         extra={
             "context": {
                 "case_id": str(case_id) if case_id else None,
                 "run_id": str(run_id) if run_id else None,
-                "steps_count": len(plan_dict.get("steps", [])),
+                "steps_count": steps_count,
             }
         },
     )
-    return {
-        "current_phase": "gate_h1",
-        "status": "running",
-        "plan": plan_dict,
-        "context": _sanitize_context(context),
-    }
+    return _with_clear_resume_target(
+        state,
+        {
+            "current_phase": "gate_h1",
+            "status": "running",
+            "plan": plan_dict,
+            "context": _sanitize_context(context),
+        },
+    )
 
 
 def route_planner(state: InvestigationState) -> str:
@@ -216,11 +428,14 @@ def gate_h1_node(state: InvestigationState) -> dict[str, Any]:
     context = dict(state.get("context") or {})
 
     if state.get("h1_approved"):
-        return {
-            "current_phase": "gate_h1",
-            "status": "running",
-            "h1_approved": True,
-        }
+        return _with_clear_resume_target(
+            state,
+            {
+                "current_phase": "gate_h1",
+                "status": "running",
+                "h1_approved": True,
+            },
+        )
     if state.get("h1_rejected"):
         if state.get("return_to_planner"):
             feedback = (
@@ -229,19 +444,25 @@ def gate_h1_node(state: InvestigationState) -> dict[str, Any]:
             updated_context = dict(context)
             if feedback:
                 updated_context["replan_feedback"] = feedback
-            return {
-                "current_phase": "planner",
-                "status": "running",
-                "plan": None,
-                "h1_rejected": False,
-                "return_to_planner": False,
-                "context": updated_context,
-            }
-        return {
-            "current_phase": "gate_h1",
-            "status": "completed",
-            "h1_rejected": True,
-        }
+            return _with_clear_resume_target(
+                state,
+                {
+                    "current_phase": "planner",
+                    "status": "running",
+                    "plan": None,
+                    "h1_rejected": False,
+                    "return_to_planner": False,
+                    "context": updated_context,
+                },
+            )
+        return _with_clear_resume_target(
+            state,
+            {
+                "current_phase": "gate_h1",
+                "status": "completed",
+                "h1_rejected": True,
+            },
+        )
 
     # Automatically suspend execution at Gate H1
     runtime_ctx = get_runtime_context()
@@ -270,10 +491,13 @@ def gate_h1_node(state: InvestigationState) -> dict[str, Any]:
             },
         )
 
-    return {
-        "current_phase": "waiting_h1",
-        "status": "paused",
-    }
+    return _with_clear_resume_target(
+        state,
+        {
+            "current_phase": "waiting_h1",
+            "status": "paused",
+        },
+    )
 
 
 def route_gate_h1(state: InvestigationState) -> str:
@@ -309,11 +533,32 @@ def executor_node(state: InvestigationState) -> dict[str, Any]:
     run_id = state.get("run_id")
     plan = state.get("plan")
 
+    _sync_phase_start(db, run_id, "executor", message="Exécution des outils forensiques...")
+    t0 = time.perf_counter()
     result = agent.execute_sync(
         plan=plan,
         case_id=case_id,
         run_id=run_id,
         db=db,
+    )
+    elapsed_ms = max(0, int((time.perf_counter() - t0) * 1000))
+
+    exec_count = len(result.tool_executions)
+    obs_count = len(result.observations)
+    summary_msg = f"{exec_count} outil(s) exécuté(s), {obs_count} observation(s)"
+    if result.error_count:
+        summary_msg += f" ({result.error_count} erreur(s))"
+    err_summary = "\n".join(result.errors)[:2000] if result.errors else None
+    _sync_phase_end(
+        db,
+        run_id,
+        "executor",
+        failed=(result.status == "failed"),
+        paused=(result.status == "paused"),
+        progress=100 if result.status == "completed" else 0,
+        message=summary_msg,
+        error_message=err_summary,
+        duration_ms=elapsed_ms,
     )
 
     next_phase = "analyst" if result.status == "completed" else "executor"
@@ -331,7 +576,7 @@ def executor_node(state: InvestigationState) -> dict[str, Any]:
     if result.errors:
         update["errors"] = result.errors
 
-    return update
+    return _with_clear_resume_target(state, update)
 
 
 def route_executor(state: InvestigationState) -> str:
@@ -361,6 +606,8 @@ def analyst_node(state: InvestigationState) -> dict[str, Any]:
     tool_executions = state.get("tool_executions") or context.get("tool_executions")
     incident_desc = context.get("incident_description") or state.get("incident_description") or ""
 
+    _sync_phase_start(db, run_id, "analyst", message="Analyse des observations forensiques...")
+    t0 = time.perf_counter()
     result = agent.analyze_sync(
         observations=observations,
         tool_executions=tool_executions,
@@ -368,6 +615,18 @@ def analyst_node(state: InvestigationState) -> dict[str, Any]:
         run_id=run_id,
         incident_description=incident_desc,
         db=db,
+    )
+    elapsed_ms = max(0, int((time.perf_counter() - t0) * 1000))
+    _sync_phase_end(
+        db,
+        run_id,
+        "analyst",
+        failed=(result.status == "failed"),
+        paused=(result.status == "paused"),
+        progress=100 if result.status == "completed" else 0,
+        message=result.notification or f"{len(result.findings)} constat(s) proposé(s).",
+        error_message="\n".join(result.errors)[:2000] if result.errors else None,
+        duration_ms=elapsed_ms,
     )
 
     next_phase = "verifier" if result.status == "completed" else "analyst"
@@ -395,7 +654,7 @@ def analyst_node(state: InvestigationState) -> dict[str, Any]:
     if result.errors:
         update["errors"] = result.errors
 
-    return update
+    return _with_clear_resume_target(state, update)
 
 
 def route_analyst(state: InvestigationState) -> str:
@@ -417,22 +676,45 @@ def verifier_node(state: InvestigationState) -> dict[str, Any]:
     context = dict(state.get("context") or {})
     db = context.get("db") or runtime_ctx.get("db")
     case_id = state.get("case_id")
+    run_id = state.get("run_id")
     findings = state.get("findings") or context.get("findings")
 
+    _sync_phase_start(db, run_id, "verifier", message="Vérification formelle des références...")
+    t0 = time.perf_counter()
     verifier = FindingVerifier(db=db)
     result = verifier.verify_sync(
         findings=findings,
         case_id=case_id,
         db=db,
     )
+    elapsed_ms = max(0, int((time.perf_counter() - t0) * 1000))
 
     if result.status == VerificationStatus.FAILED:
-        return {
-            "current_phase": "verifier",
-            "status": "failed",
-            "errors": result.errors,
-        }
+        _sync_phase_end(
+            db,
+            run_id,
+            "verifier",
+            failed=True,
+            error_message="\n".join(result.errors)[:2000] if result.errors else None,
+            duration_ms=elapsed_ms,
+        )
+        return _with_clear_resume_target(
+            state,
+            {
+                "current_phase": "verifier",
+                "status": "failed",
+                "errors": result.errors,
+            },
+        )
 
+    _sync_phase_end(
+        db,
+        run_id,
+        "verifier",
+        message=f"{len(result.findings)} constat(s) vérifié(s) sans hallucination.",
+        error_message="\n".join(result.errors)[:2000] if result.errors else None,
+        duration_ms=elapsed_ms,
+    )
     update: dict[str, Any] = {
         "current_phase": "gate_h2",
         "status": "running",
@@ -444,7 +726,7 @@ def verifier_node(state: InvestigationState) -> dict[str, Any]:
     if result.errors:
         update["errors"] = result.errors
 
-    return update
+    return _with_clear_resume_target(state, update)
 
 
 def route_verifier(state: InvestigationState) -> str:
@@ -464,17 +746,23 @@ def gate_h2_node(state: InvestigationState) -> dict[str, Any]:
     context = dict(state.get("context") or {})
 
     if state.get("h2_approved"):
-        return {
-            "current_phase": "gate_h2",
-            "status": "running",
-            "h2_approved": True,
-        }
+        return _with_clear_resume_target(
+            state,
+            {
+                "current_phase": "gate_h2",
+                "status": "running",
+                "h2_approved": True,
+            },
+        )
     if state.get("h2_rejected"):
-        return {
-            "current_phase": "gate_h2",
-            "status": "completed",
-            "h2_rejected": True,
-        }
+        return _with_clear_resume_target(
+            state,
+            {
+                "current_phase": "gate_h2",
+                "status": "completed",
+                "h2_rejected": True,
+            },
+        )
 
     # Automatically suspend execution at Gate H2
     runtime_ctx = get_runtime_context()
@@ -503,10 +791,13 @@ def gate_h2_node(state: InvestigationState) -> dict[str, Any]:
             },
         )
 
-    return {
-        "current_phase": "waiting_h2",
-        "status": "paused",
-    }
+    return _with_clear_resume_target(
+        state,
+        {
+            "current_phase": "waiting_h2",
+            "status": "paused",
+        },
+    )
 
 
 def route_gate_h2(state: InvestigationState) -> str:
@@ -529,20 +820,26 @@ def gate_h3_node(state: InvestigationState) -> dict[str, Any]:
     context = dict(state.get("context") or {})
 
     if state.get("h3_approved") is True:
-        return {
-            "current_phase": "gate_h3",
-            "status": "running",
-            "h3_approved": True,
-        }
+        return _with_clear_resume_target(
+            state,
+            {
+                "current_phase": "gate_h3",
+                "status": "running",
+                "h3_approved": True,
+            },
+        )
     if verdict_flag(state.get("h3_rejected")):
         updated_context = dict(context)
         updated_context["local_report_mode"] = True
-        return {
-            "current_phase": "reporting",
-            "status": "running",
-            "h3_rejected": True,
-            "context": _sanitize_context(updated_context),
-        }
+        return _with_clear_resume_target(
+            state,
+            {
+                "current_phase": "reporting",
+                "status": "running",
+                "h3_rejected": True,
+                "context": _sanitize_context(updated_context),
+            },
+        )
 
     # Automatically suspend execution at Gate H3
     runtime_ctx = get_runtime_context()
@@ -571,10 +868,13 @@ def gate_h3_node(state: InvestigationState) -> dict[str, Any]:
             },
         )
 
-    return {
-        "current_phase": "waiting_h3",
-        "status": "paused",
-    }
+    return _with_clear_resume_target(
+        state,
+        {
+            "current_phase": "waiting_h3",
+            "status": "paused",
+        },
+    )
 
 
 def reporting_node(state: InvestigationState) -> dict[str, Any]:
@@ -635,6 +935,10 @@ def reporting_node(state: InvestigationState) -> dict[str, Any]:
     if runtime_ctx.get("user_id") is not None:
         user_id = runtime_ctx.get("user_id")
 
+    run_id = state.get("run_id") or context.get("run_id")
+    _sync_phase_start(db, run_id, "reporting", message="Rédaction et scellement du rapport...")
+    t0 = time.perf_counter()
+
     try:
         # The checkpointer deliberately strips llm_client, so an approved production
         # run must obtain a rapporteur-scoped client from the dependency factory.
@@ -653,10 +957,11 @@ def reporting_node(state: InvestigationState) -> dict[str, Any]:
             local_report_mode=stale_local_mode or rejected,
             pseudonymizer=runtime_ctx.get("pseudonymizer") or context.get("pseudonymizer"),
             llm_client=llm_client,
-            run_id=state.get("run_id") or context.get("run_id"),
+            run_id=run_id,
             invalid_finding_titles=context.get("invalid_finding_titles"),
         )
-    except (InsufficientPermissionsException, CaseNotFoundException):
+    except (InsufficientPermissionsException, CaseNotFoundException) as exc:
+        _sync_phase_end(db, run_id, "reporting", failed=True, error_message=str(exc))
         raise
     except Exception as exc:
         error = (
@@ -666,19 +971,21 @@ def reporting_node(state: InvestigationState) -> dict[str, Any]:
                 f"Échec de génération du rapport : {type(exc).__name__}."
             )
         )
+        _sync_phase_end(db, run_id, "reporting", failed=True, error_message=str(error))
         logger.error(
             "Report generation failed: %s",
             type(exc).__name__,
             extra={
                 "context": {
                     "case_id": str(case_id),
-                    "run_id": str(state.get("run_id")) if state.get("run_id") else None,
+                    "run_id": str(run_id) if run_id else None,
                     "phase": "reporting",
                 }
             },
         )
         raise error from exc
 
+    elapsed_ms = max(0, int((time.perf_counter() - t0) * 1000))
     formats: dict[str, dict[str, Any]] = {}
     for report in reports:
         formats[str(report.format)] = {
@@ -688,20 +995,41 @@ def reporting_node(state: InvestigationState) -> dict[str, Any]:
             "version": report.version,
         }
     generation_id = str(reports[0].generation_id) if reports else None
+    report_version = reports[0].version if reports else None
     report_state: dict[str, Any] = {
         "generation_id": generation_id,
-        "version": reports[0].version if reports else None,
+        "version": report_version,
         "status": str(reports[0].status) if reports else None,
         "formats": formats,
         **formats,
     }
+    _sync_phase_end(
+        db,
+        run_id,
+        "reporting",
+        message=f"Rapport v{report_version} scellé." if report_version else "Rapport scellé.",
+        duration_ms=elapsed_ms,
+    )
     context["report_generation_id"] = generation_id
-    return {
-        "current_phase": "reporting",
-        "status": "running",
-        "report": report_state,
-        "context": _sanitize_context(context),
-    }
+    return _with_clear_resume_target(
+        state,
+        {
+            "current_phase": "reporting",
+            "status": "completed",
+            "report": report_state,
+            "context": _sanitize_context(context),
+        },
+    )
+
+
+def route_entry(state: InvestigationState) -> str:
+    """Conditional entry edge: jump directly to resume_target when resuming, else triage."""
+    target = state.get("resume_target")
+    if isinstance(target, str):
+        mapped = _ENTRY_ROUTE_MAP.get(target.strip().lower())
+        if mapped is not None:
+            return mapped
+    return "triage"
 
 
 def build_investigation_graph(checkpointer: Any | None = None) -> CompiledStateGraph:
@@ -720,7 +1048,21 @@ def build_investigation_graph(checkpointer: Any | None = None) -> CompiledStateG
     workflow.add_node("reporting", reporting_node)
 
     # Scaffolding edges
-    workflow.add_edge(START, "triage")
+    workflow.add_conditional_edges(
+        START,
+        route_entry,
+        {
+            "triage": "triage",
+            "planner": "planner",
+            "gate_h1": "gate_h1",
+            "executor": "executor",
+            "analyst": "analyst",
+            "verifier": "verifier",
+            "gate_h2": "gate_h2",
+            "gate_h3": "gate_h3",
+            "reporting": "reporting",
+        },
+    )
     workflow.add_edge("triage", "planner")
     workflow.add_conditional_edges(
         "planner",

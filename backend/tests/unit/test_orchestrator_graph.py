@@ -901,7 +901,7 @@ def test_reporting_node_generates_and_seals_report_when_approved(
     assert "auth.log" not in prompt
     assert "IP_INTERNAL_1" in prompt
     assert result["current_phase"] == "reporting"
-    assert result["status"] == "running"
+    assert result["status"] == "completed"
     rows = list(
         db_session.scalars(select(Report).where(Report.case_id == reporting_setup["case"].id))
     )

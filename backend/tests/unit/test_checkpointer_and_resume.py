@@ -276,7 +276,7 @@ def test_resume_investigation_nominal_from_paused(
         id=uuid.uuid4(),
         case_id=case.id,
         status=InvestigationStatus.PAUSED,
-        current_phase=PhaseName.WAITING_H1,
+        current_phase=PhaseName.PLANNER,
         validated_plan=sample_plan_dict(),
         started_at=now,
         updated_at=now,
@@ -287,7 +287,7 @@ def test_resume_investigation_nominal_from_paused(
     initial_phase = Phase(
         id=uuid.uuid4(),
         investigation_run_id=run.id,
-        phase_name=PhaseName.WAITING_H1,
+        phase_name=PhaseName.PLANNER,
         status=PhaseStatus.ACTIVE,
         started_at=now,
     )
@@ -300,9 +300,9 @@ def test_resume_investigation_nominal_from_paused(
     resumed_run = service.resume_investigation(case_id=case.id, run_id=run.id)
     assert resumed_run.id == run.id
     assert resumed_run.case_id == case.id
-    # Since H1 is not approved yet, it remains paused at gate_h1 / waiting_h1
+    # Without sealed evidence, planner pauses again awaiting evidence
     assert resumed_run.status == InvestigationStatus.PAUSED
-    assert resumed_run.current_phase in (PhaseName.GATE_H1, PhaseName.WAITING_H1)
+    assert resumed_run.current_phase in (PhaseName.PLANNER, PhaseName.GATE_H1, PhaseName.WAITING_H1)
 
 
 def test_resume_investigation_nominal_with_approved_plan(
@@ -537,7 +537,7 @@ def test_api_resume_nominal_analyst_200(
         id=uuid.uuid4(),
         case_id=case.id,
         status=InvestigationStatus.PAUSED,
-        current_phase=PhaseName.WAITING_H1,
+        current_phase=PhaseName.PLANNER,
         validated_plan=sample_plan_dict(),
         started_at=now,
         updated_at=now,
@@ -570,7 +570,7 @@ def test_api_resume_nominal_investigator_200(
         id=uuid.uuid4(),
         case_id=case.id,
         status=InvestigationStatus.PAUSED,
-        current_phase=PhaseName.WAITING_H1,
+        current_phase=PhaseName.PLANNER,
         validated_plan=sample_plan_dict(),
         started_at=now,
         updated_at=now,
@@ -600,7 +600,7 @@ def test_api_resume_nominal_admin_200(
         id=uuid.uuid4(),
         case_id=case.id,
         status=InvestigationStatus.PAUSED,
-        current_phase=PhaseName.WAITING_H1,
+        current_phase=PhaseName.PLANNER,
         validated_plan=sample_plan_dict(),
         started_at=now,
         updated_at=now,
@@ -916,7 +916,9 @@ def test_corrupt_token_is_ignored_when_resume_never_reaches_reporting(
 ) -> None:
     """Verify a stale corrupt token does not block a resume that stops before reporting."""
     case: Case = test_setup["case"]
-    run = _h3_run(db_session, case, PhaseName.WAITING_H3)
+    run = _h3_run(db_session, case, PhaseName.GATE_H3)
+    run.status = InvestigationStatus.RUNNING
+    db_session.commit()
     checkpointer = MemorySaver()
     graph = build_investigation_graph(checkpointer=checkpointer)
     config = {"configurable": {"thread_id": str(run.id)}}
@@ -1064,6 +1066,7 @@ def test_reject_then_approve_clears_local_report_mode(
 def test_compiled_resume_propagates_typed_generation_failure(
     db_session: Session,
     test_setup: dict[str, Any],
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Verify the compiled graph/resume path surfaces a typed drafting failure."""
     case: Case = test_setup["case"]
@@ -1093,6 +1096,18 @@ def test_compiled_resume_propagates_typed_generation_failure(
                 "pseudonymization_case_id": str(case.id),
             },
         },
+    )
+
+    class _FailingRapporteurClient:
+        role = LLMRole.RAPPORTEUR
+        timeout = 5.0
+
+        async def complete(self, messages: list[dict[str, Any]], **kwargs: Any) -> Any:
+            raise RuntimeError("Fournisseur LLM indisponible en test unitaire")
+
+    monkeypatch.setattr(
+        "iryx.orchestrator.graph.get_llm_client",
+        lambda role: _FailingRapporteurClient(),
     )
 
     service = InvestigationService(db=db_session, checkpointer=checkpointer)

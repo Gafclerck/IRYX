@@ -1,5 +1,6 @@
 """Forensic Windows Registry hive parser tool via regipy with UTC normalization."""
 
+import asyncio
 import codecs
 import contextlib
 import logging
@@ -249,7 +250,7 @@ class RegistryParserTool(BaseTool):
         params: BaseModel,
         context: ToolExecutionContext,
     ) -> ToolExecutionResult:
-        """Execute registry hive parsing logic under passive forensic boundaries."""
+        """Execute registry hive parsing in a worker thread without blocking the event loop."""
         if not isinstance(params, RegistryParserParameters):
             try:
                 params = RegistryParserParameters.model_validate(params)
@@ -257,6 +258,15 @@ class RegistryParserTool(BaseTool):
                 raise ValidationException(
                     f"Paramètres invalides pour RegistryParserTool: {e}"
                 ) from e
+
+        return await asyncio.to_thread(self._execute_sync, params, context)
+
+    def _execute_sync(
+        self,
+        params: RegistryParserParameters,
+        context: ToolExecutionContext,
+    ) -> ToolExecutionResult:
+        """Synchronous registry parsing implementation executed off the event loop."""
 
         # 1. Resolve source file path and evidence identifier
         target_path, source_id = self._resolve_source(params, context)

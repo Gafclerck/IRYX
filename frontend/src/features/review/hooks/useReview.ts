@@ -54,10 +54,55 @@ export interface UseReviewReturn {
   readonly retryConnection: () => void
 }
 
-function selectLatestRunId(runs: readonly InvestigationRunOut[]): string | null {
-  const latest =
+function selectLatestRun(runs: readonly InvestigationRunOut[]): InvestigationRunOut | null {
+  return (
     [...runs].sort((a, b) => String(b.started_at).localeCompare(String(a.started_at)))[0] ?? null
-  return latest?.id ?? null
+  )
+}
+
+function derivePersistedH2Decision(run: InvestigationRunOut | null): H2DecisionResponse | null {
+  if (!run) return null
+  const phase = String(run.current_phase)
+  if (phase === 'gate_h3' || phase === 'waiting_h3' || phase === 'reporting') {
+    return {
+      run_id: run.id,
+      case_id: run.case_id,
+      status: run.status,
+      current_phase: run.current_phase,
+      decision: 'proceed',
+      message: 'Porte H2 validée.',
+      phases: run.phases,
+    }
+  }
+  if (phase === 'gate_h2' && run.status === 'completed') {
+    return {
+      run_id: run.id,
+      case_id: run.case_id,
+      status: run.status,
+      current_phase: run.current_phase,
+      decision: 'reject',
+      message: 'Session clôturée à la porte H2.',
+      phases: run.phases,
+    }
+  }
+  return null
+}
+
+function derivePersistedH3Decision(run: InvestigationRunOut | null): H3DecisionResponse | null {
+  if (!run) return null
+  const phase = String(run.current_phase)
+  if (phase === 'reporting' && (run.status === 'running' || run.status === 'completed')) {
+    return {
+      run_id: run.id,
+      case_id: run.case_id,
+      status: run.status,
+      current_phase: run.current_phase,
+      decision: 'approve',
+      message: 'Décision H3 enregistrée.',
+      phases: run.phases,
+    }
+  }
+  return null
 }
 
 /**
@@ -92,16 +137,23 @@ export function useReview({ caseId, enabled = true }: UseReviewOptions): UseRevi
 
   const runsQuery = useQuery({
     queryKey: queryKeys.run.list(caseId),
-    queryFn: () => getInvestigationRuns(caseId),
+    queryFn: async () => {
+      const response = await getInvestigationRuns(caseId)
+      queryClient.setQueryData(queryKeys.run.latest(caseId), selectLatestRun(response.data))
+      return response
+    },
     enabled: isQueryEnabled && findingsQuery.isSuccess,
     retry: false,
     staleTime: 0,
   })
 
-  const runId = useMemo(
-    () => (runsQuery.data ? selectLatestRunId(runsQuery.data.data) : null),
+  const latestRun = useMemo(
+    () => (runsQuery.data ? selectLatestRun(runsQuery.data.data) : null),
     [runsQuery.data],
   )
+  const runId = latestRun?.id ?? null
+  const persistedH2Decision = useMemo(() => derivePersistedH2Decision(latestRun), [latestRun])
+  const persistedH3Decision = useMemo(() => derivePersistedH3Decision(latestRun), [latestRun])
 
   const findings = useMemo(() => findingsQuery.data?.items ?? [], [findingsQuery.data])
   const hasValidatedFinding = useMemo(
@@ -237,7 +289,7 @@ export function useReview({ caseId, enabled = true }: UseReviewOptions): UseRevi
     isNetworkCutoff,
     pendingFindingId,
     isSubmittingH2: h2Mutation.isPending,
-    h2Decision,
+    h2Decision: h2Decision ?? persistedH2Decision,
     h2Error: h2Mutation.error instanceof Error ? h2Mutation.error.message : null,
     anonymizedPreview: previewQuery.data ?? null,
     isPreviewLoading: previewQuery.isLoading,
@@ -248,7 +300,7 @@ export function useReview({ caseId, enabled = true }: UseReviewOptions): UseRevi
       : null,
     isPreviewForbidden: previewQuery.isError && previewApiError?.status === 403,
     isSubmittingH3: h3Mutation.isPending,
-    h3Decision,
+    h3Decision: h3Decision ?? persistedH3Decision,
     h3Error: h3Mutation.error instanceof Error ? h3Mutation.error.message : null,
     submitFindingReview,
     submitGateH2,

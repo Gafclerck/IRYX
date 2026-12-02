@@ -14,6 +14,7 @@ from iryx.cases.models import Case, CaseStatus
 from iryx.core.exceptions import (
     CannotResumeTerminatedSessionException,
     CaseNotFoundException,
+    GateActionRequiredException,
     InvalidGateStateException,
     InvalidPlanException,
     InvestigationAlreadyRunningException,
@@ -30,6 +31,7 @@ from iryx.orchestrator.dispatcher import (
 )
 from iryx.orchestrator.graph import (
     _sanitize_context,
+    _utc,
     build_investigation_graph,
     get_runtime_context,
     set_runtime_context,
@@ -141,6 +143,7 @@ class InvestigationService:
                 "h1_rejected": False,
                 "return_to_planner": False,
                 "current_phase": "planner",
+                "resume_target": "planner",
                 "status": "running",
                 "context": _sanitize_context(context),
             }
@@ -368,12 +371,16 @@ class InvestigationService:
                 message=f"Plan d'investigation invalide en base : {exc}",
             ) from exc
 
-    def pause_at_gate_h1(self, case_id: uuid.UUID, run_id: uuid.UUID) -> InvestigationRun:
-        """Pause an investigation run at Human Gate H1 awaiting analyst validation.
-
-        Sets run.status to paused and current_phase to waiting_h1, closing the previous
-        active phase and ensuring a gate_h1 phase is active.
-        """
+    def _pause_at_gate(
+        self,
+        case_id: uuid.UUID,
+        run_id: uuid.UUID,
+        *,
+        gate_phase_name: PhaseName,
+        waiting_phase_name: PhaseName,
+        log_message: str,
+    ) -> InvestigationRun:
+        """Shared transition putting an active investigation run in PAUSED state at a human gate."""
         run = self.get_investigation_run(case_id=case_id, run_id=run_id)
 
         if run.status in (InvestigationStatus.COMPLETED, InvestigationStatus.FAILED):
@@ -384,32 +391,36 @@ class InvestigationService:
 
         now = datetime.now(UTC)
         run.status = InvestigationStatus.PAUSED
-        run.current_phase = PhaseName.WAITING_H1
+        run.current_phase = waiting_phase_name
         run.updated_at = now
 
-        # Close currently active phase if not already gate_h1
-        active_phase = self.db.scalar(
-            select(Phase).where(
-                Phase.investigation_run_id == run.id,
-                Phase.status == PhaseStatus.ACTIVE,
-            )
+        active_phases = list(
+            self.db.scalars(
+                select(Phase).where(
+                    Phase.investigation_run_id == run.id,
+                    Phase.status == PhaseStatus.ACTIVE,
+                )
+            ).all()
         )
-        if active_phase is not None and active_phase.phase_name != PhaseName.GATE_H1:
-            active_phase.status = PhaseStatus.COMPLETED
-            active_phase.completed_at = now
+        has_gate_active = False
+        for active_phase in active_phases:
+            if active_phase.phase_name == gate_phase_name and not has_gate_active:
+                has_gate_active = True
+            else:
+                active_phase.status = PhaseStatus.COMPLETED
+                active_phase.completed_at = now
+                if active_phase.progress is None:
+                    active_phase.progress = 100
+                if active_phase.duration_ms is None:
+                    active_phase.duration_ms = max(
+                        0, int((now - _utc(active_phase.started_at)).total_seconds() * 1000)
+                    )
+
+        if not has_gate_active:
             gate_phase = Phase(
                 id=uuid.uuid4(),
                 investigation_run_id=run.id,
-                phase_name=PhaseName.GATE_H1,
-                status=PhaseStatus.ACTIVE,
-                started_at=now,
-            )
-            self.db.add(gate_phase)
-        elif active_phase is None:
-            gate_phase = Phase(
-                id=uuid.uuid4(),
-                investigation_run_id=run.id,
-                phase_name=PhaseName.GATE_H1,
+                phase_name=gate_phase_name,
                 status=PhaseStatus.ACTIVE,
                 started_at=now,
             )
@@ -419,7 +430,7 @@ class InvestigationService:
         self.db.refresh(run)
 
         logger.info(
-            "Investigation run paused at Human Gate H1",
+            log_message,
             extra={
                 "context": {
                     "case_id": str(case_id),
@@ -430,6 +441,16 @@ class InvestigationService:
             },
         )
         return run
+
+    def pause_at_gate_h1(self, case_id: uuid.UUID, run_id: uuid.UUID) -> InvestigationRun:
+        """Pause an investigation run at Human Gate H1 awaiting analyst validation."""
+        return self._pause_at_gate(
+            case_id,
+            run_id,
+            gate_phase_name=PhaseName.GATE_H1,
+            waiting_phase_name=PhaseName.WAITING_H1,
+            log_message="Investigation run paused at Human Gate H1",
+        )
 
     def arbitrate_gate_h1(
         self,
@@ -649,6 +670,30 @@ class InvestigationService:
 
         if decision_request.decision == H1Decision.REJECT and decision_request.return_to_planner:
             self._reset_checkpointer_for_replan(run, decision_request.feedback)
+        elif decision_request.decision in (H1Decision.APPROVE, H1Decision.MODIFY):
+            try:
+                graph = build_investigation_graph(checkpointer=self.checkpointer)
+                config = {"configurable": {"thread_id": str(run.id)}}
+                snapshot = graph.get_state(config)
+                if snapshot and snapshot.values:
+                    graph.update_state(
+                        config,
+                        {
+                            "h1_approved": True,
+                            "h1_rejected": False,
+                            "return_to_planner": False,
+                            "plan": run.validated_plan,
+                            "current_phase": "executor",
+                            "resume_target": "executor",
+                            "status": "running",
+                        },
+                    )
+            except Exception as exc:
+                logger.warning(
+                    "Could not update checkpointer state after H1 approval: %s",
+                    exc,
+                    extra={"context": {"case_id": str(case_id), "run_id": str(run.id)}},
+                )
 
         logger.info(
             "Human Gate H1 arbitration recorded",
@@ -682,67 +727,14 @@ class InvestigationService:
         )
 
     def pause_at_gate_h2(self, case_id: uuid.UUID, run_id: uuid.UUID) -> InvestigationRun:
-        """Pause an investigation run at Human Gate H2 awaiting analyst validation of findings.
-
-        Sets run.status to paused and current_phase to waiting_h2, closing the previous
-        active phase and ensuring a gate_h2 phase is active.
-        """
-        run = self.get_investigation_run(case_id=case_id, run_id=run_id)
-
-        if run.status in (InvestigationStatus.COMPLETED, InvestigationStatus.FAILED):
-            raise ValidationException(
-                message=f"Impossible de suspendre une session avec le statut '{run.status}'.",
-                code="INVALID_STATUS_TRANSITION",
-            )
-
-        now = datetime.now(UTC)
-        run.status = InvestigationStatus.PAUSED
-        run.current_phase = PhaseName.WAITING_H2
-        run.updated_at = now
-
-        # Close currently active phase if not already gate_h2
-        active_phase = self.db.scalar(
-            select(Phase).where(
-                Phase.investigation_run_id == run.id,
-                Phase.status == PhaseStatus.ACTIVE,
-            )
+        """Pause an investigation run at Human Gate H2 awaiting analyst validation of findings."""
+        return self._pause_at_gate(
+            case_id,
+            run_id,
+            gate_phase_name=PhaseName.GATE_H2,
+            waiting_phase_name=PhaseName.WAITING_H2,
+            log_message="Investigation run paused at Human Gate H2",
         )
-        if active_phase is not None and active_phase.phase_name != PhaseName.GATE_H2:
-            active_phase.status = PhaseStatus.COMPLETED
-            active_phase.completed_at = now
-            gate_phase = Phase(
-                id=uuid.uuid4(),
-                investigation_run_id=run.id,
-                phase_name=PhaseName.GATE_H2,
-                status=PhaseStatus.ACTIVE,
-                started_at=now,
-            )
-            self.db.add(gate_phase)
-        elif active_phase is None:
-            gate_phase = Phase(
-                id=uuid.uuid4(),
-                investigation_run_id=run.id,
-                phase_name=PhaseName.GATE_H2,
-                status=PhaseStatus.ACTIVE,
-                started_at=now,
-            )
-            self.db.add(gate_phase)
-
-        self.db.commit()
-        self.db.refresh(run)
-
-        logger.info(
-            "Investigation run paused at Human Gate H2",
-            extra={
-                "context": {
-                    "case_id": str(case_id),
-                    "run_id": str(run_id),
-                    "current_phase": str(run.current_phase),
-                    "status": str(run.status),
-                }
-            },
-        )
-        return run
 
     def arbitrate_gate_h2(
         self,
@@ -879,6 +871,40 @@ class InvestigationService:
         self.db.commit()
         self.db.refresh(run)
 
+        try:
+            graph = build_investigation_graph(checkpointer=self.checkpointer)
+            config = {"configurable": {"thread_id": str(run.id)}}
+            snapshot = graph.get_state(config)
+            if snapshot and snapshot.values:
+                if decision_request.decision == H2Decision.PROCEED:
+                    graph.update_state(
+                        config,
+                        {
+                            "h2_approved": True,
+                            "h2_rejected": False,
+                            "current_phase": "gate_h3",
+                            "resume_target": "gate_h3",
+                            "status": "running",
+                        },
+                    )
+                elif decision_request.decision == H2Decision.REJECT:
+                    graph.update_state(
+                        config,
+                        {
+                            "h2_approved": False,
+                            "h2_rejected": True,
+                            "current_phase": "gate_h2",
+                            "resume_target": None,
+                            "status": "completed",
+                        },
+                    )
+        except Exception as exc:
+            logger.warning(
+                "Could not update checkpointer state after H2 arbitration: %s",
+                exc,
+                extra={"context": {"case_id": str(case_id), "run_id": str(run.id)}},
+            )
+
         logger.info(
             "Human Gate H2 arbitration recorded",
             extra={
@@ -909,67 +935,14 @@ class InvestigationService:
         )
 
     def pause_at_gate_h3(self, case_id: uuid.UUID, run_id: uuid.UUID) -> InvestigationRun:
-        """Pause an investigation run at Human Gate H3 awaiting analyst authorization.
-
-        Sets run.status to paused and current_phase to waiting_h3, closing the previous
-        active phase and ensuring a gate_h3 phase is active.
-        """
-        run = self.get_investigation_run(case_id=case_id, run_id=run_id)
-
-        if run.status in (InvestigationStatus.COMPLETED, InvestigationStatus.FAILED):
-            raise ValidationException(
-                message=f"Impossible de suspendre une session avec le statut '{run.status}'.",
-                code="INVALID_STATUS_TRANSITION",
-            )
-
-        now = datetime.now(UTC)
-        run.status = InvestigationStatus.PAUSED
-        run.current_phase = PhaseName.WAITING_H3
-        run.updated_at = now
-
-        # Close currently active phase if not already gate_h3
-        active_phase = self.db.scalar(
-            select(Phase).where(
-                Phase.investigation_run_id == run.id,
-                Phase.status == PhaseStatus.ACTIVE,
-            )
+        """Pause an investigation run at Human Gate H3 awaiting analyst authorization."""
+        return self._pause_at_gate(
+            case_id,
+            run_id,
+            gate_phase_name=PhaseName.GATE_H3,
+            waiting_phase_name=PhaseName.WAITING_H3,
+            log_message="Investigation run paused at Human Gate H3",
         )
-        if active_phase is not None and active_phase.phase_name != PhaseName.GATE_H3:
-            active_phase.status = PhaseStatus.COMPLETED
-            active_phase.completed_at = now
-            gate_phase = Phase(
-                id=uuid.uuid4(),
-                investigation_run_id=run.id,
-                phase_name=PhaseName.GATE_H3,
-                status=PhaseStatus.ACTIVE,
-                started_at=now,
-            )
-            self.db.add(gate_phase)
-        elif active_phase is None:
-            gate_phase = Phase(
-                id=uuid.uuid4(),
-                investigation_run_id=run.id,
-                phase_name=PhaseName.GATE_H3,
-                status=PhaseStatus.ACTIVE,
-                started_at=now,
-            )
-            self.db.add(gate_phase)
-
-        self.db.commit()
-        self.db.refresh(run)
-
-        logger.info(
-            "Investigation run paused at Human Gate H3",
-            extra={
-                "context": {
-                    "case_id": str(case_id),
-                    "run_id": str(run_id),
-                    "current_phase": str(run.current_phase),
-                    "status": str(run.status),
-                }
-            },
-        )
-        return run
 
     def arbitrate_gate_h3(
         self,
@@ -1029,6 +1002,14 @@ class InvestigationService:
             context["local_report_mode"] = True
 
         pseudonymizer = self._restore_report_pseudonymizer(case_id, context)
+        if approved and context.get("pseudonymization_token") is None:
+            from iryx.reporting.pseudonymizer import DeterministicPseudonymizer
+
+            pseudonymizer = pseudonymizer or DeterministicPseudonymizer()
+            pseudonymizer.get_store(case_id)
+            context["pseudonymization_token"] = pseudonymizer.export_token(case_id)
+            context["pseudonymization_case_id"] = str(case_id)
+
         self._inject_runtime(
             db=self.db,
             user_id=user_id,
@@ -1039,6 +1020,7 @@ class InvestigationService:
             "h3_approved": approved,
             "h3_rejected": not approved,
             "current_phase": "gate_h3" if approved else "reporting",
+            "resume_target": "reporting",
             "status": "running",
             "context": _sanitize_context(context),
         }
@@ -1464,6 +1446,49 @@ class InvestigationService:
         )
         return run
 
+    @staticmethod
+    def _resolve_resume_target(
+        phase_str: str,
+        *,
+        h1_decided: bool = False,
+        h2_decided: bool = False,
+        h3_decided: bool = False,
+    ) -> str:
+        """Map a DB or snapshot phase name to the exact LangGraph entry node."""
+        normalized = phase_str.strip().lower()
+        mapping = {
+            "triage": "triage",
+            "planner": "planner",
+            "planning": "planner",
+            "gate_h1": "gate_h1",
+            "waiting_h1": "executor" if h1_decided else "gate_h1",
+            "executor": "executor",
+            "execution": "executor",
+            "analyst": "analyst",
+            "analysis": "analyst",
+            "verifier": "verifier",
+            "verification": "verifier",
+            "gate_h2": "gate_h2",
+            "waiting_h2": "gate_h3" if h2_decided else "gate_h2",
+            "gate_h3": "reporting" if h3_decided else "gate_h3",
+            "waiting_h3": "reporting" if h3_decided else "gate_h3",
+            "pseudonymization": "gate_h3",
+            "reporting": "reporting" if h3_decided else "gate_h3",
+        }
+        return mapping.get(normalized, "triage")
+
+    @staticmethod
+    def _are_equivalent_phases(active_name: str, target_name: str) -> bool:
+        """Treat gate_hX active rows and waiting_hX run phases as the same gate stage."""
+        if active_name == target_name:
+            return True
+        gate_pairs = {
+            ("gate_h1", "waiting_h1"),
+            ("gate_h2", "waiting_h2"),
+            ("gate_h3", "waiting_h3"),
+        }
+        return (active_name, target_name) in gate_pairs
+
     def resume_investigation(
         self,
         case_id: uuid.UUID,
@@ -1472,10 +1497,9 @@ class InvestigationService:
     ) -> InvestigationRun:
         """Resume an interrupted or paused investigation session from its checkpoint.
 
-        Acquires a row-level lock on InvestigationRun to prevent race conditions.
-        Rejects resumption of sessions with terminal status ('completed' or 'failed')
-        with CannotResumeTerminatedSessionException (HTTP 400).
-        Restores state from checkpointer and continues LangGraph state graph execution.
+        Acquires short row-level locks on InvestigationRun during state validation and
+        reconciliation (without holding DB row locks across slow LLM/tool calls).
+        Rejects terminal sessions (HTTP 400) and undecided waiting human gates (HTTP 409).
         """
         run = self.db.scalar(
             select(InvestigationRun)
@@ -1509,14 +1533,61 @@ class InvestigationService:
 
         # Retrieve state snapshot from checkpointer
         state_snapshot = graph.get_state(config)
+        snapshot_values = dict(state_snapshot.values or {}) if state_snapshot else {}
+        snapshot_context = dict(snapshot_values.get("context") or {})
+
+        h1_decided = bool(
+            snapshot_values.get("h1_approved") or snapshot_values.get("h1_rejected")
+        )
+        h2_decided = bool(
+            snapshot_values.get("h2_approved") or snapshot_values.get("h2_rejected")
+        )
+        h3_decided = bool(
+            snapshot_values.get("h3_approved") is True
+            or verdict_flag(snapshot_values.get("h3_rejected"))
+            or verdict_flag(snapshot_context.get("local_report_mode"))
+        )
+
+        # Guard: refuse /resume while waiting for an explicit human decision at a gate (HTTP 409)
+        phase_str = str(run.current_phase)
+        if run.status == InvestigationStatus.PAUSED:
+            if phase_str in (PhaseName.WAITING_H1, "waiting_h1") and not h1_decided:
+                raise GateActionRequiredException(
+                    message=(
+                        "Validation humaine requise à la porte H1 avant de poursuivre "
+                        "(utilisez l'étape Plan H1)."
+                    )
+                )
+            if phase_str in (PhaseName.WAITING_H2, "waiting_h2") and not h2_decided:
+                raise GateActionRequiredException(
+                    message=(
+                        "Validation des constats requise à la porte H2 avant de poursuivre "
+                        "(utilisez l'étape Revue H2/H3)."
+                    )
+                )
+            if phase_str in (PhaseName.WAITING_H3, "waiting_h3") and not h3_decided:
+                raise GateActionRequiredException(
+                    message=(
+                        "Décision de confidentialité requise à la porte H3 avant la génération "
+                        "du rapport (utilisez l'étape Revue H2/H3)."
+                    )
+                )
+
+        run_case_id = run.case_id
+        run_id_val = run.id
+        run_status = run.status
+        run_validated_plan = run.validated_plan
+        run_iteration_count = run.iteration_count
+        run_error_count = run.error_count
+
+        # Release short row-level lock before slow LangGraph / LLM / tool execution
+        self.db.commit()
 
         # Inject transient runtime context into graph
         from iryx.gateway.registry import get_tool_registry
         from iryx.gateway.runner import ToolRunner
 
-        snapshot_values = dict(state_snapshot.values or {}) if state_snapshot else {}
-        snapshot_context = dict(snapshot_values.get("context") or {})
-        target_phase = str(snapshot_values.get("current_phase") or run.current_phase)
+        target_phase = str(snapshot_values.get("current_phase") or phase_str)
         reaches_reporting = target_phase in (PhaseName.REPORTING, "reporting") or (
             target_phase in ("gate_h3", PhaseName.GATE_H3, "waiting_h3", PhaseName.WAITING_H3)
             and snapshot_values.get("h3_approved") is True
@@ -1542,84 +1613,127 @@ class InvestigationService:
             pseudonymizer=pseudonymizer,
         )
 
+        resume_target = self._resolve_resume_target(
+            phase_str,
+            h1_decided=h1_decided,
+            h2_decided=h2_decided,
+            h3_decided=h3_decided,
+        )
+
         try:
             if state_snapshot and state_snapshot.values:
-                state_update: dict[str, Any] = {}
+                state_update: dict[str, Any] = {
+                    "resume_target": resume_target,
+                }
 
-                if run.current_phase in (PhaseName.PLANNER, "planner"):
+                if phase_str in (PhaseName.PLANNER, PhaseName.PLANNING, "planner", "planning"):
                     state_update["plan"] = None
                     state_update["h1_approved"] = False
                     state_update["h1_rejected"] = False
                     state_update["return_to_planner"] = False
                     state_update["current_phase"] = "planner"
                     state_update["status"] = "running"
-                elif run.current_phase in (PhaseName.EXECUTOR, PhaseName.EXECUTION):
+                elif phase_str in (PhaseName.EXECUTOR, PhaseName.EXECUTION):
                     state_update["h1_approved"] = True
                     state_update["current_phase"] = "executor"
                     state_update["status"] = "running"
-                    if run.validated_plan is not None:
-                        state_update["plan"] = run.validated_plan
-                elif run.current_phase in (
+                    if run_validated_plan is not None:
+                        state_update["plan"] = run_validated_plan
+                elif phase_str in (PhaseName.ANALYST, PhaseName.ANALYSIS):
+                    state_update["h1_approved"] = True
+                    state_update["current_phase"] = "analyst"
+                    state_update["status"] = "running"
+                elif phase_str in (PhaseName.VERIFIER, PhaseName.VERIFICATION):
+                    state_update["h1_approved"] = True
+                    state_update["current_phase"] = "verifier"
+                    state_update["status"] = "running"
+                elif phase_str in (
+                    PhaseName.GATE_H2,
+                    PhaseName.WAITING_H2,
+                    "gate_h2",
+                    "waiting_h2",
+                ):
+                    state_update["h1_approved"] = True
+                    state_update["h2_approved"] = h2_decided or True
+                    state_update["current_phase"] = "gate_h3"
+                    state_update["resume_target"] = "gate_h3"
+                    state_update["status"] = "running"
+                elif phase_str in (
                     PhaseName.GATE_H3,
                     PhaseName.WAITING_H3,
+                    PhaseName.PSEUDONYMIZATION,
                     "gate_h3",
                     "waiting_h3",
+                    "pseudonymization",
                 ):
                     state_update["h1_approved"] = True
                     state_update["h2_approved"] = True
-                    state_update["current_phase"] = "gate_h3"
+                    state_update["current_phase"] = "reporting" if h3_decided else "gate_h3"
                     state_update["status"] = "running"
-                    if run.validated_plan is not None:
-                        state_update["plan"] = run.validated_plan
-                elif run.current_phase in (PhaseName.REPORTING, "reporting"):
-                    snapshot_values = state_snapshot.values or {}
-                    snapshot_context = snapshot_values.get("context") or {}
-                    h3_decided = (
-                        snapshot_values.get("h3_approved") is True
-                        or verdict_flag(snapshot_values.get("h3_rejected"))
-                        or verdict_flag(snapshot_context.get("local_report_mode"))
-                    )
+                    if run_validated_plan is not None:
+                        state_update["plan"] = run_validated_plan
+                elif phase_str in (PhaseName.REPORTING, "reporting"):
                     state_update["h1_approved"] = True
                     state_update["h2_approved"] = True
                     # Sans verdict H3 enregistré, on repasse par la porte au lieu
                     # de réapprouver implicitement un envoi vers un LLM externe.
                     state_update["current_phase"] = "reporting" if h3_decided else "gate_h3"
+                    state_update["resume_target"] = "reporting" if h3_decided else "gate_h3"
                     state_update["status"] = "running"
-                    if run.validated_plan is not None:
-                        state_update["plan"] = run.validated_plan
+                    if run_validated_plan is not None:
+                        state_update["plan"] = run_validated_plan
 
                 result = graph.invoke(state_update, config=config)
             else:
                 run_status_str = (
-                    "running" if run.status == InvestigationStatus.RUNNING else str(run.status)
+                    "running" if run_status == InvestigationStatus.RUNNING else str(run_status)
                 )
                 initial_state: dict[str, Any] = {
-                    "case_id": str(run.case_id),
-                    "run_id": str(run.id),
+                    "case_id": str(run_case_id),
+                    "run_id": str(run_id_val),
                     "status": run_status_str,
-                    "current_phase": str(run.current_phase),
-                    "iteration_count": run.iteration_count,
-                    "error_count": run.error_count,
-                    "plan": run.validated_plan,
+                    "current_phase": phase_str,
+                    "resume_target": resume_target,
+                    "iteration_count": run_iteration_count,
+                    "error_count": run_error_count,
+                    "plan": run_validated_plan,
                 }
-                if run.current_phase in (PhaseName.PLANNER, "planner"):
+                if phase_str in (PhaseName.PLANNER, PhaseName.PLANNING, "planner", "planning"):
                     initial_state["plan"] = None
                     initial_state["h1_approved"] = False
                     initial_state["h1_rejected"] = False
                     initial_state["return_to_planner"] = False
-                elif run.current_phase in (PhaseName.EXECUTOR, PhaseName.EXECUTION):
+                elif phase_str in (
+                    PhaseName.EXECUTOR,
+                    PhaseName.EXECUTION,
+                    PhaseName.ANALYST,
+                    PhaseName.ANALYSIS,
+                    PhaseName.VERIFIER,
+                    PhaseName.VERIFICATION,
+                ):
                     initial_state["h1_approved"] = True
-                elif run.current_phase in (
+                elif phase_str in (
+                    PhaseName.GATE_H2,
+                    PhaseName.WAITING_H2,
+                    "gate_h2",
+                    "waiting_h2",
+                ):
+                    initial_state["h1_approved"] = True
+                    initial_state["h2_approved"] = True
+                    initial_state["resume_target"] = "gate_h3"
+                elif phase_str in (
                     PhaseName.GATE_H3,
                     PhaseName.WAITING_H3,
+                    PhaseName.PSEUDONYMIZATION,
                     "gate_h3",
                     "waiting_h3",
+                    "pseudonymization",
                     PhaseName.REPORTING,
                     "reporting",
                 ):
                     initial_state["h1_approved"] = True
                     initial_state["h2_approved"] = True
-                    initial_state["plan"] = run.validated_plan
+                    initial_state["plan"] = run_validated_plan
                     # Aucun verdict H3 dans le checkpointer : le graphe doit
                     # s'arrêter à la porte et attendre l'arbitrage humain.
 
@@ -1628,8 +1742,19 @@ class InvestigationService:
             set_runtime_context({})
 
         now = datetime.now(UTC)
-        new_phase_str = result.get("current_phase", run.current_phase)
-        new_status_str = result.get("status", "running")
+        new_phase_str = str(result.get("current_phase", phase_str))
+        new_status_str = str(result.get("status", "running"))
+
+        run = self.db.scalar(
+            select(InvestigationRun)
+            .where(
+                InvestigationRun.id == run_id,
+                InvestigationRun.case_id == case_id,
+            )
+            .with_for_update()
+        )
+        if run is None:
+            raise InvestigationNotFoundException()
 
         run.current_phase = new_phase_str
         if new_status_str in ("running", "paused", "completed", "failed", "pending"):
@@ -1640,7 +1765,7 @@ class InvestigationService:
         if result.get("plan") is not None and run.validated_plan is None:
             run.validated_plan = result["plan"]
 
-        # Synchronize Phase history in DB
+        # Synchronize Phase history cleanly without duplicating gate_hX / waiting_hX rows
         active_phase = self.db.scalar(
             select(Phase)
             .where(
@@ -1649,9 +1774,38 @@ class InvestigationService:
             )
             .order_by(Phase.started_at.desc())
         )
-        if active_phase is not None and active_phase.phase_name != new_phase_str:
+        if run.status == InvestigationStatus.COMPLETED:
+            if active_phase is not None:
+                active_phase.status = PhaseStatus.COMPLETED
+                active_phase.completed_at = now
+                if active_phase.progress is None:
+                    active_phase.progress = 100
+                if active_phase.duration_ms is None:
+                    active_phase.duration_ms = max(
+                        0, int((now - _utc(active_phase.started_at)).total_seconds() * 1000)
+                    )
+        elif run.status == InvestigationStatus.FAILED:
+            if active_phase is not None:
+                active_phase.status = PhaseStatus.FAILED
+                active_phase.completed_at = now
+                errs = result.get("errors") or []
+                if errs and not active_phase.error_message:
+                    active_phase.error_message = "; ".join(str(e) for e in errs)[:2000]
+                if active_phase.duration_ms is None:
+                    active_phase.duration_ms = max(
+                        0, int((now - _utc(active_phase.started_at)).total_seconds() * 1000)
+                    )
+        elif active_phase is not None and not self._are_equivalent_phases(
+            active_phase.phase_name, new_phase_str
+        ):
             active_phase.status = PhaseStatus.COMPLETED
             active_phase.completed_at = now
+            if active_phase.progress is None:
+                active_phase.progress = 100
+            if active_phase.duration_ms is None:
+                active_phase.duration_ms = max(
+                    0, int((now - _utc(active_phase.started_at)).total_seconds() * 1000)
+                )
             next_phase = Phase(
                 id=uuid.uuid4(),
                 investigation_run_id=run.id,
