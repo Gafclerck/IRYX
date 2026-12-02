@@ -143,8 +143,8 @@ def test_build_contexts_point_to_repository_root() -> None:
         build = compose["services"][name]["build"]
         assert build["context"] == ".."
         assert build["dockerfile"] in {
-            "docker/Dockerfile.api",
-            "docker/Dockerfile.worker",
+            "backend/docker/Dockerfile.api",
+            "backend/docker/Dockerfile.worker",
         }
 
 

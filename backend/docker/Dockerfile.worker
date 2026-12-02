@@ -11,9 +11,12 @@ COPY --from=ghcr.io/astral-sh/uv:0.12.8 /uv /uvx /bin/
 
 WORKDIR /app
 COPY pyproject.toml uv.lock ./
-COPY backend ./backend
+COPY backend/pyproject.toml backend/README.md ./backend/
 
-RUN uv sync --frozen --no-dev
+RUN uv sync --frozen --no-dev --no-install-project
+
+COPY backend/src ./backend/src
+RUN uv sync --frozen --no-dev --no-editable
 
 # Étape dédiée aux symboles ISF : l'archive est fournie localement par
 # l'opérateur, vérifiée par SHA-256, puis extraite. Aucun téléchargement réseau.
@@ -64,7 +67,9 @@ RUN groupadd --gid 10001 iryx \
 
 COPY --from=builder --chown=iryx:iryx /opt/venv /opt/venv
 COPY --from=symbols --chown=iryx:iryx /opt/volatility3/symbols /opt/volatility3/symbols
-COPY --chown=iryx:iryx backend /app/backend
+COPY --chown=iryx:iryx backend/pyproject.toml /app/backend/pyproject.toml
+COPY --chown=iryx:iryx backend/src /app/backend/src
+COPY --chown=iryx:iryx backend/docker/check_airgap.py /app/backend/docker/check_airgap.py
 
 WORKDIR /app/backend
 USER iryx:iryx

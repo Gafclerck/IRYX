@@ -18,6 +18,11 @@
 /backend/evidence/
 /backend/data/
 
+# Client frontend, scripts de déploiement et suite de tests (non requis dans les images backend)
+/frontend/
+/deploy/
+/backend/tests/
+
 # Artefacts de planification, documentation et dépôts de référence.
 /.github/
 /_bmad-output/

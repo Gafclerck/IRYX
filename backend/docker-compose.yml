@@ -28,7 +28,7 @@ services:
   iryx-api:
     build:
       context: ..
-      dockerfile: docker/Dockerfile.api
+      dockerfile: backend/docker/Dockerfile.api
     env_file: .env
     environment:
       DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:?POSTGRES_USER est requis dans backend/.env}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD est requis dans backend/.env}@postgres:5432/${POSTGRES_DB:?POSTGRES_DB est requis dans backend/.env}
@@ -61,7 +61,7 @@ services:
   iryx-worker:
     build:
       context: ..
-      dockerfile: docker/Dockerfile.worker
+      dockerfile: backend/docker/Dockerfile.worker
     image: iryx-worker:local
     env_file: .env
     environment:
@@ -96,7 +96,7 @@ services:
   iryx-analysis:
     build:
       context: ..
-      dockerfile: docker/Dockerfile.worker
+      dockerfile: backend/docker/Dockerfile.worker
     image: iryx-worker:local
     profiles: ["analysis"]
     network_mode: none
