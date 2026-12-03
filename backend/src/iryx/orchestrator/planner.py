@@ -37,8 +37,11 @@ PLANNER_SYSTEM_INSTRUCTIONS: str = (
     "2. Chaque etape doit cibler une preuve scellee valide identifiee par son UUID.\n"
     "3. Chaque outil specifie (tool_name) doit obligatoirement appartenir a la liste "
     "des outils autorises.\n"
-    "4. Ne proposez aucun outil non repertorie (pas de scripts bash, pas de commandes shell).\n"
-    "5. Votre reponse doit etre EXCLUSIVEMENT un objet JSON valide conforme au schema "
+    "4. N'appliquez 'analyze_memory' (Volatility 3) qu'aux images memoire noyau ou RAM completes "
+    "(type 'application/x-ms-crashdump' ou capture RAM brute), jamais a un minidump applicatif "
+    "partiel ('application/x-ms-minidump' / signature MDMP).\n"
+    "5. Ne proposez aucun outil non repertorie (pas de scripts bash, pas de commandes shell).\n"
+    "6. Votre reponse doit etre EXCLUSIVEMENT un objet JSON valide conforme au schema "
     "InvestigationPlan suivant :\n"
     "{\n"
     '  "summary": "Synthese concise de la strategie d\'investigation",\n'
@@ -97,8 +100,9 @@ class PlannerAgent:
         db: Session | None = None,
         llm_factory: LLMClientFactory | None = None,
     ) -> None:
-        factory = llm_factory or get_llm_client
-        self.llm_client: LLMClientPort = llm_client or factory(LLMRole.PLANNER)
+        self._factory: LLMClientFactory = llm_factory or get_llm_client
+        self._owns_llm_client: bool = llm_client is None
+        self.llm_client: LLMClientPort = llm_client or self._factory(LLMRole.PLANNER)
         self.tool_registry = tool_registry or get_tool_registry()
         self.db = db
 
@@ -495,13 +499,29 @@ class PlannerAgent:
         db: Session | None = None,
     ) -> PlannerResult:
         """Synchronously execute plan generation, safely handling active event loops."""
-        coro = self.plan(
-            evidences=evidences,
-            case_id=case_id,
-            run_id=run_id,
-            incident_description=incident_description,
-            db=db,
-        )
+        import contextlib
+
+        async def _runner() -> PlannerResult:
+            if self._owns_llm_client and getattr(self, "_sync_client_closed", False):
+                self.llm_client = self._factory(LLMRole.PLANNER)
+                self._sync_client_closed = False
+            try:
+                return await self.plan(
+                    evidences=evidences,
+                    case_id=case_id,
+                    run_id=run_id,
+                    incident_description=incident_description,
+                    db=db,
+                )
+            finally:
+                if self._owns_llm_client:
+                    close_fn = getattr(self.llm_client, "close", None)
+                    if callable(close_fn):
+                        with contextlib.suppress(Exception):
+                            await close_fn()
+                        self._sync_client_closed = True
+
+        coro = _runner()
         try:
             asyncio.get_running_loop()
             with concurrent.futures.ThreadPoolExecutor(max_workers=1) as executor:

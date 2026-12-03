@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import binascii
 import struct
+import uuid
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from functools import lru_cache
@@ -22,7 +23,25 @@ EVTX_NAMESPACE = "http://schemas.microsoft.com/win/2004/08/events/event"
 
 SECURITY_EVTX_NAME = "Security.evtx"
 POWERSHELL_PREFETCH_NAME = "POWERSHELL.EXE-DEMO1234.pf"
+EDR_LOG_NAME = "edr_network_events.log"
 MEMORY_DUMP_NAME = "MEMORY.DMP"
+MEMORY_KERNEL_NAME = "MEMORY_KERNEL.dmp"
+
+CASE_1_TITLE = "Attaque Ransomware Serveur AD"
+CASE_1_DESCRIPTION = (
+    "Dossier 1 (sans Volatility) : chiffrement ransomware d'un serveur Active Directory, "
+    "exécution PowerShell suspecte et journaux réseau/EDR Windows."
+)
+CASE_2_TITLE = "Test 2 — Minidump Applicatif Partiel (MDMP)"
+CASE_2_DESCRIPTION = (
+    "Dossier 2 (avec minidump partiel MDMP incompatible Volatility 3) : permet d'observer "
+    "le comportement des modèles LLM et les garde-fous face à un extrait mémoire sans noyau."
+)
+CASE_3_TITLE = "Test 3 — Image Mémoire Noyau (Volatility 3)"
+CASE_3_DESCRIPTION = (
+    "Dossier 3 (avec dump mémoire noyau PAGEDU64 compatible Volatility 3) : permet de "
+    "valider l'extraction réelle des processus et lignes de commande via analyze_memory."
+)
 
 # 2026-11-24 02:14:22 UTC, the synthetic PowerShell execution timestamp.
 _PREFETCH_LAST_RUN = datetime(2026, 11, 24, 2, 14, 22, tzinfo=UTC)
@@ -36,6 +55,15 @@ class DemoEvidence:
     original_name: str
     description: str
     content: bytes
+
+
+@dataclass(frozen=True, slots=True)
+class DemoCaseSpec:
+    """One demonstration investigation case and its deterministic evidences."""
+
+    title: str
+    description: str
+    evidences: tuple[DemoEvidence, ...]
 
 
 def _filetime(timestamp: datetime) -> int:
@@ -509,8 +537,245 @@ def generate_memory_dump_extract() -> bytes:
     return bytes(header) + bytes(directory) + bytes(system_info) + bytes(memory_list) + page + page
 
 
+@lru_cache(maxsize=1)
+def generate_edr_network_log() -> bytes:
+    """Generate a deterministic RFC 5424 syslog / key-value EDR log for ``parse_text_logs``."""
+    lines = (
+        "<134>1 2026-11-24T02:13:07Z DC01.banque-atlantique.local iryx-edr 1420 - - "
+        'action="rdp_logon" user="Administrateur" src_ip="10.42.17.88" '
+        'logon_type="10" status="success"',
+        "<132>1 2026-11-24T02:14:22Z DC01.banque-atlantique.local iryx-edr 6699 - - "
+        'action="process_start" user="Administrateur" process="powershell.exe" '
+        'cmdline="powershell.exe -NoP -EncodedCommand SQBFAFgA" parent="explorer.exe"',
+        "<131>1 2026-11-24T02:14:24Z DC01.banque-atlantique.local iryx-edr 6699 - - "
+        'action="outbound_tls" process="powershell.exe" dst_ip="185.220.101.42" '
+        'dst_port="443" bytes_out="48120"',
+        "<132>1 2026-11-24T02:16:03Z DC01.banque-atlantique.local iryx-edr 4412 - - "
+        'action="smb_lateral" user="svc_backup" src_ip="10.42.17.88" '
+        'target_host="FS-BACKUP01" share="ADMIN$"',
+        "<130>1 2026-11-24T02:17:19Z DC01.banque-atlantique.local iryx-edr 6699 - - "
+        'action="mass_rename" user="svc_backup" path="D:\\Shares\\Finance" '
+        'extension=".locked" files_affected="1428"',
+    )
+    return ("\n".join(lines) + "\n").encode("utf-8")
+
+
+@lru_cache(maxsize=1)
+def generate_kernel_memory_dump() -> bytes:
+    """Generate a deterministic 64-bit Windows crash dump (``PAGEDU64``) for Volatility 3.
+
+    Calibrated against ISF ``ntkrnlmp.pdb/0292FE5A651143BFA48A2B8936D760B4-1`` (Windows 10
+    x64 build 10586) bundled in ``backend/docker/symbols/windows.zip``. Supports offline
+    execution of ``windows.info``, ``windows.pslist``, ``windows.pstree``, ``windows.cmdline``,
+    ``windows.netscan``, and ``windows.malfind``.
+    """
+    guid_hex = "0292FE5A651143BFA48A2B8936D760B4"
+    pdb_age = 1
+    pdb_name = b"ntkrnlmp.pdb\x00"
+    page_size = 0x1000
+    kva_base = 0xFFFFF80000000000
+    mz_pa = 0x9000
+    kvo = kva_base + mz_pa
+    pml4_pa = 0x1A0000
+
+    # Physical runs within _PHYSICAL_MEMORY_DESCRIPTOR64 (max 43 runs in header).
+    runs = (
+        (0x000, 0x22),  # Page tables, kernel PE/RSDS, _EPROCESS, user PEB/cmdline, KUSER, strings
+        (0x1A0, 0x01),  # PML4 (inside WindowsIntelStacker 0x150000..0x2A0000 scan window)
+        (0x256, 0x02),  # NtBuildNumber (KVO + 2414848)
+        (0x2CD, 0x02),  # KdDebuggerDataBlock (KVO + 2902624) & KdVersionBlock (KVO + 2903488)
+        (0x2E2, 0x07),  # PsActiveProcessHead (KVO + 2986336) & PsLoadedModuleList (KVO + 3009648)
+        (0x388, 0x02),  # KeNumberProcessors (KVO + 3666444)
+    )
+    pages: dict[int, bytearray] = {
+        (base_pg + idx) * page_size: bytearray(page_size)
+        for base_pg, count in runs
+        for idx in range(count)
+    }
+
+    def write_pa(pa: int, data: bytes) -> None:
+        pg_base = pa & ~0xFFF
+        offset = pa & 0xFFF
+        if pg_base not in pages or offset + len(data) > page_size:
+            raise ValueError(f"Adresse physique non mappée ou hors page : {hex(pa)}")
+        pages[pg_base][offset : offset + len(data)] = data
+
+    def pte(pa: int) -> int:
+        return (pa & 0x000FFFFFFFFFF000) | 0x63  # Present | Read/Write | Accessed | Dirty
+
+    pdpt_k_pa, pd_k_pa, pt_k0_pa, pt_k1_pa = 0x2000, 0x3000, 0x4000, 0x5000
+    pdpt_u_pa, pd_u_pa, pt_u0_pa = 0x6000, 0x7000, 0x8000
+    pdpt_ku_pa, pd_ku_pa, pt_ku_pa, kuser_pa = 0x18000, 0x19000, 0x1A000, 0x1B000
+
+    # PML4 entries: user [0], self-ref [0x1ED], KUSER_SHARED_DATA [495], kernel [496]
+    write_pa(pml4_pa + 0 * 8, struct.pack("<Q", pte(pdpt_u_pa)))
+    write_pa(pml4_pa + 0x1ED * 8, struct.pack("<Q", pte(pml4_pa)))
+    write_pa(pml4_pa + 495 * 8, struct.pack("<Q", pte(pdpt_ku_pa)))
+    write_pa(pml4_pa + 496 * 8, struct.pack("<Q", pte(pdpt_k_pa)))
+
+    # Kernel virtual space 0xFFFFF800_00000000..0xFFFFF800_003FFFFF
+    write_pa(pdpt_k_pa + 0 * 8, struct.pack("<Q", pte(pd_k_pa)))
+    write_pa(pd_k_pa + 0 * 8, struct.pack("<Q", pte(pt_k0_pa)))
+    write_pa(pd_k_pa + 1 * 8, struct.pack("<Q", pte(pt_k1_pa)))
+    for pg_pa in pages:
+        pg_idx = pg_pa // page_size
+        if pg_idx < 512:
+            write_pa(pt_k0_pa + pg_idx * 8, struct.pack("<Q", pte(pg_pa)))
+        elif pg_idx < 1024:
+            write_pa(pt_k1_pa + (pg_idx - 512) * 8, struct.pack("<Q", pte(pg_pa)))
+
+    # User virtual space 0x00000000_00010000..0x00000000_00015FFF (PEB + CommandLine)
+    write_pa(pdpt_u_pa + 0 * 8, struct.pack("<Q", pte(pd_u_pa)))
+    write_pa(pd_u_pa + 0 * 8, struct.pack("<Q", pte(pt_u0_pa)))
+    for pg_idx in range(0x10, 0x16):
+        write_pa(pt_u0_pa + pg_idx * 8, struct.pack("<Q", pte(pg_idx * page_size)))
+
+    # KUSER_SHARED_DATA at 0xFFFFF780_00000000 (PML4[495], PDPT[0], PD[0], PT[0])
+    write_pa(pdpt_ku_pa + 0 * 8, struct.pack("<Q", pte(pd_ku_pa)))
+    write_pa(pd_ku_pa + 0 * 8, struct.pack("<Q", pte(pt_ku_pa)))
+    write_pa(pt_ku_pa + 0 * 8, struct.pack("<Q", pte(kuser_pa)))
+
+    sys_ft = _filetime(_PREFETCH_LAST_RUN)
+    write_pa(
+        kuser_pa + 20,
+        struct.pack("<Iii", sys_ft & 0xFFFFFFFF, sys_ft >> 32, sys_ft >> 32),
+    )
+    write_pa(kuser_pa + 48, _utf16("C:\\Windows") + b"\x00\x00")
+    write_pa(kuser_pa + 608, struct.pack("<I", 10586))  # NtBuildNumber
+    write_pa(kuser_pa + 612, struct.pack("<I", 3))  # NtProductType (Server)
+    write_pa(kuser_pa + 620, struct.pack("<I", 10))  # NtMajorVersion
+    write_pa(kuser_pa + 624, struct.pack("<I", 0))  # NtMinorVersion
+
+    # Minimal kernel PE64 header + RSDS PDB signature
+    write_pa(mz_pa, b"MZ")
+    write_pa(mz_pa + 0x3C, struct.pack("<I", 0x80))
+    write_pa(mz_pa + 0x80, b"PE\x00\x00")
+    write_pa(
+        mz_pa + 0x84,
+        struct.pack("<HHIIIHH", 0x8664, 1, int(_PREFETCH_LAST_RUN.timestamp()), 0, 0, 0xF0, 0x2022),
+    )
+    write_pa(mz_pa + 0x98, struct.pack("<H", 0x20B))
+    write_pa(mz_pa + 0x98 + 0x28, struct.pack("<HH", 10, 0))
+    write_pa(mz_pa + 0x98 + 0x38, struct.pack("<I", 0x400000))
+    write_pa(
+        mz_pa + 0x300,
+        b"RSDS" + uuid.UUID(guid_hex).bytes_le + struct.pack("<I", pdb_age) + pdb_name,
+    )
+
+    # Kernel globals matching ntkrnlmp.pdb/0292FE5A651143BFA48A2B8936D760B4-1
+    write_pa(mz_pa + 2414848, struct.pack("<I", 0xF0000000 | 10586))  # NtBuildNumber
+    write_pa(mz_pa + 3666444, struct.pack("<I", 4))  # KeNumberProcessors
+
+    ps_lml_va = kvo + 3009648
+    write_pa(mz_pa + 3009648, struct.pack("<QQ", ps_lml_va, ps_lml_va))
+
+    ps_aph_va = kvo + 2986336
+    ps_aph_pa = mz_pa + 2986336
+
+    build_lab_pa = 0x1C000
+    csd_ver_pa = 0x1C100
+    write_pa(build_lab_pa, b"10586.63.amd64fre.th2_release.160104-1513\x00")
+    write_pa(csd_ver_pa, struct.pack("<I", 0))
+
+    kdbg_pa = mz_pa + 2902624
+    kdbg_va = kvo + 2902624
+    write_pa(kdbg_pa + 0x10, b"KDBG")
+    write_pa(kdbg_pa + 0x14, struct.pack("<I", 0x380))
+    write_pa(kdbg_pa + 24, struct.pack("<Q", kvo))
+    write_pa(kdbg_pa + 72, struct.pack("<Q", ps_lml_va))
+    write_pa(kdbg_pa + 80, struct.pack("<Q", ps_aph_va))
+    write_pa(kdbg_pa + 520, struct.pack("<Q", kva_base + build_lab_pa))  # NtBuildLab
+    write_pa(kdbg_pa + 616, struct.pack("<Q", kva_base + csd_ver_pa))  # CmNtCSDVersion
+
+    kdv_pa = mz_pa + 2903488  # KdVersionBlock
+    write_pa(kdv_pa + 0, struct.pack("<HH", 15, 10586))
+    write_pa(kdv_pa + 12, struct.pack("<H", 0x8664))
+    write_pa(kdv_pa + 16, struct.pack("<QQ", kvo, ps_lml_va))
+
+    # Linked _EPROCESS nodes (System -> explorer.exe -> powershell.exe)
+    procs = (
+        {
+            "pa": 0xA000,
+            "pid": 4,
+            "ppid": 0,
+            "name": b"System",
+            "peb_pa": None,
+            "cmdline": None,
+            "ctime": _filetime(_PREFETCH_VOLUME_CREATION),
+        },
+        {
+            "pa": 0xB000,
+            "pid": 1420,
+            "ppid": 4,
+            "name": b"explorer.exe",
+            "peb_pa": 0x10000,
+            "cmdline": r"C:\Windows\Explorer.EXE",
+            "ctime": _filetime(datetime(2026, 11, 24, 2, 11, 40, tzinfo=UTC)),
+        },
+        {
+            "pa": 0xC000,
+            "pid": 6699,
+            "ppid": 1420,
+            "name": b"powershell.exe",
+            "peb_pa": 0x12000,
+            "cmdline": "powershell.exe -NoP -EncodedCommand SQBFAFgA",
+            "ctime": _filetime(_PREFETCH_LAST_RUN),
+        },
+    )
+    active_links_off = 752
+    for idx, proc in enumerate(procs):
+        prev_va = ps_aph_va if idx == 0 else kva_base + procs[idx - 1]["pa"] + active_links_off
+        next_va = (
+            ps_aph_va
+            if idx == len(procs) - 1
+            else kva_base + procs[idx + 1]["pa"] + active_links_off
+        )
+        pa = proc["pa"]
+        write_pa(pa + 0x28, struct.pack("<Q", pml4_pa))  # _KPROCESS.DirectoryTableBase
+        write_pa(pa + active_links_off, struct.pack("<QQ", next_va, prev_va))
+        write_pa(pa + 744, struct.pack("<Q", proc["pid"]))
+        write_pa(pa + 992, struct.pack("<Q", proc["ppid"]))
+        write_pa(pa + 1104, proc["name"][:14].ljust(15, b"\x00"))
+        write_pa(pa + 1176, struct.pack("<I", 4))
+        write_pa(pa + 776, struct.pack("<Q", proc["ctime"]))
+        write_pa(pa + 1656, struct.pack("<Q", 0))
+        if proc["peb_pa"] is not None and proc["cmdline"] is not None:
+            peb_va = proc["peb_pa"]
+            params_va = proc["peb_pa"] + 0x800
+            cmd_buf_va = proc["peb_pa"] + 0x1000
+            write_pa(pa + 1016, struct.pack("<Q", peb_va))
+            write_pa(proc["peb_pa"] + 32, struct.pack("<Q", params_va))
+            cmd_u16 = _utf16(proc["cmdline"])
+            write_pa(params_va + 112, struct.pack("<HH", len(cmd_u16), len(cmd_u16) + 2))
+            write_pa(params_va + 120, struct.pack("<Q", cmd_buf_va))
+            write_pa(cmd_buf_va, cmd_u16 + b"\x00\x00")
+
+    first_link = kva_base + procs[0]["pa"] + active_links_off
+    last_link = kva_base + procs[-1]["pa"] + active_links_off
+    write_pa(ps_aph_pa, struct.pack("<QQ", first_link, last_link))
+
+    # Assemble 8 KiB _DUMP_HEADER64 + physical memory pages
+    hdr = bytearray(2 * page_size)
+    hdr[0:8] = b"PAGEDU64"
+    struct.pack_into("<IIQ", hdr, 8, 15, 10586, pml4_pa)
+    struct.pack_into("<QQ", hdr, 32, ps_lml_va, ps_aph_va)
+    struct.pack_into("<II", hdr, 48, 0x8664, 4)
+    struct.pack_into("<Q", hdr, 128, kdbg_va)
+    struct.pack_into("<II", hdr, 136, len(runs), sum(cnt for _, cnt in runs))
+    for i, (base_pg, cnt) in enumerate(runs):
+        struct.pack_into("<QQ", hdr, 152 + i * 16, base_pg, cnt)
+    struct.pack_into("<I", hdr, 3992, 1)  # DumpType = Full Dump
+    struct.pack_into("<Q", hdr, 4008, sys_ft)
+
+    chunks = [bytes(hdr)]
+    for base_pg, cnt in runs:
+        for idx in range(cnt):
+            chunks.append(bytes(pages[(base_pg + idx) * page_size]))
+    return b"".join(chunks)
+
+
 def build_demo_evidences() -> tuple[DemoEvidence, ...]:
-    """Return the three deterministic demo evidence fixtures."""
+    """Return the primary (no-Volatility) deterministic demo evidence fixtures."""
     return (
         DemoEvidence(
             original_name=SECURITY_EVTX_NAME,
@@ -523,8 +788,69 @@ def build_demo_evidences() -> tuple[DemoEvidence, ...]:
             content=generate_powershell_prefetch(),
         ),
         DemoEvidence(
-            original_name=MEMORY_DUMP_NAME,
-            description="Extrait synthétique de dump mémoire pour la démonstration.",
-            content=generate_memory_dump_extract(),
+            original_name=EDR_LOG_NAME,
+            description="Journal réseau/EDR horodaté en UTC corrélant RDP, PowerShell et SMB.",
+            content=generate_edr_network_log(),
+        ),
+    )
+
+
+def build_demo_cases() -> tuple[DemoCaseSpec, ...]:
+    """Return three separate demonstration cases isolating Volatility behavior."""
+    evtx_fixture = DemoEvidence(
+        original_name=SECURITY_EVTX_NAME,
+        description="Journal de sécurité Windows contenant les Event IDs 4624 et 4688.",
+        content=generate_security_evtx(),
+    )
+    prefetch_fixture = DemoEvidence(
+        original_name=POWERSHELL_PREFETCH_NAME,
+        description="Artefact Prefetch de l'exécution PowerShell malveillante.",
+        content=generate_powershell_prefetch(),
+    )
+    return (
+        DemoCaseSpec(
+            title=CASE_1_TITLE,
+            description=CASE_1_DESCRIPTION,
+            evidences=(
+                evtx_fixture,
+                prefetch_fixture,
+                DemoEvidence(
+                    original_name=EDR_LOG_NAME,
+                    description=(
+                        "Journal réseau/EDR horodaté en UTC corrélant RDP, PowerShell et SMB."
+                    ),
+                    content=generate_edr_network_log(),
+                ),
+            ),
+        ),
+        DemoCaseSpec(
+            title=CASE_2_TITLE,
+            description=CASE_2_DESCRIPTION,
+            evidences=(
+                evtx_fixture,
+                prefetch_fixture,
+                DemoEvidence(
+                    original_name=MEMORY_DUMP_NAME,
+                    description=(
+                        "Extrait synthétique de minidump applicatif (MDMP) sans espace noyau."
+                    ),
+                    content=generate_memory_dump_extract(),
+                ),
+            ),
+        ),
+        DemoCaseSpec(
+            title=CASE_3_TITLE,
+            description=CASE_3_DESCRIPTION,
+            evidences=(
+                evtx_fixture,
+                prefetch_fixture,
+                DemoEvidence(
+                    original_name=MEMORY_KERNEL_NAME,
+                    description=(
+                        "Dump mémoire noyau Windows 10 x64 (PAGEDU64) compatible Volatility 3."
+                    ),
+                    content=generate_kernel_memory_dump(),
+                ),
+            ),
         ),
     )

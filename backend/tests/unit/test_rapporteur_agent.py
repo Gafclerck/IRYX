@@ -581,3 +581,300 @@ def test_generate_sync_wraps_closed_executor(
     assert exc_info.value.code == "REPORT_GENERATION_FAILED"
     assert "moteur de rédaction" in str(exc_info.value)
 
+
+class _SequencePortClient:
+    """Port-compliant client returning a sequence of responses and recording kwargs."""
+
+    def __init__(self, responses: list[dict[str, Any] | str]) -> None:
+        self.role = LLMRole.RAPPORTEUR
+        self._responses = list(responses)
+        self.recorded_calls: list[dict[str, Any]] = []
+
+    def for_role(self, role: LLMRole) -> "_SequencePortClient":
+        return self
+
+    async def complete(
+        self,
+        messages: list[dict[str, Any]],
+        temperature: float = 0.0,
+        max_tokens: int | None = None,
+        response_format: dict[str, Any] | None = None,
+        model: str | None = None,
+    ) -> dict[str, Any]:
+        self.recorded_calls.append(
+            {
+                "messages": list(messages),
+                "temperature": temperature,
+                "max_tokens": max_tokens,
+                "response_format": response_format,
+                "model": model,
+            }
+        )
+        item = self._responses.pop(0)
+        return {"content": item} if isinstance(item, str) else item
+
+
+def test_external_call_passes_json_mode_and_max_tokens() -> None:
+    """Verify Rapporteur requests JSON object mode and configured max_tokens."""
+    client = _SequencePortClient([_llm_response()])
+    agent = RapporteurAgent(
+        llm_client=client,
+        pseudonymizer=DeterministicPseudonymizer(),
+        max_tokens=3072,
+    )
+
+    content = agent.generate_sync(_context(), h3_approved=True)
+    assert content.metadata["mode"] == "external"
+    assert len(client.recorded_calls) == 1
+    assert client.recorded_calls[0]["response_format"] == {"type": "json_object"}
+    assert client.recorded_calls[0]["max_tokens"] == 3072
+
+
+def test_empty_response_with_length_finish_reason_retries_and_recovers() -> None:
+    """Verify an empty length-truncated response retries cleanly without empty assistant turns."""
+    client = _SequencePortClient(
+        [
+            {"content": "", "finish_reason": "length"},
+            {"content": _llm_response(), "finish_reason": "stop"},
+        ]
+    )
+    agent = RapporteurAgent(
+        llm_client=client,
+        pseudonymizer=DeterministicPseudonymizer(),
+        max_tokens=2048,
+    )
+
+    content = agent.generate_sync(_context(), h3_approved=True)
+    assert content.metadata["mode"] == "external"
+    assert len(client.recorded_calls) == 2
+    # Must never send an empty assistant turn to strict providers
+    assert [m["role"] for m in client.recorded_calls[1]["messages"]] == ["system", "user"]
+    # Budget bumped on length truncation
+    assert client.recorded_calls[1]["max_tokens"] == 4096
+
+
+def test_prose_and_code_fence_extraction_with_correction_retry() -> None:
+    """Verify prose-only failure triggers correction retry and fenced JSON with intro succeeds."""
+    client = _SequencePortClient(
+        [
+            "Impossible de rédiger sans plus de contexte.",
+            f"Voici le rapport demandé :\n```json\n{_llm_response()}\n```\nBonne journée.",
+        ]
+    )
+    agent = RapporteurAgent(
+        llm_client=client,
+        pseudonymizer=DeterministicPseudonymizer(),
+    )
+
+    content = agent.generate_sync(_context(), h3_approved=True)
+    assert content.metadata["mode"] == "external"
+    assert len(client.recorded_calls) == 2
+    roles_attempt2 = [m["role"] for m in client.recorded_calls[1]["messages"]]
+    assert roles_attempt2 == ["system", "user", "assistant", "user"]
+
+
+def test_truncated_json_after_retries_reports_truncation_message() -> None:
+    """Verify truncated JSON exhausts correction retries and surfaces a clear diagnostic."""
+    client = _SequencePortClient(
+        [
+            '{"resume_managerial": "Début coupé',
+            '{"resume_managerial": "Encore coupé',
+            '{"resume_managerial": "Toujours coupé',
+        ]
+    )
+    agent = RapporteurAgent(
+        llm_client=client,
+        pseudonymizer=DeterministicPseudonymizer(),
+    )
+
+    with pytest.raises(ReportGenerationFailedException, match="tronqué"):
+        agent.generate_sync(_context(), h3_approved=True)
+    assert len(client.recorded_calls) == 3
+
+
+def test_large_observations_and_timeline_are_bounded_and_opaqued() -> None:
+    """Verify huge observation/timeline payloads stay bounded while keeping free text opaqued."""
+    client = _SequencePortClient([_llm_response()])
+    agent = RapporteurAgent(
+        llm_client=client,
+        pseudonymizer=DeterministicPseudonymizer(),
+    )
+    huge_obs = [
+        {
+            "tool_name": "parse_evtx",
+            "timestamp_utc": "2026-11-25T10:00:00+00:00",
+            "normalized_content": {"payload": f"SENSITIVE_SECRET_{idx}_" + ("X" * 2000)},
+        }
+        for idx in range(150)
+    ]
+    huge_tl = [
+        {
+            "timestamp_utc": "2026-11-25T10:00:00+00:00",
+            "event_type": "process",
+            "summary": f"SENSITIVE_TIMELINE_{idx}_" + ("Y" * 500),
+        }
+        for idx in range(150)
+    ]
+
+    content = agent.generate_sync(
+        _context(observations=huge_obs, timeline=huge_tl),
+        h3_approved=True,
+    )
+    assert content.metadata["mode"] == "external"
+    prompt = client.recorded_calls[0]["messages"][1]["content"]
+    assert len(prompt) < 28000
+    assert "SENSITIVE_SECRET_" not in prompt
+    assert "SENSITIVE_TIMELINE_" not in prompt
+    assert "TEXT-" in prompt
+
+
+def test_empty_response_drops_json_mode_on_retry_and_recovers() -> None:
+    """Verify an empty non-length response retries without response_format and recovers."""
+    client = _SequencePortClient(
+        [
+            {"content": "", "finish_reason": "stop"},
+            {"content": _llm_response(), "finish_reason": "stop"},
+        ]
+    )
+    agent = RapporteurAgent(
+        llm_client=client,
+        pseudonymizer=DeterministicPseudonymizer(),
+    )
+
+    content = agent.generate_sync(_context(), h3_approved=True)
+    assert content.metadata["mode"] == "external"
+    assert len(client.recorded_calls) == 2
+    assert client.recorded_calls[0]["response_format"] == {"type": "json_object"}
+    assert client.recorded_calls[1]["response_format"] is None
+    assert [m["role"] for m in client.recorded_calls[1]["messages"]] == ["system", "user"]
+
+
+def test_truncated_non_empty_json_bumps_max_tokens_on_retry() -> None:
+    """Verify length-truncated non-empty JSON also doubles max_tokens on correction retry."""
+    client = _SequencePortClient(
+        [
+            {"content": '{"resume_managerial": "Texte coupé', "finish_reason": "length"},
+            {"content": _llm_response(), "finish_reason": "stop"},
+        ]
+    )
+    agent = RapporteurAgent(
+        llm_client=client,
+        pseudonymizer=DeterministicPseudonymizer(),
+        max_tokens=2048,
+    )
+
+    content = agent.generate_sync(_context(), h3_approved=True)
+    assert content.metadata["mode"] == "external"
+    assert len(client.recorded_calls) == 2
+    assert client.recorded_calls[0]["max_tokens"] == 2048
+    assert client.recorded_calls[1]["max_tokens"] == 4096
+
+
+def test_nested_markdown_code_fences_inside_json_are_parsed() -> None:
+    """Verify outer JSON code fences containing inner Markdown backticks parse cleanly."""
+    inner_json = _llm_response(observations="Commande :\n```powershell\nGet-Process\n```")
+    fenced = f"```json\n{inner_json}\n```"
+    agent = RapporteurAgent(
+        llm_client=_SequencePortClient([fenced]),
+        pseudonymizer=DeterministicPseudonymizer(),
+    )
+    content = agent.generate_sync(_context(), h3_approved=True)
+    obs = next(s for s in content.sections if s.key == "observations")
+    assert "Get-Process" in obs.content
+
+
+def test_prose_with_preliminary_code_block_extracts_trailing_json() -> None:
+    """Verify a preliminary non-JSON code block does not hide the trailing report JSON."""
+    raw = f"Note technique :\n```text\naperçu\n```\n\n{_llm_response()}"
+    agent = RapporteurAgent(
+        llm_client=_SequencePortClient([raw]),
+        pseudonymizer=DeterministicPseudonymizer(),
+    )
+    content = agent.generate_sync(_context(), h3_approved=True)
+    assert content.metadata["mode"] == "external"
+
+
+def test_sections_list_with_canonical_titles_and_aliases_are_accepted() -> None:
+    """Verify section-envelope titles and underscore aliases like chain_of_custody work."""
+    key_map = {
+        "chaine_des_preuves": "chain_of_custody",
+        "resume_managerial": "Résumé managérial",
+    }
+    payload = {
+        "sections": [
+            {
+                "key": key_map.get(key, key),
+                "title": key.replace("_", " ").capitalize(),
+                "content": "Texte factuel.",
+            }
+            for key in CANONICAL_SECTION_KEYS
+        ]
+    }
+    agent = RapporteurAgent(
+        llm_client=_SequencePortClient([json.dumps(payload, ensure_ascii=False)]),
+        pseudonymizer=DeterministicPseudonymizer(),
+    )
+    content = agent.generate_sync(_context(), h3_approved=True)
+    assert [s.key for s in content.sections] == list(CANONICAL_SECTION_KEYS)
+
+
+def test_validated_title_embedding_invalid_title_is_accepted_in_external_mode() -> None:
+    """Verify a short rejected title inside a longer validated title does not reject."""
+    agent = RapporteurAgent(
+        llm_client=_SequencePortClient(
+            [_llm_response(observations="Confirmation de Connexion suspecte.")]
+        ),
+        pseudonymizer=DeterministicPseudonymizer(),
+    )
+    content = agent.generate_sync(
+        _context(
+            facts=[{"title": "Connexion suspecte", "severity": "high"}],
+            invalid_finding_titles=["Connexion"],
+        ),
+        h3_approved=True,
+    )
+    assert content.metadata["mode"] == "external"
+
+
+def test_structural_metadata_readable_while_free_text_remains_opaqued() -> None:
+    """Verify structural metadata survives while free text stays masked as TEXT-... tokens."""
+    client = _SequencePortClient([_llm_response()])
+    agent = RapporteurAgent(
+        llm_client=client,
+        pseudonymizer=DeterministicPseudonymizer(),
+    )
+    agent.generate_sync(
+        _context(
+            case={
+                "title": "Dossier secret",
+                "description": "Description sensible",
+                "status": "open",
+            },
+            evidences=[
+                {
+                    "original_name": "secret.evtx",
+                    "sha256": "a" * 64,
+                    "detected_type": "application/x-ms-evtx",
+                }
+            ],
+            observations=[
+                {
+                    "tool_name": "parse_evtx",
+                    "timestamp_utc": "2026-11-25T10:00:00+00:00",
+                    "summary": "Texte libre sensible",
+                }
+            ],
+        ),
+        h3_approved=True,
+    )
+    prompt = client.recorded_calls[0]["messages"][1]["content"]
+    assert "parse_evtx" in prompt
+    assert "2026-11-25T10:00:00+00:00" in prompt
+    assert "a" * 64 in prompt
+    assert "application/x-ms-evtx" in prompt
+    assert "Dossier secret" not in prompt
+    assert "Description sensible" not in prompt
+    assert "secret.evtx" not in prompt
+    assert "Texte libre sensible" not in prompt
+
+

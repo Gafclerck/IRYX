@@ -3,9 +3,10 @@
 import asyncio
 import contextlib
 import logging
+import re
 import uuid
 import xml.etree.ElementTree as ET
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from email.utils import parsedate_to_datetime
 from pathlib import Path
 from typing import Any
@@ -26,6 +27,10 @@ from iryx.gateway.models import ToolExecutionStatus
 logger = logging.getLogger("iryx.gateway.tools.evtx_parser")
 
 EVTX_MAGIC = b"ElfFile\x00"
+_EVENT_ID_FAST_RE = re.compile(
+    r"<(?:\w+:)?EventID(?:\s[^>]*)?>\s*(\d+)\s*</(?:\w+:)?EventID>"
+)
+_BINARY_TS_TOLERANCE = timedelta(seconds=60)
 
 
 def _local_tag(tag: Any) -> str:
@@ -187,6 +192,13 @@ class EvtxParserTool(BaseTool):
         errors: list[dict[str, Any]] = []
         total_records_read = 0
         truncated = False
+        allowed_event_ids = set(params.event_ids) if params.event_ids is not None else None
+        min_binary_ts = (
+            params.start_time - _BINARY_TS_TOLERANCE if params.start_time is not None else None
+        )
+        max_binary_ts = (
+            params.end_time + _BINARY_TS_TOLERANCE if params.end_time is not None else None
+        )
 
         try:
             evtx_obj = evtx.Evtx(str(target_path))
@@ -222,6 +234,20 @@ class EvtxParserTool(BaseTool):
                     with contextlib.suppress(Exception):
                         fallback_dt = record.timestamp()
 
+                    # Fast binary-header temporal pre-filter before expensive BXML decoding
+                    if isinstance(fallback_dt, datetime) and (
+                        min_binary_ts is not None or max_binary_ts is not None
+                    ):
+                        norm_bin_dt = (
+                            fallback_dt.replace(tzinfo=UTC)
+                            if fallback_dt.tzinfo is None
+                            else fallback_dt.astimezone(UTC)
+                        )
+                        if min_binary_ts is not None and norm_bin_dt < min_binary_ts:
+                            continue
+                        if max_binary_ts is not None and norm_bin_dt > max_binary_ts:
+                            continue
+
                     try:
                         xml_str = record.xml()
                     except (evtx.InvalidRecordException, evtx.ParseException, Exception) as exc:
@@ -240,6 +266,15 @@ class EvtxParserTool(BaseTool):
                             }
                         )
                         continue
+
+                    # Fast EventID pre-filter before constructing full ElementTree DOM
+                    if allowed_event_ids is not None:
+                        eid_match = _EVENT_ID_FAST_RE.search(xml_str)
+                        if (
+                            eid_match is not None
+                            and int(eid_match.group(1)) not in allowed_event_ids
+                        ):
+                            continue
 
                     try:
                         parsed = self._parse_xml_record(

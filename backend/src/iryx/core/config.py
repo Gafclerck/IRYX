@@ -102,6 +102,39 @@ class Settings(BaseSettings):
     rapporteur_model: str = "llama-3.3-70b-versatile"
     llm_timeout_seconds: int = 60
     llm_max_retries: int = 3
+    analyst_max_tokens: int = Field(
+        2048,
+        gt=0,
+        description="Max completion tokens requested by AnalystAgent per inference call",
+    )
+    rapporteur_max_tokens: int = Field(
+        4096,
+        gt=0,
+        description="Max completion tokens requested by RapporteurAgent per inference call",
+    )
+
+    # Orchestration & Execution Budgets
+    executor_timeout_seconds: int = Field(
+        900,
+        gt=0,
+        description="Global wall-clock duration budget in seconds for ExecutorAgent (15 min)",
+    )
+    executor_max_concurrency: int = Field(
+        4,
+        ge=1,
+        le=16,
+        description="Maximum concurrent non-blocking tool steps executed by ExecutorAgent",
+    )
+    celery_investigation_soft_time_limit: int = Field(
+        1200,
+        gt=0,
+        description="Celery soft time limit in seconds for investigation step tasks (20 min)",
+    )
+    celery_investigation_time_limit: int = Field(
+        1260,
+        gt=0,
+        description="Celery hard time limit in seconds for investigation step tasks (21 min)",
+    )
 
     # Optional per-role provider/endpoint overrides (OCP hybrid routing)
     planner_provider: str | None = None

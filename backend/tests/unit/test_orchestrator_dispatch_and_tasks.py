@@ -415,3 +415,13 @@ def test_execute_investigation_step_in_session_idempotence_and_error_handling(
     db_session.refresh(run)
     assert run.status == InvestigationStatus.FAILED
     assert run.error_count == 1
+
+    # Active phase must also be atomically closed as FAILED (no stale "EN COURS" card)
+    from sqlalchemy import select
+
+    phases = list(
+        db_session.scalars(select(Phase).where(Phase.investigation_run_id == run.id)).all()
+    )
+    assert all(p.status == PhaseStatus.FAILED for p in phases)
+    assert phases[0].completed_at is not None
+    assert "boom" in (phases[0].error_message or "")

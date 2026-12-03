@@ -73,7 +73,7 @@ EXPECTED_SEEDED_EVIDENCES: frozenset[str] = frozenset(
     {
         "Security.evtx",
         "POWERSHELL.EXE-DEMO1234.pf",
-        "MEMORY.DMP",
+        "edr_network_events.log",
     }
 )
 

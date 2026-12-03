@@ -501,6 +501,22 @@ class Volatility3Tool(BaseTool):
         # 2. Resolve source memory dump file path and evidence identifier
         target_path, source_id = self._resolve_source(params, context)
 
+        # Reject User-Mode Minidumps (MDMP) early: Volatility 3 kernel plugins require
+        # a complete crash dump (PAGEDU64/PAGEDUMP) or raw physical RAM capture.
+        try:
+            with open(target_path, "rb") as header_stream:
+                magic_prefix = header_stream.read(8)
+        except OSError as exc:
+            raise VolatilityExecutionError(
+                f"Impossible de lire l'en-tête du fichier mémoire '{target_path.name}': {exc}"
+            ) from exc
+        if magic_prefix.startswith(b"MDMP"):
+            raise VolatilityExecutionError(
+                f"Le fichier '{target_path.name}' est un minidump applicatif (MDMP) dépourvu "
+                "d'espace mémoire noyau ; Volatility 3 requiert un dump mémoire complet "
+                "(PAGEDU64/PAGEDUMP ou image RAM brute)."
+            )
+
         # 3. Determine ISF symbols directory
         settings = get_settings()
         symbols_path = params.symbols_path or settings.volatility_symbols_path

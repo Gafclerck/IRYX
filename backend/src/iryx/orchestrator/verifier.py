@@ -6,6 +6,7 @@ strictly to the current case_id (Invariant 1).
 """
 
 import logging
+import re
 import uuid
 from enum import StrEnum
 from typing import Any
@@ -15,9 +16,10 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from iryx.analytics.models import Finding, FindingStatus, Observation
-from iryx.gateway.models import ToolExecution
+from iryx.gateway.models import ToolExecution, ToolExecutionStatus
 
 logger = logging.getLogger("iryx.orchestrator.verifier")
+_SHA256_HEX_RE = re.compile(r"^[0-9a-fA-F]{64}$")
 
 
 class VerificationStatus(StrEnum):
@@ -236,22 +238,27 @@ class FindingVerifier:
             )
 
         # Batch query for observations (Design Note 2 & 3)
-        obs_case_map: dict[uuid.UUID, uuid.UUID] = {}
+        obs_meta_map: dict[uuid.UUID, tuple[uuid.UUID, uuid.UUID | None]] = {}
         if all_obs_uuids:
-            stmt_obs = select(Observation.id, Observation.case_id).where(
-                Observation.id.in_(all_obs_uuids)
-            )
+            stmt_obs = select(
+                Observation.id,
+                Observation.case_id,
+                Observation.tool_execution_id,
+            ).where(Observation.id.in_(all_obs_uuids))
             for row in session.execute(stmt_obs).all():
-                obs_case_map[row[0]] = row[1]
+                obs_meta_map[row[0]] = (row[1], row[2])
 
         # Batch query for tool executions (Design Note 2 & 3)
-        tool_case_map: dict[uuid.UUID, uuid.UUID] = {}
+        tool_meta_map: dict[uuid.UUID, tuple[uuid.UUID, Any, str | None]] = {}
         if all_tool_uuids:
-            stmt_tools = select(ToolExecution.id, ToolExecution.case_id).where(
-                ToolExecution.id.in_(all_tool_uuids)
-            )
+            stmt_tools = select(
+                ToolExecution.id,
+                ToolExecution.case_id,
+                ToolExecution.status,
+                ToolExecution.result_sha256,
+            ).where(ToolExecution.id.in_(all_tool_uuids))
             for row in session.execute(stmt_tools).all():
-                tool_case_map[row[0]] = row[1]
+                tool_meta_map[row[0]] = (row[1], row[2], row[3])
 
         # Perform formal verification for each finding
         details: list[FindingVerificationDetail] = []
@@ -264,46 +271,65 @@ class FindingVerifier:
             f_title = item["title"]
             f_dict = item["dict_finding"]
 
-            valid_obs: list[uuid.UUID] = []
-            missing_obs: list[str] = list(item["malformed_obs"])
-            foreign_obs: list[uuid.UUID] = []
-
-            for obs_uuid in item["parsed_obs"]:
-                if obs_uuid in obs_case_map:
-                    if obs_case_map[obs_uuid] == case_uuid:
-                        valid_obs.append(obs_uuid)
-                    else:
-                        foreign_obs.append(obs_uuid)
-                else:
-                    missing_obs.append(str(obs_uuid))
-
             valid_tools: list[uuid.UUID] = []
             missing_tools: list[str] = list(item["malformed_tools"])
             foreign_tools: list[uuid.UUID] = []
+            unsuccessful_tools: list[str] = []
+            invalid_hash_tools: list[str] = []
 
             for tool_uuid in item["parsed_tools"]:
-                if tool_uuid in tool_case_map:
-                    if tool_case_map[tool_uuid] == case_uuid:
-                        valid_tools.append(tool_uuid)
-                    else:
+                if tool_uuid in tool_meta_map:
+                    t_case_id, t_status, t_sha256 = tool_meta_map[tool_uuid]
+                    if t_case_id != case_uuid:
                         foreign_tools.append(tool_uuid)
+                    elif str(t_status) != str(ToolExecutionStatus.SUCCESS):
+                        unsuccessful_tools.append(f"{tool_uuid} (status={t_status})")
+                    elif t_sha256 is not None and not _SHA256_HEX_RE.match(t_sha256.strip()):
+                        invalid_hash_tools.append(str(tool_uuid))
+                    else:
+                        valid_tools.append(tool_uuid)
                 else:
                     missing_tools.append(str(tool_uuid))
+
+            valid_tool_set = set(valid_tools)
+            valid_obs: list[uuid.UUID] = []
+            missing_obs: list[str] = list(item["malformed_obs"])
+            foreign_obs: list[uuid.UUID] = []
+            unlinked_obs: list[str] = []
+
+            for obs_uuid in item["parsed_obs"]:
+                if obs_uuid in obs_meta_map:
+                    o_case_id, o_tool_exec_id = obs_meta_map[obs_uuid]
+                    if o_case_id != case_uuid:
+                        foreign_obs.append(obs_uuid)
+                    elif (
+                        o_tool_exec_id is not None
+                        and valid_tool_set
+                        and o_tool_exec_id not in valid_tool_set
+                    ):
+                        unlinked_obs.append(
+                            f"{obs_uuid} (tool_execution_id={o_tool_exec_id})"
+                        )
+                    else:
+                        valid_obs.append(obs_uuid)
+                else:
+                    missing_obs.append(str(obs_uuid))
 
             # Invariant check:
             # 1. At least 1 valid observation ref
             # 2. At least 1 valid tool execution ref
-            # 3. 0 missing observation refs
-            # 4. 0 foreign observation refs
-            # 5. 0 missing tool execution refs
-            # 6. 0 foreign tool execution refs
+            # 3. 0 missing/foreign/unlinked observation refs
+            # 4. 0 missing/foreign/unsuccessful/corrupted tool execution refs
             is_valid = (
                 len(valid_obs) > 0
                 and len(valid_tools) > 0
                 and len(missing_obs) == 0
                 and len(foreign_obs) == 0
+                and len(unlinked_obs) == 0
                 and len(missing_tools) == 0
                 and len(foreign_tools) == 0
+                and len(unsuccessful_tools) == 0
+                and len(invalid_hash_tools) == 0
             )
 
             finding_errors: list[str] = []
@@ -331,6 +357,11 @@ class FindingVerifier:
                 finding_errors.append(
                     f"Références d'observation appartenant à un autre dossier : {foreign_obs}"
                 )
+            if unlinked_obs:
+                finding_errors.append(
+                    "Références d'observation non issues des exécutions d'outils citées : "
+                    f"{unlinked_obs}"
+                )
             if missing_tools:
                 finding_errors.append(
                     f"Références d'outils inexistantes ou malformées : {missing_tools}"
@@ -338,6 +369,14 @@ class FindingVerifier:
             if foreign_tools:
                 finding_errors.append(
                     f"Références d'outils appartenant à un autre dossier : {foreign_tools}"
+                )
+            if unsuccessful_tools:
+                finding_errors.append(
+                    f"Références d'outils en échec ou expirées : {unsuccessful_tools}"
+                )
+            if invalid_hash_tools:
+                finding_errors.append(
+                    f"Références d'outils à empreinte SHA-256 invalide : {invalid_hash_tools}"
                 )
 
             if is_valid:

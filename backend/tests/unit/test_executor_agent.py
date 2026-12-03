@@ -618,3 +618,182 @@ async def test_executor_agent_rejects_mismatched_evidence_id_in_parameters() -> 
     assert result.error_count == 1
     assert result.executed_steps_count == 0
     assert "target_evidence_id" in result.errors[0]
+
+
+@pytest.mark.asyncio
+async def test_executor_agent_caches_disk_sha256_once_per_evidence(
+    db_session: Session,
+    test_case: Case,
+    sealed_evidence: Evidence,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Verify disk SHA-256 integrity is computed only ONCE across N steps on the same evidence."""
+    reg = _setup_test_registry()
+    agent = ExecutorAgent(tool_registry=reg, db=db_session)
+
+    calls: list[uuid.UUID] = []
+
+    def _spy_check(*, evidence: Evidence, latest_ingestion_status: object) -> str | None:
+        calls.append(evidence.id)
+        return None
+
+    monkeypatch.setattr(ExecutorAgent, "_check_disk_integrity_template", staticmethod(_spy_check))
+
+    plan = InvestigationPlan(
+        summary="4 étapes sur la même preuve",
+        steps=[
+            InvestigationPlanStep(
+                step_id=idx,
+                tool_name="dummy_success_tool",
+                target_evidence_id=sealed_evidence.id,
+                parameters={"query": f"q{idx}"},
+                rationale=f"Étape {idx}",
+            )
+            for idx in range(1, 5)
+        ],
+    )
+
+    result = await agent.execute(plan=plan, case_id=test_case.id, db=db_session)
+    assert result.status == "completed"
+    assert result.executed_steps_count == 4
+    assert calls == [sealed_evidence.id]
+
+
+@pytest.mark.asyncio
+async def test_executor_agent_enforces_global_duration_budget() -> None:
+    """Verify global duration budget halts runaway execution cleanly without waiting 59 min."""
+    import asyncio
+
+    class SlowTool(BaseTool):
+        name = "slow_tool"
+        version = "1.0.0"
+        description = "Slow tool"
+        timeout_seconds = 30
+        parameters_schema = DummyParams
+
+        async def execute(
+            self, parameters: DummyParams, context: ToolExecutionContext
+        ) -> ToolExecutionResult:
+            await asyncio.sleep(2.0)
+            return ToolExecutionResult(raw_output={}, observations=[])
+
+    reg = ToolRegistry(enforce_whitelist=False)
+    reg.register(SlowTool())
+    agent = ExecutorAgent(tool_registry=reg, timeout_seconds=0.1, max_concurrency=1)
+
+    plan = InvestigationPlan(
+        summary="Plan dépassant le budget global",
+        steps=[
+            InvestigationPlanStep(
+                step_id=1,
+                tool_name="slow_tool",
+                target_evidence_id=uuid.uuid4(),
+                parameters={},
+                rationale="Trop lent",
+            ),
+            InvestigationPlanStep(
+                step_id=2,
+                tool_name="slow_tool",
+                target_evidence_id=uuid.uuid4(),
+                parameters={},
+                rationale="Ne doit pas s'exécuter",
+            ),
+        ],
+    )
+
+    result = await agent.execute(plan=plan, case_id=uuid.uuid4())
+    assert result.budget_exceeded is True
+    assert result.status == "failed"
+    assert result.executed_steps_count == 0
+    assert any(d["category"] == "budget_exceeded" for d in result.error_details)
+
+
+def test_executor_node_blocks_analyst_on_total_failure_and_skips_checkpoint_obs_bloat(
+    db_session: Session,
+    test_case: Case,
+    sealed_evidence: Evidence,
+) -> None:
+    """Verify executor_node halts on 0 succeeded steps and avoids DB checkpoint bloat."""
+    reg = _setup_test_registry()
+    service = InvestigationService(db_session)
+    run = service.start_investigation(case_id=test_case.id)
+
+    # 1. Total failure (2 failing steps) -> status='failed', current_phase='executor', Phase FAILED
+    failing_plan = {
+        "summary": "Plan tout en échec",
+        "steps": [
+            {
+                "step_id": 1,
+                "tool_name": "dummy_failing_tool",
+                "target_evidence_id": str(sealed_evidence.id),
+                "parameters": {},
+                "rationale": "Échec 1",
+            },
+            {
+                "step_id": 2,
+                "tool_name": "dummy_failing_tool",
+                "target_evidence_id": str(sealed_evidence.id),
+                "parameters": {},
+                "rationale": "Échec 2",
+            },
+        ],
+    }
+    update_fail = executor_node(
+        {
+            "case_id": str(test_case.id),
+            "run_id": str(run.id),
+            "plan": failing_plan,
+            "error_count": 0,
+            "context": {"db": db_session, "tool_registry": reg},
+        }
+    )
+    assert update_fail["status"] == "failed"
+    assert update_fail["current_phase"] == "executor"
+
+    # 2. Nominal DB run -> observations persisted in DB, NOT duplicated into update["observations"]
+    run2_case = Case(
+        id=uuid.uuid4(),
+        organization_id=test_case.organization_id,
+        title="Dossier Checkpointer Léger",
+        status=CaseStatus.OPEN,
+    )
+    db_session.add(run2_case)
+    ev2 = Evidence(
+        id=uuid.uuid4(),
+        case_id=run2_case.id,
+        original_name="ok.txt",
+        file_size=128,
+        detected_type="text",
+        sha256="abcdef1234567890abcdef1234567890abcdef1234567890abcdef1234567890",
+    )
+    db_session.add(ev2)
+    db_session.commit()
+    run2 = service.start_investigation(case_id=run2_case.id)
+
+    ok_plan = {
+        "summary": "Plan léger",
+        "steps": [
+            {
+                "step_id": 1,
+                "tool_name": "dummy_success_tool",
+                "target_evidence_id": str(ev2.id),
+                "parameters": {},
+                "rationale": "Succès DB",
+            }
+        ],
+    }
+    update_ok = executor_node(
+        {
+            "case_id": str(run2_case.id),
+            "run_id": str(run2.id),
+            "plan": ok_plan,
+            "error_count": 0,
+            "context": {"db": db_session, "tool_registry": reg},
+        }
+    )
+    assert update_ok["status"] == "running"
+    assert update_ok["current_phase"] == "analyst"
+    assert "observations" not in update_ok
+    assert len(update_ok["tool_executions"]) == 1
+    assert update_ok["tool_executions"][0]["tool_execution_id"] is not None
+

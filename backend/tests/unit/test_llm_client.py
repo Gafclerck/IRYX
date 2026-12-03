@@ -493,3 +493,126 @@ async def test_fastapi_exception_handler_returns_standard_503() -> None:
         assert "error" in payload
         assert payload["error"]["code"] == "LLM_SERVICE_UNAVAILABLE"
         assert "temporairement indisponible" in payload["error"]["message"]
+
+
+@pytest.mark.asyncio
+async def test_client_http_402_exposes_quota_error_without_secret_leak() -> None:
+    """Verify HTTP 402 insufficient balance exposes clear message without leaking API key."""
+    secret = "sk-quota-secret-key"
+    client = UnifiedLLMClient(
+        role=LLMRole.ANALYST,
+        api_key=secret,
+        model="deepseek/deepseek-v4.1-flash",
+        max_retries=1,
+        retry_wait=wait_none(),
+    )
+
+    quota_err = openai.APIStatusError(
+        message=f"Insufficient balance for key {secret}",
+        response=_create_http_response(402),
+        body={"message": "Insufficient balance: requested 1 RODI, available 0.5"},
+    )
+    client._client.chat.completions.create = AsyncMock(side_effect=quota_err)
+
+    with pytest.raises(LLMServiceUnavailableException) as exc_info:
+        await client.complete([{"role": "user", "content": "test"}])
+
+    assert exc_info.value.status_code == 503
+    assert "HTTP 402" in exc_info.value.message
+    assert "deepseek/deepseek-v4.1-flash" in exc_info.value.message
+    assert secret not in exc_info.value.message
+
+
+@pytest.mark.asyncio
+async def test_client_logs_warning_when_completion_returns_empty_content(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Verify HTTP 200 empty content emits a diagnostic warning with finish_reason."""
+    caplog.set_level(logging.WARNING)
+    client = UnifiedLLMClient(role=LLMRole.RAPPORTEUR, retry_wait=wait_none())
+
+    choice = MagicMock()
+    choice.message = MagicMock()
+    choice.message.content = ""
+    choice.message.role = "assistant"
+    choice.message.refusal = None
+    choice.message.reasoning_content = "internal thought tokens"
+    choice.finish_reason = "length"
+
+    usage = MagicMock()
+    usage.prompt_tokens = 100
+    usage.completion_tokens = 512
+    usage.total_tokens = 612
+
+    mock_resp = MagicMock()
+    mock_resp.choices = [choice]
+    mock_resp.model = "test-reasoning-model"
+    mock_resp.usage = usage
+
+    client._client.chat.completions.create = AsyncMock(return_value=mock_resp)
+
+    response = await client.complete([{"role": "user", "content": "test"}])
+    assert response.content == ""
+    assert response.finish_reason == "length"
+    assert any(
+        record.levelno == logging.WARNING
+        and "empty content" in record.message
+        and "finish_reason=length" in record.message
+        for record in caplog.records
+    )
+
+
+@pytest.mark.asyncio
+async def test_client_extracts_list_content_blocks_skipping_thinking() -> None:
+    """Verify Anthropic/proxy list-structured content blocks extract text without thinking."""
+    client = UnifiedLLMClient(role=LLMRole.RAPPORTEUR, retry_wait=wait_none())
+
+    choice = MagicMock()
+    choice.message = MagicMock()
+    choice.message.content = [
+        {"type": "thinking", "text": "internal thought"},
+        {"type": "text", "text": '{"resume_managerial": "OK"}'},
+    ]
+    choice.message.role = "assistant"
+    choice.message.refusal = None
+    choice.message.reasoning_content = None
+    choice.message.tool_calls = None
+    choice.finish_reason = "stop"
+
+    mock_resp = MagicMock()
+    mock_resp.choices = [choice]
+    mock_resp.model = "anthropic/claude-haiku-5-5"
+    mock_resp.usage = None
+    client._client.chat.completions.create = AsyncMock(return_value=mock_resp)
+
+    response = await client.complete([{"role": "user", "content": "test"}])
+    assert response.content == '{"resume_managerial": "OK"}'
+
+
+@pytest.mark.asyncio
+async def test_client_extracts_single_tool_call_arguments_when_content_empty() -> None:
+    """Verify synthetic json_object tool_calls arguments are recovered when content is None."""
+    client = UnifiedLLMClient(role=LLMRole.RAPPORTEUR, retry_wait=wait_none())
+
+    tool_call = MagicMock()
+    tool_call.function = MagicMock()
+    tool_call.function.arguments = '{"resume_managerial": "Via tool"}'
+
+    choice = MagicMock()
+    choice.message = MagicMock()
+    choice.message.content = None
+    choice.message.role = "assistant"
+    choice.message.refusal = None
+    choice.message.reasoning_content = None
+    choice.message.tool_calls = [tool_call]
+    choice.finish_reason = "tool_calls"
+
+    mock_resp = MagicMock()
+    mock_resp.choices = [choice]
+    mock_resp.model = "anthropic/claude-haiku-5-5"
+    mock_resp.usage = None
+    client._client.chat.completions.create = AsyncMock(return_value=mock_resp)
+
+    response = await client.complete([{"role": "user", "content": "test"}])
+    assert response.content == '{"resume_managerial": "Via tool"}'
+

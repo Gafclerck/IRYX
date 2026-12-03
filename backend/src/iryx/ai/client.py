@@ -35,6 +35,54 @@ TRANSIENT_ERRORS = (
 )
 
 
+def _extract_message_content(message: Any) -> str:
+    """Normalize text content from string, structured block lists, or single JSON tool calls."""
+    if message is None:
+        return ""
+    raw_content = getattr(message, "content", None)
+    if isinstance(raw_content, str):
+        if raw_content.strip():
+            return raw_content
+    elif isinstance(raw_content, list):
+        parts: list[str] = []
+        for block in raw_content:
+            if isinstance(block, str):
+                if block.strip():
+                    parts.append(block)
+                continue
+            block_type = (
+                block.get("type") if isinstance(block, dict) else getattr(block, "type", None)
+            )
+            if isinstance(block_type, str) and block_type.lower() in (
+                "thinking",
+                "reasoning",
+                "redacted_thinking",
+            ):
+                continue
+            text = block.get("text") if isinstance(block, dict) else getattr(block, "text", None)
+            if isinstance(text, dict):
+                text = text.get("value")
+            if isinstance(text, str) and text.strip():
+                parts.append(text)
+        if parts:
+            return "\n".join(parts)
+
+    # Some OpenAI-compatible gateways emulate json_object via a single tool call.
+    tool_calls = getattr(message, "tool_calls", None)
+    if isinstance(tool_calls, list) and len(tool_calls) == 1:
+        call = tool_calls[0]
+        func = call.get("function") if isinstance(call, dict) else getattr(call, "function", None)
+        arguments = (
+            func.get("arguments")
+            if isinstance(func, dict)
+            else getattr(func, "arguments", None)
+        )
+        if isinstance(arguments, str) and arguments.strip():
+            return arguments
+
+    return raw_content if isinstance(raw_content, str) else ""
+
+
 def _log_retry_attempt(retry_state: RetryCallState) -> None:
     """Log retry warnings without exposing any API keys or confidential data."""
     exc = retry_state.outcome.exception() if retry_state.outcome else None
@@ -212,7 +260,22 @@ class UnifiedLLMClient:
                     kwargs["response_format"] = response_format
 
                 adapted_kwargs = self._policy_registry.adapt(model, kwargs)
-                return await self._client.chat.completions.create(**adapted_kwargs)
+                try:
+                    return await self._client.chat.completions.create(**adapted_kwargs)
+                except openai.BadRequestError as bad_req:
+                    err_text = str(bad_req).lower()
+                    if "response_format" in adapted_kwargs and (
+                        "response_format" in err_text or "json_object" in err_text
+                    ):
+                        logger.warning(
+                            "Provider rejected response_format for model '%s'; "
+                            "retrying once without response_format.",
+                            model,
+                        )
+                        fallback_kwargs = dict(adapted_kwargs)
+                        fallback_kwargs.pop("response_format", None)
+                        return await self._client.chat.completions.create(**fallback_kwargs)
+                    raise
 
     async def complete(
         self,
@@ -244,18 +307,22 @@ class UnifiedLLMClient:
                 else:
                     raw_messages.append({"role": "user", "content": str(msg)})
 
+        prompt_chars = sum(len(m.get("content", "")) for m in raw_messages)
         logger.info(
-            "Calling LLM completion (role=%s, model=%s, base_url=%s, messages=%d)",
+            "Calling LLM completion (role=%s, model=%s, base_url=%s, messages=%d, prompt_chars=%d)",
             self._role.value,
             target_model,
             self._base_url,
             len(raw_messages),
+            prompt_chars,
             extra={
                 "context": {
                     "role": self._role.value,
                     "model": target_model,
                     "base_url": self._base_url,
                     "message_count": len(raw_messages),
+                    "prompt_chars": prompt_chars,
+                    "max_tokens": max_tokens,
                 }
             },
         )
@@ -278,13 +345,25 @@ class UnifiedLLMClient:
             # Map API errors (e.g. auth, balance, bad gateway) to 503 without leaking secrets
             status_code = getattr(exc, "status_code", None)
             logger.error(
-                "LLM API error encountered: %s (status_code=%s)",
+                "LLM API error encountered: %s (status_code=%s, model=%s)",
                 type(exc).__name__,
                 status_code,
+                target_model,
             )
-            raise LLMServiceUnavailableException(
-                message="Service d'inférence LLM indisponible.",
-            ) from None
+            if status_code == 402:
+                msg = (
+                    f"Crédit ou quota LLM insuffisant (HTTP 402) pour le modèle '{target_model}'."
+                )
+            elif status_code in (401, 403):
+                msg = (
+                    f"Authentification ou autorisation LLM refusée (HTTP {status_code}) "
+                    f"pour le modèle '{target_model}'."
+                )
+            elif status_code == 404:
+                msg = f"Modèle ou endpoint LLM introuvable (HTTP 404) : '{target_model}'."
+            else:
+                msg = "Service d'inférence LLM indisponible."
+            raise LLMServiceUnavailableException(message=msg) from None
         except Exception as exc:
             logger.error("Unexpected error in LLM client: %s", type(exc).__name__)
             raise LLMServiceUnavailableException(
@@ -293,8 +372,25 @@ class UnifiedLLMClient:
 
         duration_ms = round((time.perf_counter() - started_at) * 1000)
         choice = raw_response.choices[0] if raw_response.choices else None
-        content = choice.message.content if choice and choice.message else ""
-        finish_reason = choice.finish_reason if choice else None
+        raw_content = choice.message.content if choice and choice.message else ""
+        content = _extract_message_content(choice.message if choice else None)
+        finish_reason_raw = choice.finish_reason if choice else None
+        finish_reason = finish_reason_raw if isinstance(finish_reason_raw, str) else None
+        refusal_raw = (
+            getattr(choice.message, "refusal", None) if choice and choice.message else None
+        )
+        has_refusal = isinstance(refusal_raw, str) and bool(refusal_raw.strip())
+        reasoning_raw = (
+            getattr(choice.message, "reasoning_content", None)
+            if choice and choice.message
+            else None
+        )
+        has_reasoning = isinstance(reasoning_raw, str) and bool(reasoning_raw.strip())
+        has_tool_calls = (
+            bool(getattr(choice.message, "tool_calls", None))
+            if choice and choice.message
+            else False
+        )
 
         usage = getattr(raw_response, "usage", None)
         prompt_tokens = usage.prompt_tokens if usage else None
@@ -302,26 +398,60 @@ class UnifiedLLMClient:
         total_tokens = usage.total_tokens if usage else None
 
         resolved_model = getattr(raw_response, "model", target_model)
-        logger.info(
-            "LLM completion succeeded (role=%s, model=%s, duration_ms=%d, total_tokens=%s)",
-            self._role.value,
-            resolved_model,
-            duration_ms,
-            total_tokens,
-            extra={
-                "context": {
-                    "role": self._role.value,
-                    "model": resolved_model,
-                    "duration_ms": duration_ms,
-                    "prompt_tokens": prompt_tokens,
-                    "completion_tokens": completion_tokens,
-                    "total_tokens": total_tokens,
-                }
-            },
-        )
+        content_chars = len(content.strip())
+        if choice is None or content_chars == 0:
+            logger.warning(
+                "LLM completion returned empty content "
+                "(role=%s, model=%s, finish_reason=%s, completion_tokens=%s, "
+                "has_refusal=%s, has_reasoning=%s, has_tool_calls=%s, raw_content_type=%s)",
+                self._role.value,
+                resolved_model,
+                finish_reason,
+                completion_tokens,
+                has_refusal,
+                has_reasoning,
+                has_tool_calls,
+                type(raw_content).__name__,
+                extra={
+                    "context": {
+                        "role": self._role.value,
+                        "model": resolved_model,
+                        "duration_ms": duration_ms,
+                        "finish_reason": finish_reason,
+                        "completion_tokens": completion_tokens,
+                        "has_refusal": has_refusal,
+                        "has_reasoning": has_reasoning,
+                        "has_tool_calls": has_tool_calls,
+                        "raw_content_type": type(raw_content).__name__,
+                    }
+                },
+            )
+        else:
+            logger.info(
+                "LLM completion succeeded (role=%s, model=%s, duration_ms=%d, "
+                "total_tokens=%s, finish_reason=%s, content_chars=%d)",
+                self._role.value,
+                resolved_model,
+                duration_ms,
+                total_tokens,
+                finish_reason,
+                content_chars,
+                extra={
+                    "context": {
+                        "role": self._role.value,
+                        "model": resolved_model,
+                        "duration_ms": duration_ms,
+                        "prompt_tokens": prompt_tokens,
+                        "completion_tokens": completion_tokens,
+                        "total_tokens": total_tokens,
+                        "finish_reason": finish_reason,
+                        "content_chars": content_chars,
+                    }
+                },
+            )
 
         return LLMResponse(
-            content=content or "",
+            content=content,
             role=choice.message.role if choice and choice.message else "assistant",
             model=resolved_model,
             finish_reason=finish_reason,

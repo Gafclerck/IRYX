@@ -44,7 +44,9 @@ COPY --chown=iryx:iryx backend/migrations /app/backend/migrations
 COPY --chown=iryx:iryx backend/src /app/backend/src
 COPY --chown=iryx:iryx backend/docker/entrypoint-api.sh /usr/local/bin/entrypoint-api.sh
 
-RUN chmod 0755 /usr/local/bin/entrypoint-api.sh
+RUN sed -i 's/\r$//' /usr/local/bin/entrypoint-api.sh \
+    && chown iryx:iryx /usr/local/bin/entrypoint-api.sh \
+    && chmod 0755 /usr/local/bin/entrypoint-api.sh
 
 WORKDIR /app/backend
 USER iryx:iryx

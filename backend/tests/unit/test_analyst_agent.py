@@ -800,3 +800,126 @@ async def test_analyst_analyze_sync_within_active_event_loop() -> None:
     assert result.status == "completed"
     assert len(result.findings) == 1
     assert result.findings[0].title == "Constat event loop"
+
+
+@pytest.mark.asyncio
+async def test_analyst_retry_prompt_bounds_uuids_and_stratifies_tools() -> None:
+    """Verify 2000 observations across 2 tools do NOT explode retry prompt and sample both tools."""
+    tool_a = str(uuid.uuid4())
+    tool_b = str(uuid.uuid4())
+    many_obs = [
+        {
+            "id": str(uuid.uuid4()),
+            "tool_name": "parse_evtx",
+            "tool_execution_id": tool_a,
+            "normalized_content": {"event_id": 4624, "idx": i},
+        }
+        for i in range(1990)
+    ] + [
+        {
+            "id": str(uuid.uuid4()),
+            "tool_name": "analyze_memory",
+            "tool_execution_id": tool_b,
+            "normalized_content": {"plugin_name": "windows.malfind", "pid": 400 + i},
+        }
+        for i in range(10)
+    ]
+
+    captured_messages: list[list[dict[str, str]]] = []
+
+    async def _fake_complete(messages: list[dict[str, str]], **kwargs: object) -> LLMResponse:
+        captured_messages.append([dict(m) for m in messages])
+        if len(captured_messages) == 1:
+            return LLMResponse(content="not valid json", role="assistant", model="m")
+        payload = {
+            "summary": "Corrélation EVTX + Mémoire.",
+            "findings": [
+                {
+                    "title": "Injection détectée par malfind",
+                    "severity": "critical",
+                    "confidence": "high",
+                    "finding_type": "fact",
+                    "observation_refs": [many_obs[-1]["id"]],
+                    "tool_execution_refs": [tool_b],
+                }
+            ],
+        }
+        return LLMResponse(content=json.dumps(payload), role="assistant", model="m")
+
+    mock_llm = MagicMock(spec=UnifiedLLMClient)
+    mock_llm.complete = AsyncMock(side_effect=_fake_complete)
+
+    agent = AnalystAgent(llm_client=mock_llm)
+    res = await agent.analyze(observations=many_obs)
+
+    assert res.status == "completed"
+    assert res.retries_used == 1
+    # Initial prompt must include BOTH parse_evtx and analyze_memory via stratified sampling
+    initial_user_prompt = captured_messages[0][1]["content"]
+    assert "parse_evtx" in initial_user_prompt
+    assert "analyze_memory" in initial_user_prompt
+    # Retry prompt must NOT dump all 2000 UUIDs (~76 KB)
+    retry_prompt = captured_messages[1][-1]["content"]
+    assert len(retry_prompt) < 6000
+
+
+@pytest.mark.asyncio
+async def test_analyst_catches_llm_service_unavailable_cleanly() -> None:
+    """Verify AnalystAgent catches LLMServiceUnavailableException and returns status='failed'."""
+    from iryx.core.exceptions import LLMServiceUnavailableException
+
+    mock_llm = MagicMock(spec=UnifiedLLMClient)
+    mock_llm.complete = AsyncMock(
+        side_effect=LLMServiceUnavailableException("API RodiumAi indisponible")
+    )
+
+    agent = AnalystAgent(llm_client=mock_llm)
+    res = await agent.analyze(
+        observations=[
+            {
+                "id": str(uuid.uuid4()),
+                "tool_name": "parse_evtx",
+                "tool_execution_id": str(uuid.uuid4()),
+                "normalized_content": {"event_id": 4688},
+            }
+        ]
+    )
+    assert res.status == "failed"
+    assert len(res.errors) == 1
+    assert "LLMServiceUnavailableException" in res.errors[0]
+
+
+def test_analyst_analyze_sync_closes_owned_llm_client() -> None:
+    """Verify analyze_sync closes an internally-created LLM client before exiting asyncio.run."""
+    obs_id = uuid.uuid4()
+    tool_id = uuid.uuid4()
+    closed_calls = 0
+
+    class OwnedStubClient:
+        async def complete(self, messages: object, **kwargs: object) -> LLMResponse:
+            payload = {
+                "summary": "OK",
+                "findings": [
+                    {
+                        "title": "Constat",
+                        "severity": "low",
+                        "confidence": "medium",
+                        "finding_type": "fact",
+                        "observation_refs": [str(obs_id)],
+                        "tool_execution_refs": [str(tool_id)],
+                    }
+                ],
+            }
+            return LLMResponse(content=json.dumps(payload), role="assistant", model="m")
+
+        async def close(self) -> None:
+            nonlocal closed_calls
+            closed_calls += 1
+
+    agent = AnalystAgent(llm_client=None, llm_factory=lambda _role: OwnedStubClient())  # type: ignore[return-value]
+    res = agent.analyze_sync(
+        observations=[{"id": str(obs_id), "tool_name": "t", "tool_execution_id": str(tool_id)}]
+    )
+    assert res.status == "completed"
+    assert closed_calls == 1
+

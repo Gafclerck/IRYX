@@ -219,6 +219,8 @@ class InvestigationService:
             investigation_run_id=run.id,
             phase_name=PhaseName.TRIAGE,
             status=PhaseStatus.ACTIVE,
+            progress=0,
+            last_message="Qualification initiale des preuves...",
             started_at=now,
         )
         self.db.add(initial_phase)
@@ -526,6 +528,8 @@ class InvestigationService:
                 investigation_run_id=run.id,
                 phase_name=PhaseName.EXECUTOR,
                 status=PhaseStatus.ACTIVE,
+                progress=0,
+                last_message="Initialisation de l'exécution des outils forensiques...",
                 started_at=now,
             )
             self.db.add(next_phase)
@@ -606,6 +610,8 @@ class InvestigationService:
                 investigation_run_id=run.id,
                 phase_name=PhaseName.EXECUTOR,
                 status=PhaseStatus.ACTIVE,
+                progress=0,
+                last_message="Initialisation de l'exécution des outils forensiques...",
                 started_at=now,
             )
             self.db.add(next_phase)
@@ -632,6 +638,8 @@ class InvestigationService:
                     investigation_run_id=run.id,
                     phase_name=PhaseName.PLANNER,
                     status=PhaseStatus.ACTIVE,
+                    progress=0,
+                    last_message="Replanification en cours avec retour analyste...",
                     started_at=now,
                 )
                 self.db.add(next_phase)
@@ -822,6 +830,8 @@ class InvestigationService:
                 investigation_run_id=run.id,
                 phase_name=PhaseName.GATE_H3,
                 status=PhaseStatus.ACTIVE,
+                progress=0,
+                last_message="En attente d'autorisation de confidentialité H3...",
                 started_at=now,
             )
             self.db.add(next_phase)
@@ -1048,6 +1058,8 @@ class InvestigationService:
                 investigation_run_id=run.id,
                 phase_name=PhaseName.REPORTING,
                 status=PhaseStatus.ACTIVE,
+                progress=0,
+                last_message="Initialisation de la rédaction du rapport...",
                 started_at=now,
             )
             self.db.add(next_phase)
@@ -1065,6 +1077,8 @@ class InvestigationService:
                 investigation_run_id=run.id,
                 phase_name=PhaseName.REPORTING,
                 status=PhaseStatus.ACTIVE,
+                progress=0,
+                last_message="Initialisation de la rédaction du rapport...",
                 started_at=now,
             )
             self.db.add(next_phase)
@@ -1339,6 +1353,11 @@ class InvestigationService:
         case_id: uuid.UUID,
         run_id: uuid.UUID,
         error_count: int = 0,
+        *,
+        progress: int | None = None,
+        last_message: str | None = None,
+        error_message: str | None = None,
+        duration_ms: int | None = None,
     ) -> InvestigationRun:
         """Mark executor phase completed, increment error count, and transition to analyst."""
         run = self.db.scalar(
@@ -1363,7 +1382,7 @@ class InvestigationService:
         run.status = InvestigationStatus.RUNNING
         run.updated_at = now
 
-        # Close active executor phase if present
+        # Close active executor phase if present and persist real telemetry
         active_phase = self.db.scalar(
             select(Phase)
             .where(
@@ -1376,13 +1395,27 @@ class InvestigationService:
         if active_phase is not None:
             active_phase.status = PhaseStatus.COMPLETED
             active_phase.completed_at = now
+            active_phase.progress = (
+                progress if progress is not None else (100 if error_count == 0 else 50)
+            )
+            if last_message is not None:
+                active_phase.last_message = last_message[:512]
+            if error_message is not None:
+                active_phase.error_message = error_message[:2000]
+            active_phase.duration_ms = (
+                duration_ms
+                if duration_ms is not None
+                else max(0, int((now - _utc(active_phase.started_at)).total_seconds() * 1000))
+            )
 
-        # Open next phase: analyst
+        # Open next phase: analyst with live initial message
         next_phase = Phase(
             id=uuid.uuid4(),
             investigation_run_id=run.id,
             phase_name=PhaseName.ANALYST,
             status=PhaseStatus.ACTIVE,
+            progress=0,
+            last_message="Analyse des observations forensiques...",
             started_at=now,
         )
         self.db.add(next_phase)
@@ -1407,6 +1440,11 @@ class InvestigationService:
         case_id: uuid.UUID,
         run_id: uuid.UUID,
         error_count: int = 0,
+        *,
+        progress: int | None = None,
+        last_message: str | None = None,
+        error_message: str | None = None,
+        duration_ms: int | None = None,
     ) -> InvestigationRun:
         """Suspend investigation run during executor phase due to a blocking error."""
         run = self.db.scalar(
@@ -1430,11 +1468,103 @@ class InvestigationService:
         run.status = InvestigationStatus.PAUSED
         run.current_phase = PhaseName.EXECUTOR
         run.updated_at = now
+
+        active_phase = self.db.scalar(
+            select(Phase)
+            .where(
+                Phase.investigation_run_id == run.id,
+                Phase.phase_name.in_([PhaseName.EXECUTOR, PhaseName.EXECUTION]),
+                Phase.status == PhaseStatus.ACTIVE,
+            )
+            .order_by(Phase.started_at.desc())
+        )
+        if active_phase is not None:
+            if progress is not None:
+                active_phase.progress = progress
+            if last_message is not None:
+                active_phase.last_message = last_message[:512]
+            if error_message is not None:
+                active_phase.error_message = error_message[:2000]
+            if duration_ms is not None:
+                active_phase.duration_ms = duration_ms
+
         self.db.commit()
         self.db.refresh(run)
 
         logger.warning(
             "Investigation run paused at executor due to blocking error",
+            extra={
+                "context": {
+                    "case_id": str(case_id),
+                    "run_id": str(run_id),
+                    "error_count": run.error_count,
+                    "status": str(run.status),
+                }
+            },
+        )
+        return run
+
+    def fail_executor_phase(
+        self,
+        case_id: uuid.UUID,
+        run_id: uuid.UUID,
+        error_count: int = 0,
+        *,
+        last_message: str | None = None,
+        error_message: str | None = None,
+        duration_ms: int | None = None,
+    ) -> InvestigationRun:
+        """Mark executor phase and run as FAILED when zero plan steps succeeded."""
+        run = self.db.scalar(
+            select(InvestigationRun)
+            .where(
+                InvestigationRun.id == run_id,
+                InvestigationRun.case_id == case_id,
+            )
+            .with_for_update()
+        )
+        if run is None:
+            raise InvestigationNotFoundException(
+                message=(
+                    "La session d'investigation demandée n'existe pas ou "
+                    "n'appartient pas à ce dossier."
+                )
+            )
+
+        now = datetime.now(UTC)
+        run.error_count += max(error_count, 0)
+        run.status = InvestigationStatus.FAILED
+        run.current_phase = PhaseName.EXECUTOR
+        run.updated_at = now
+
+        active_phase = self.db.scalar(
+            select(Phase)
+            .where(
+                Phase.investigation_run_id == run.id,
+                Phase.phase_name.in_([PhaseName.EXECUTOR, PhaseName.EXECUTION]),
+                Phase.status == PhaseStatus.ACTIVE,
+            )
+            .order_by(Phase.started_at.desc())
+        )
+        if active_phase is not None:
+            active_phase.status = PhaseStatus.FAILED
+            active_phase.completed_at = now
+            active_phase.progress = 0
+            if last_message is not None:
+                active_phase.last_message = last_message[:512]
+            if error_message is not None:
+                active_phase.error_message = error_message[:2000]
+            active_phase.duration_ms = (
+                duration_ms
+                if duration_ms is not None
+                else max(0, int((now - _utc(active_phase.started_at)).total_seconds() * 1000))
+            )
+
+        self.db.commit()
+        self.db.refresh(run)
+
+        logger.error(
+            "Investigation run failed at executor (0 steps succeeded)",
             extra={
                 "context": {
                     "case_id": str(case_id),

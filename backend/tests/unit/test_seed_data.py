@@ -26,8 +26,9 @@ from iryx.db.base import Base
 from iryx.evidence.models import Evidence, IngestionRun, IngestionStatus
 from iryx.gateway.base import ToolExecutionContext
 from iryx.gateway.tools.evtx_parser import EvtxParserParameters, EvtxParserTool
+from iryx.gateway.tools.log_parser import LogCsvParserParameters, LogCsvParserTool
 from iryx.gateway.tools.prefetch_parser import PrefetchParserParameters, PrefetchParserTool
-from iryx.scripts import seed_data
+from iryx.scripts import demo_evidence, seed_data
 
 
 @pytest.fixture
@@ -116,8 +117,28 @@ def test_seed_demo_data_nominal(
     assert {item.original_name for item in summary.evidences} == {
         "Security.evtx",
         "POWERSHELL.EXE-DEMO1234.pf",
+        "edr_network_events.log",
+    }
+    assert len(summary.cases) == 3
+    assert [c.case_title for c in summary.cases] == [
+        demo_evidence.CASE_1_TITLE,
+        demo_evidence.CASE_2_TITLE,
+        demo_evidence.CASE_3_TITLE,
+    ]
+    assert {ev.original_name for ev in summary.cases[1].evidences} == {
+        "Security.evtx",
+        "POWERSHELL.EXE-DEMO1234.pf",
         "MEMORY.DMP",
     }
+    assert {ev.original_name for ev in summary.cases[2].evidences} == {
+        "Security.evtx",
+        "POWERSHELL.EXE-DEMO1234.pf",
+        "MEMORY_KERNEL.dmp",
+    }
+    case2_types = {ev.original_name: ev.detected_type for ev in summary.cases[1].evidences}
+    case3_types = {ev.original_name: ev.detected_type for ev in summary.cases[2].evidences}
+    assert case2_types["MEMORY.DMP"] == "application/x-ms-minidump"
+    assert case3_types["MEMORY_KERNEL.dmp"] == "application/x-ms-crashdump"
 
     with session_factory() as session:
         organization = session.scalar(
@@ -140,13 +161,13 @@ def test_seed_demo_data_nominal(
             assert memberships[user.id].organization_id == organization.id
             assert memberships[user.id].role == spec.role.value
 
-        case = session.scalar(select(Case).where(Case.title == seed_data.CASE_TITLE))
-        assert case is not None
-        assert case.organization_id == organization.id
-        assert case.status == CaseStatus.OPEN
+        cases = session.scalars(select(Case).where(Case.organization_id == organization.id)).all()
+        assert len(cases) == 3
+        for c in cases:
+            assert c.status == CaseStatus.OPEN
 
-        evidences = session.scalars(select(Evidence).where(Evidence.case_id == case.id)).all()
-        assert len(evidences) == 3
+        evidences = session.scalars(select(Evidence)).all()
+        assert len(evidences) == 9
         for evidence in evidences:
             assert evidence.file_size > 0
             assert evidence.sha256 is not None
@@ -177,9 +198,9 @@ def test_seed_is_idempotent_on_second_run(
     assert _count(session_factory, Organization) == 1
     assert _count(session_factory, User) == 4
     assert _count(session_factory, Membership) == 4
-    assert _count(session_factory, Case) == 1
-    assert _count(session_factory, Evidence) == 3
-    assert _count(session_factory, IngestionRun) == 3
+    assert _count(session_factory, Case) == 3
+    assert _count(session_factory, Evidence) == 9
+    assert _count(session_factory, IngestionRun) == 9
 
     with session_factory() as session:
         for evidence in session.scalars(select(Evidence)).all():
@@ -187,6 +208,74 @@ def test_seed_is_idempotent_on_second_run(
             run = _latest_run(session, evidence.id)
             assert run is not None
             assert run.status == IngestionStatus.COMPLETED
+
+
+async def test_seeded_edr_log_is_parsed_by_log_parser_tool(
+    patched_seed: None,
+    session_factory: sessionmaker[Session],
+    settings: Settings,
+) -> None:
+    summary = seed_data.seed_demo_data()
+    case1_id = uuid.UUID(summary.case_id)
+
+    with session_factory() as session:
+        evidence = session.scalar(
+            select(Evidence).where(
+                Evidence.case_id == case1_id,
+                Evidence.original_name == demo_evidence.EDR_LOG_NAME,
+            )
+        )
+        assert evidence is not None
+        path = _staging_path(settings, evidence)
+
+    result = await LogCsvParserTool().execute(
+        LogCsvParserParameters(file_path=str(path)),
+        ToolExecutionContext(case_id=case1_id),
+    )
+    assert result.status == "success"
+    assert len(result.observations) == 5
+
+
+def test_seed_removes_legacy_synthetic_memory_dump_from_case1(
+    patched_seed: None,
+    session_factory: sessionmaker[Session],
+    settings: Settings,
+) -> None:
+    summary = seed_data.seed_demo_data()
+    case1_id = uuid.UUID(summary.case_id)
+    legacy_content = demo_evidence.generate_memory_dump_extract()
+    legacy_sha = hashlib.sha256(legacy_content).hexdigest()
+    legacy_id = uuid.uuid4()
+
+    with session_factory() as session:
+        legacy_ev = Evidence(
+            id=legacy_id,
+            case_id=case1_id,
+            original_name=demo_evidence.MEMORY_DUMP_NAME,
+            file_size=len(legacy_content),
+            sha256=legacy_sha,
+            detected_type="application/x-ms-minidump",
+        )
+        session.add(legacy_ev)
+        session.commit()
+
+    legacy_bin = Path(settings.evidence_staging_path) / f"{legacy_id}.bin"
+    legacy_bin.write_bytes(legacy_content)
+
+    seed_data.seed_demo_data()
+
+    assert not legacy_bin.exists()
+    with session_factory() as session:
+        assert session.get(Evidence, legacy_id) is None
+        case1_names = {
+            ev.original_name
+            for ev in session.scalars(select(Evidence).where(Evidence.case_id == case1_id)).all()
+        }
+        assert case1_names == {
+            "Security.evtx",
+            "POWERSHELL.EXE-DEMO1234.pf",
+            "edr_network_events.log",
+        }
 
 
 def test_seed_repairs_invalid_demo_password(

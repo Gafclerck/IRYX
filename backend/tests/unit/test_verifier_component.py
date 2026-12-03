@@ -573,3 +573,53 @@ def test_hallucinated_reference_exception_structure() -> None:
     assert isinstance(exc, ValidationException)
     assert exc.code == "HALLUCINATED_REFERENCE_DETECTED"
     assert "Référence forensique inexistante" in exc.message
+
+
+def test_verifier_rejects_failed_tool_execution_and_unlinked_observation(
+    setup_test_data: dict[str, Any], db_session: Session
+) -> None:
+    """Verify Verifier rejects failed ToolExecution or mismatched tool_execution_id."""
+    data = setup_test_data
+    case_1 = data["case_1"]
+    obs_case1 = data["obs_case1"]
+
+    failed_tool = ToolExecution(
+        case_id=case_1.id,
+        tool_name="analyze_memory",
+        tool_version="2.7.0",
+        agent_role="Executor",
+        status=ToolExecutionStatus.ERROR,
+        error_message="Volatility failed",
+    )
+    other_success_tool = ToolExecution(
+        case_id=case_1.id,
+        tool_name="parse_registry",
+        tool_version="1.0.0",
+        agent_role="Executor",
+        status=ToolExecutionStatus.SUCCESS,
+        result_sha256="a" * 64,
+    )
+    db_session.add_all([failed_tool, other_success_tool])
+    db_session.commit()
+
+    f_failed_tool = {
+        "title": "Constat sur outil en erreur",
+        "observation_refs": [str(obs_case1.id)],
+        "tool_execution_refs": [str(failed_tool.id)],
+    }
+    f_unlinked_obs = {
+        "title": "Constat avec observation d'un autre outil non cité",
+        # Linked to tool_exec_case1, NOT other_success_tool
+        "observation_refs": [str(obs_case1.id)],
+        "tool_execution_refs": [str(other_success_tool.id)],
+    }
+
+    verifier = FindingVerifier(db=db_session)
+    res = verifier.verify_sync(findings=[f_failed_tool, f_unlinked_obs], case_id=case_1.id)
+
+    assert res.total_findings == 2
+    assert res.verified_count == 0
+    assert res.rejected_count == 2
+    assert any("échec" in err for err in res.details[0].errors)
+    assert any("non issues" in err for err in res.details[1].errors)
+

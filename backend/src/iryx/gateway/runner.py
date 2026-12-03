@@ -113,6 +113,7 @@ class ToolRunner:
     ) -> None:
         self.db = db
         self.registry = registry or default_registry
+        self._db_lock = asyncio.Lock()
 
     async def execute_tool(
         self,
@@ -178,24 +179,25 @@ class ToolRunner:
         except (TimeoutError, ToolExecutionTimeoutException) as exc:
             duration_ms = max(int((time.perf_counter() - start_time) * 1000), 0)
             if self.db is not None:
-                execution = ToolExecution(
-                    case_id=context.case_id,
-                    tool_name=tool.name,
-                    tool_version=tool.version,
-                    agent_role=context.agent_role,
-                    parameters=params_dict,
-                    result_sha256=None,
-                    duration_ms=duration_ms,
-                    status=ToolExecutionStatus.TIMEOUT,
-                    error_message=f"Dépassement du délai d'expiration ({timeout}s)",
-                )
-                self.db.add(execution)
-                try:
-                    self.db.commit()
-                    self.db.refresh(execution)
-                except Exception:
-                    self.db.rollback()
-                    raise
+                async with self._db_lock:
+                    execution = ToolExecution(
+                        case_id=context.case_id,
+                        tool_name=tool.name,
+                        tool_version=tool.version,
+                        agent_role=context.agent_role,
+                        parameters=params_dict,
+                        result_sha256=None,
+                        duration_ms=duration_ms,
+                        status=ToolExecutionStatus.TIMEOUT,
+                        error_message=f"Dépassement du délai d'expiration ({timeout}s)",
+                    )
+                    self.db.add(execution)
+                    try:
+                        self.db.commit()
+                        self.db.refresh(execution)
+                    except Exception:
+                        self.db.rollback()
+                        raise
             if isinstance(exc, ToolExecutionTimeoutException):
                 raise
             raise ToolExecutionTimeoutException(
@@ -215,99 +217,103 @@ class ToolRunner:
             duration_ms = max(int((time.perf_counter() - start_time) * 1000), 0)
             error_msg = str(exc) or type(exc).__name__
             if self.db is not None:
-                execution = ToolExecution(
-                    case_id=context.case_id,
-                    tool_name=tool.name,
-                    tool_version=tool.version,
-                    agent_role=context.agent_role,
-                    parameters=params_dict,
-                    result_sha256=None,
-                    duration_ms=duration_ms,
-                    status=ToolExecutionStatus.ERROR,
-                    error_message=error_msg,
-                )
-                self.db.add(execution)
-                try:
-                    self.db.commit()
-                    self.db.refresh(execution)
-                except Exception:
-                    self.db.rollback()
-                    raise
+                async with self._db_lock:
+                    execution = ToolExecution(
+                        case_id=context.case_id,
+                        tool_name=tool.name,
+                        tool_version=tool.version,
+                        agent_role=context.agent_role,
+                        parameters=params_dict,
+                        result_sha256=None,
+                        duration_ms=duration_ms,
+                        status=ToolExecutionStatus.ERROR,
+                        error_message=error_msg,
+                    )
+                    self.db.add(execution)
+                    try:
+                        self.db.commit()
+                        self.db.refresh(execution)
+                    except Exception:
+                        self.db.rollback()
+                        raise
             raise ToolExecutionFailedException(
                 f"Erreur interne lors de l'exécution de l'outil '{tool.name}': {error_msg}"
             ) from exc
 
         # 4. Nominal completion: compute duration, SHA-256 fingerprint, and persist execution
         duration_ms = max(int((time.perf_counter() - start_time) * 1000), 1)
-        sha256 = compute_sha256(result.raw_output)
+        sha256 = await asyncio.to_thread(compute_sha256, result.raw_output)
         result.result_sha256 = sha256
         result.duration_ms = duration_ms
         result.status = ToolExecutionStatus.SUCCESS
 
         if self.db is not None:
-            execution = ToolExecution(
-                case_id=context.case_id,
-                tool_name=tool.name,
-                tool_version=tool.version,
-                agent_role=context.agent_role,
-                parameters=params_dict,
-                result_sha256=sha256,
-                duration_ms=duration_ms,
-                status=ToolExecutionStatus.SUCCESS,
-                error_message=None,
-            )
-            self.db.add(execution)
-            self.db.flush()
-
-            created_observations: list[tuple[dict[str, Any], Observation, uuid.UUID | None]] = []
-            if result.observations:
-                obs_models: list[Observation] = []
-                for obs_data in result.observations:
-                    ts = obs_data.get("timestamp_utc")
-                    if isinstance(ts, str):
-                        try:
-                            ts = datetime.fromisoformat(ts)
-                        except ValueError:
-                            ts = None
-                    src_id = obs_data.get("source_id") or context.evidence_id
-                    if isinstance(src_id, str):
-                        try:
-                            src_id = uuid.UUID(src_id)
-                        except ValueError:
-                            src_id = None
-                    raw_norm = obs_data.get("normalized_content")
-                    normalized_content = raw_norm if raw_norm is not None else dict(obs_data)
-                    obs = Observation(
-                        case_id=context.case_id,
-                        source_id=src_id,
-                        tool_name=tool.name,
-                        tool_execution_id=execution.id,
-                        normalized_content=normalized_content,
-                        timestamp_utc=ts,
-                        source_location=obs_data.get("source_location"),
-                    )
-                    obs_models.append(obs)
-                    created_observations.append((obs_data, obs, src_id))
-                self.db.add_all(obs_models)
+            async with self._db_lock:
+                execution = ToolExecution(
+                    case_id=context.case_id,
+                    tool_name=tool.name,
+                    tool_version=tool.version,
+                    agent_role=context.agent_role,
+                    parameters=params_dict,
+                    result_sha256=sha256,
+                    duration_ms=duration_ms,
+                    status=ToolExecutionStatus.SUCCESS,
+                    error_message=None,
+                )
+                self.db.add(execution)
                 self.db.flush()
 
-            exec_id_str = str(execution.id)
-            try:
-                self.db.commit()
-                self.db.refresh(execution)
-            except Exception:
-                self.db.rollback()
-                raise
-            for obs_data, obs_model, obs_source_id in created_observations:
-                obs_data["id"] = str(obs_model.id)
-                obs_data["tool_name"] = tool.name
-                obs_data["tool_execution_id"] = exec_id_str
-                if obs_source_id is not None:
-                    obs_data["source_id"] = str(obs_source_id)
-            result.tool_execution_id = execution.id
+                created_observations: list[
+                    tuple[dict[str, Any], Observation, uuid.UUID | None]
+                ] = []
+                if result.observations:
+                    obs_models: list[Observation] = []
+                    for obs_data in result.observations:
+                        ts = obs_data.get("timestamp_utc")
+                        if isinstance(ts, str):
+                            try:
+                                ts = datetime.fromisoformat(ts)
+                            except ValueError:
+                                ts = None
+                        src_id = obs_data.get("source_id") or context.evidence_id
+                        if isinstance(src_id, str):
+                            try:
+                                src_id = uuid.UUID(src_id)
+                            except ValueError:
+                                src_id = None
+                        raw_norm = obs_data.get("normalized_content")
+                        normalized_content = raw_norm if raw_norm is not None else dict(obs_data)
+                        obs = Observation(
+                            case_id=context.case_id,
+                            source_id=src_id,
+                            tool_name=tool.name,
+                            tool_execution_id=execution.id,
+                            normalized_content=normalized_content,
+                            timestamp_utc=ts,
+                            source_location=obs_data.get("source_location"),
+                        )
+                        obs_models.append(obs)
+                        created_observations.append((obs_data, obs, src_id))
+                    self.db.add_all(obs_models)
+                    self.db.flush()
+
+                exec_id_str = str(execution.id)
+                try:
+                    self.db.commit()
+                    self.db.refresh(execution)
+                except Exception:
+                    self.db.rollback()
+                    raise
+                for obs_data, obs_model, obs_source_id in created_observations:
+                    obs_data["id"] = str(obs_model.id)
+                    obs_data["tool_name"] = tool.name
+                    obs_data["tool_execution_id"] = exec_id_str
+                    if obs_source_id is not None:
+                        obs_data["source_id"] = str(obs_source_id)
+                result.tool_execution_id = execution.id
             result.agent_payload = None
-            result.agent_payload = result.to_agent_payload()
+            result.agent_payload = await asyncio.to_thread(result.to_agent_payload)
         else:
-            result.agent_payload = result.to_agent_payload()
+            result.agent_payload = await asyncio.to_thread(result.to_agent_payload)
 
         return result

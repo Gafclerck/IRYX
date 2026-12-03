@@ -872,3 +872,27 @@ async def test_missing_evidence_id_raises_validation_exception(
     assert "Preuve introuvable" in str(exc_info.value)
     exec_record = db_session.query(ToolExecution).filter_by(case_id=test_case.id).first()
     assert exec_record is None
+
+
+@pytest.mark.asyncio
+async def test_mdmp_usermode_minidump_is_rejected_before_running_volatility(
+    tmp_path: Path,
+) -> None:
+    """User-mode MDMP minidumps must fail fast with a clear explanation."""
+    mdmp_file = tmp_path / "MEMORY.DMP"
+    mdmp_file.write_bytes(b"MDMP\x93\xa7\x00\x00" + b"\x00" * 64)
+
+    tool = Volatility3Tool()
+    ctx = ToolExecutionContext(case_id=uuid.uuid4())
+    params = Volatility3Parameters(file_path=str(mdmp_file), plugin_name="windows.pslist")
+
+    with patch(
+        "iryx.gateway.tools.volatility_analyzer.run_command_safely",
+        new_callable=AsyncMock,
+    ) as mock_run:
+        with pytest.raises(VolatilityExecutionError) as exc_info:
+            await tool.execute(params, ctx)
+        mock_run.assert_not_awaited()
+
+    assert "minidump applicatif (MDMP)" in str(exc_info.value)
+    assert "PAGEDU64" in str(exc_info.value)

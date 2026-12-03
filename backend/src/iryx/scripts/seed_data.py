@@ -33,14 +33,19 @@ from iryx.core.security import hash_password, verify_password
 from iryx.db.session import SessionLocal
 from iryx.evidence.models import Evidence, IngestionRun, IngestionStatus
 from iryx.evidence.tasks import process_evidence_ingestion
-from iryx.scripts.demo_evidence import DemoEvidence, build_demo_evidences
+from iryx.scripts.demo_evidence import (
+    CASE_1_DESCRIPTION,
+    CASE_1_TITLE,
+    MEMORY_DUMP_NAME,
+    DemoCaseSpec,
+    DemoEvidence,
+    build_demo_cases,
+    generate_memory_dump_extract,
+)
 
 ORGANIZATION_NAME = "Banque Atlantique DFIR"
-CASE_TITLE = "Attaque Ransomware Serveur AD"
-CASE_DESCRIPTION = (
-    "Incident de démonstration : chiffrement ransomware d'un serveur Active Directory, "
-    "exécution PowerShell suspecte et collecte de preuves Windows."
-)
+CASE_TITLE = CASE_1_TITLE
+CASE_DESCRIPTION = CASE_1_DESCRIPTION
 
 DEMO_PASSWORD_WARNING = (
     "AVERTISSEMENT : les identifiants ci-dessus sont réservés à la démonstration. "
@@ -91,6 +96,15 @@ class SeededEvidence:
 
 
 @dataclass(frozen=True, slots=True)
+class SeededCase:
+    """One seeded demonstration case and its sealed evidences."""
+
+    case_id: str
+    case_title: str
+    evidences: tuple[SeededEvidence, ...]
+
+
+@dataclass(frozen=True, slots=True)
 class SeedSummary:
     """Result of a successful demo seeding run."""
 
@@ -98,6 +112,7 @@ class SeedSummary:
     case_id: str
     case_title: str
     evidences: tuple[SeededEvidence, ...]
+    cases: tuple[SeededCase, ...] = ()
 
 
 def _ensure_staging_directory(staging_path: str) -> Path:
@@ -173,20 +188,27 @@ def _ensure_membership(
     return membership
 
 
-def _ensure_case(db: Session, organization: Organization, creator: User) -> Case:
+def _ensure_case(
+    db: Session,
+    organization: Organization,
+    creator: User,
+    *,
+    title: str = CASE_TITLE,
+    description: str = CASE_DESCRIPTION,
+) -> Case:
     case = db.scalar(
         select(Case)
         .where(
             Case.organization_id == organization.id,
-            Case.title == CASE_TITLE,
+            Case.title == title,
         )
         .order_by(Case.created_at.asc(), Case.id.asc())
     )
     if case is None:
         case = Case(
             organization_id=organization.id,
-            title=CASE_TITLE,
-            description=CASE_DESCRIPTION,
+            title=title,
+            description=description,
             status=CaseStatus.OPEN,
             created_by=creator.id,
         )
@@ -197,10 +219,40 @@ def _ensure_case(db: Session, organization: Organization, creator: User) -> Case
     if case.status != CaseStatus.OPEN:
         case.status = CaseStatus.OPEN
     if not case.description:
-        case.description = CASE_DESCRIPTION
+        case.description = description
     if case.created_by is None:
         case.created_by = creator.id
     return case
+
+
+def _cleanup_legacy_case1_memory_dump(
+    db: Session,
+    case: Case,
+    staging_dir: Path,
+    expected_names: set[str],
+) -> None:
+    """Remove obsolete synthetic MEMORY.DMP from Case 1 when migrating to 3 test cases."""
+    if case.title != CASE_TITLE or MEMORY_DUMP_NAME in expected_names:
+        return
+    legacy_sha = hashlib.sha256(generate_memory_dump_extract()).hexdigest()
+    legacy_rows = list(
+        db.scalars(
+            select(Evidence).where(
+                Evidence.case_id == case.id,
+                Evidence.original_name == MEMORY_DUMP_NAME,
+                Evidence.sha256 == legacy_sha,
+            )
+        ).all()
+    )
+    for row in legacy_rows:
+        legacy_file = staging_dir / f"{row.id}.bin"
+        if legacy_file.is_file():
+            _make_writable(legacy_file)
+            with contextlib.suppress(OSError):
+                legacy_file.unlink()
+        db.delete(row)
+    if legacy_rows:
+        db.flush()
 
 
 def _ensure_evidence(
@@ -347,7 +399,7 @@ def _verify_sealed_evidence(
 
 
 def seed_demo_data() -> SeedSummary:
-    """Create or repair the demo dataset and return a printable summary.
+    """Create or repair the three demo cases and return a printable summary.
 
     Raises:
         SeedDataError: If the staging directory or a sealed evidence cannot be
@@ -356,10 +408,12 @@ def seed_demo_data() -> SeedSummary:
     """
     settings = get_settings()
     staging_dir = _ensure_staging_directory(settings.evidence_staging_path)
-    fixtures = build_demo_evidences()
+    case_specs: tuple[DemoCaseSpec, ...] = build_demo_cases()
 
     db = SessionLocal()
-    prepared: list[tuple[DemoEvidence, uuid.UUID, Path, str]] = []
+    prepared_by_case: list[
+        tuple[DemoCaseSpec, uuid.UUID, list[tuple[DemoEvidence, uuid.UUID, Path, str]]]
+    ] = []
     try:
         organization = _ensure_organization(db)
         users: dict[str, User] = {}
@@ -369,16 +423,29 @@ def seed_demo_data() -> SeedSummary:
             users[spec.email] = user
 
         admin = users[ADMIN_EMAIL]
-        case = _ensure_case(db, organization, admin)
-        case_id = case.id
-
-        for demo in fixtures:
-            expected_sha256 = hashlib.sha256(demo.content).hexdigest()
-            evidence = _ensure_evidence(db, case, demo, admin, expected_sha256)
-            _ensure_ingestion_run(db, evidence)
-            staging_path = staging_dir / f"{evidence.id}.bin"
-            _prepare_staging_file(staging_path, demo.content)
-            prepared.append((demo, evidence.id, staging_path, expected_sha256))
+        for spec in case_specs:
+            case = _ensure_case(
+                db,
+                organization,
+                admin,
+                title=spec.title,
+                description=spec.description,
+            )
+            _cleanup_legacy_case1_memory_dump(
+                db,
+                case,
+                staging_dir,
+                {ev.original_name for ev in spec.evidences},
+            )
+            case_prepared: list[tuple[DemoEvidence, uuid.UUID, Path, str]] = []
+            for demo in spec.evidences:
+                expected_sha256 = hashlib.sha256(demo.content).hexdigest()
+                evidence = _ensure_evidence(db, case, demo, admin, expected_sha256)
+                _ensure_ingestion_run(db, evidence)
+                staging_path = staging_dir / f"{evidence.id}.bin"
+                _prepare_staging_file(staging_path, demo.content)
+                case_prepared.append((demo, evidence.id, staging_path, expected_sha256))
+            prepared_by_case.append((spec, case.id, case_prepared))
 
         db.commit()
     except Exception:
@@ -387,29 +454,40 @@ def seed_demo_data() -> SeedSummary:
     finally:
         db.close()
 
-    sealed: list[SeededEvidence] = []
-    for demo, evidence_id, staging_path, expected_sha256 in prepared:
-        result = process_evidence_ingestion(str(evidence_id), str(staging_path))
-        if result.get("status") != "completed":
-            raise SeedDataError(
-                f"Le scellement de la preuve '{demo.original_name}' a échoué : "
-                f"{result.get('error', 'statut inconnu')}"
+    seeded_cases: list[SeededCase] = []
+    for spec, case_id, case_prepared in prepared_by_case:
+        sealed: list[SeededEvidence] = []
+        for demo, evidence_id, staging_path, expected_sha256 in case_prepared:
+            result = process_evidence_ingestion(str(evidence_id), str(staging_path))
+            if result.get("status") != "completed":
+                raise SeedDataError(
+                    f"Le scellement de la preuve '{demo.original_name}' a échoué : "
+                    f"{result.get('error', 'statut inconnu')}"
+                )
+            _apply_sealed_permissions(staging_path)
+            sealed.append(
+                _verify_sealed_evidence(
+                    evidence_id,
+                    demo.original_name,
+                    staging_path,
+                    expected_sha256,
+                )
             )
-        _apply_sealed_permissions(staging_path)
-        sealed.append(
-            _verify_sealed_evidence(
-                evidence_id,
-                demo.original_name,
-                staging_path,
-                expected_sha256,
+        seeded_cases.append(
+            SeededCase(
+                case_id=str(case_id),
+                case_title=spec.title,
+                evidences=tuple(sealed),
             )
         )
 
+    primary = seeded_cases[0]
     return SeedSummary(
         organization_name=ORGANIZATION_NAME,
-        case_id=str(case_id),
-        case_title=CASE_TITLE,
-        evidences=tuple(sealed),
+        case_id=primary.case_id,
+        case_title=primary.case_title,
+        evidences=primary.evidences,
+        cases=tuple(seeded_cases),
     )
 
 
@@ -420,7 +498,6 @@ def format_summary(summary: SeedSummary) -> str:
         "IRYX - Données de démonstration prêtes",
         "=" * 72,
         f"Organisation : {summary.organization_name}",
-        f"Dossier      : {summary.case_title} ({summary.case_id})",
         "Idempotence  : relance sans doublon, données existantes réutilisées et éléments "
         "manquants réparés.",
         "",
@@ -428,13 +505,29 @@ def format_summary(summary: SeedSummary) -> str:
     ]
     for spec in DEMO_USERS:
         lines.append(f"  - {spec.email} / {spec.password}  [{spec.role.value}]")
-    lines.extend(["", "Preuves scellées :"])
-    for evidence in summary.evidences:
-        lines.append(
-            f"  - {evidence.original_name} | {evidence.file_size} octets | {evidence.detected_type}"
+
+    cases_to_print = summary.cases or (
+        SeededCase(
+            case_id=summary.case_id,
+            case_title=summary.case_title,
+            evidences=summary.evidences,
+        ),
+    )
+    for idx, seeded_case in enumerate(cases_to_print, 1):
+        lines.extend(
+            [
+                "",
+                f"Dossier {idx}    : {seeded_case.case_title} ({seeded_case.case_id})",
+                "Preuves scellées :",
+            ]
         )
-        lines.append(f"    SHA-256 : {evidence.sha256}")
-        lines.append(f"    Fichier : {evidence.staging_path}")
+        for evidence in seeded_case.evidences:
+            lines.append(
+                f"  - {evidence.original_name} | {evidence.file_size} octets "
+                f"| {evidence.detected_type}"
+            )
+            lines.append(f"    SHA-256 : {evidence.sha256}")
+            lines.append(f"    Fichier : {evidence.staging_path}")
     lines.extend(["", DEMO_PASSWORD_WARNING, "=" * 72])
     return "\n".join(lines)
 

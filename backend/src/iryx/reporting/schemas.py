@@ -72,7 +72,7 @@ CANONICAL_SECTION_KEYS: tuple[str, ...] = (
 )
 
 _SECTION_ALIASES: dict[str, tuple[str, str]] = {
-    "resume_managerial": ("Résumé managérial", "resume_managerial"),
+    "resume managerial": ("Résumé managérial", "resume_managerial"),
     "résumé managérial": ("Résumé managérial", "resume_managerial"),
     "résumé": ("Résumé managérial", "resume_managerial"),
     "summary": ("Résumé managérial", "resume_managerial"),
@@ -82,12 +82,11 @@ _SECTION_ALIASES: dict[str, tuple[str, str]] = {
     "methodologie": ("Méthodologie", "methodologie"),
     "méthodologie": ("Méthodologie", "methodologie"),
     "methodology": ("Méthodologie", "methodologie"),
-    "chaine_des_preuves": ("Chaîne des preuves", "chaine_des_preuves"),
-    "chaîne des preuves": ("Chaîne des preuves", "chaine_des_preuves"),
     "chaine des preuves": ("Chaîne des preuves", "chaine_des_preuves"),
-    "chain_of_custody": ("Chaîne des preuves", "chaine_des_preuves"),
+    "chaîne des preuves": ("Chaîne des preuves", "chaine_des_preuves"),
+    "chain of custody": ("Chaîne des preuves", "chaine_des_preuves"),
     "observations": ("Observations", "observations"),
-    "constats_valides": ("Constats validés", "constats_valides"),
+    "constats valides": ("Constats validés", "constats_valides"),
     "constats validés": ("Constats validés", "constats_valides"),
     "findings": ("Constats validés", "constats_valides"),
     "chronologie": ("Chronologie", "chronologie"),
@@ -100,6 +99,12 @@ _SECTION_ALIASES: dict[str, tuple[str, str]] = {
 def _normalize_section_label(value: str) -> str:
     """Normalize a section label for alias matching."""
     return " ".join(value.strip().lower().replace("_", " ").split())
+
+
+def resolve_canonical_section_key(label: str) -> str | None:
+    """Return the canonical section key for a key/title alias, or None."""
+    canonical = _SECTION_ALIASES.get(_normalize_section_label(label))
+    return canonical[1] if canonical is not None else None
 
 
 class ReportSection(BaseModel):

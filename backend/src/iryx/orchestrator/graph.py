@@ -121,6 +121,50 @@ def _sync_phase_start(
             db.rollback()
 
 
+def _sync_phase_progress(
+    db: Any,
+    run_id: Any,
+    phase_name: str,
+    *,
+    progress: int,
+    message: str | None = None,
+) -> None:
+    """Persist intermediate heartbeat progress and status message on an active phase."""
+    if not isinstance(db, Session) or not run_id:
+        return
+    try:
+        run_uuid = uuid.UUID(str(run_id))
+    except (ValueError, TypeError):
+        return
+
+    try:
+        from iryx.orchestrator.models import InvestigationRun, Phase, PhaseStatus
+
+        active = db.scalar(
+            select(Phase)
+            .where(
+                Phase.investigation_run_id == run_uuid,
+                Phase.phase_name == phase_name,
+                Phase.status == PhaseStatus.ACTIVE,
+            )
+            .order_by(Phase.started_at.desc())
+        )
+        if active is None:
+            return
+        now = datetime.now(UTC)
+        active.progress = max(0, min(100, int(progress)))
+        if message is not None:
+            active.last_message = message[:512]
+        run = db.get(InvestigationRun, run_uuid)
+        if run is not None:
+            run.updated_at = now
+        db.commit()
+    except Exception as exc:
+        logger.debug("Could not sync phase progress '%s': %s", phase_name, exc)
+        with contextlib.suppress(Exception):
+            db.rollback()
+
+
 def _sync_phase_end(
     db: Any,
     run_id: Any,
@@ -144,7 +188,7 @@ def _sync_phase_end(
     try:
         from iryx.orchestrator.models import Phase, PhaseStatus
 
-        active = db.scalar(
+        target = db.scalar(
             select(Phase)
             .where(
                 Phase.investigation_run_id == run_uuid,
@@ -153,24 +197,45 @@ def _sync_phase_end(
             )
             .order_by(Phase.started_at.desc())
         )
-        if active is None:
-            return
+        already_closed = False
+        if target is None:
+            # Fallback: enrich the latest phase row if just closed by service transition
+            target = db.scalar(
+                select(Phase)
+                .where(
+                    Phase.investigation_run_id == run_uuid,
+                    Phase.phase_name == phase_name,
+                )
+                .order_by(Phase.started_at.desc())
+            )
+            if target is None:
+                return
+            already_closed = True
+
         now = datetime.now(UTC)
         if message is not None:
-            active.last_message = message[:512]
+            target.last_message = message[:512]
         if error_message is not None:
-            active.error_message = error_message[:2000]
+            target.error_message = error_message[:2000]
         if paused:
             if progress is not None:
-                active.progress = progress
+                target.progress = progress
+        elif already_closed:
+            if failed:
+                target.status = PhaseStatus.FAILED
+                target.progress = 0
+            elif progress is not None:
+                target.progress = progress
+            if duration_ms is not None:
+                target.duration_ms = duration_ms
         else:
-            active.status = PhaseStatus.FAILED if failed else PhaseStatus.COMPLETED
-            active.completed_at = now
-            active.progress = progress if progress is not None else (0 if failed else 100)
-            active.duration_ms = (
+            target.status = PhaseStatus.FAILED if failed else PhaseStatus.COMPLETED
+            target.completed_at = now
+            target.progress = progress if progress is not None else (0 if failed else 100)
+            target.duration_ms = (
                 duration_ms
                 if duration_ms is not None
-                else max(0, int((now - _utc(active.started_at)).total_seconds() * 1000))
+                else max(0, int((now - _utc(target.started_at)).total_seconds() * 1000))
             )
         db.commit()
     except Exception as exc:
@@ -532,6 +597,7 @@ def executor_node(state: InvestigationState) -> dict[str, Any]:
     case_id = state.get("case_id")
     run_id = state.get("run_id")
     plan = state.get("plan")
+    is_real_db = isinstance(db, Session) and run_id is not None
 
     _sync_phase_start(db, run_id, "executor", message="Exécution des outils forensiques...")
     t0 = time.perf_counter()
@@ -540,22 +606,45 @@ def executor_node(state: InvestigationState) -> dict[str, Any]:
         case_id=case_id,
         run_id=run_id,
         db=db,
+        fail_on_zero_executed=is_real_db,
+        progress_callback=(
+            lambda pct, _tot, msg: _sync_phase_progress(
+                db, run_id, "executor", progress=pct, message=msg
+            )
+        )
+        if is_real_db
+        else None,
     )
     elapsed_ms = max(0, int((time.perf_counter() - t0) * 1000))
 
-    exec_count = len(result.tool_executions)
+    exec_count = result.executed_steps_count
+    total_steps = result.total_steps_count
     obs_count = len(result.observations)
-    summary_msg = f"{exec_count} outil(s) exécuté(s), {obs_count} observation(s)"
+    summary_msg = (
+        f"{exec_count}/{total_steps} outil(s) exécuté(s), {obs_count} observation(s)"
+        if total_steps > 0
+        else f"{exec_count} outil(s) exécuté(s), {obs_count} observation(s)"
+    )
     if result.error_count:
         summary_msg += f" ({result.error_count} erreur(s))"
+    if result.truncated_steps_count:
+        summary_msg += f" [{result.truncated_steps_count} sortie(s) bornée(s)]"
     err_summary = "\n".join(result.errors)[:2000] if result.errors else None
+
+    if result.status == "failed" or total_steps == 0:
+        honest_progress = 0
+    elif result.error_count == 0 and result.status == "completed":
+        honest_progress = 100
+    else:
+        honest_progress = max(0, min(99, round((exec_count / total_steps) * 100)))
+
     _sync_phase_end(
         db,
         run_id,
         "executor",
         failed=(result.status == "failed"),
         paused=(result.status == "paused"),
-        progress=100 if result.status == "completed" else 0,
+        progress=honest_progress,
         message=summary_msg,
         error_message=err_summary,
         duration_ms=elapsed_ms,
@@ -571,7 +660,15 @@ def executor_node(state: InvestigationState) -> dict[str, Any]:
     }
     if result.tool_executions:
         update["tool_executions"] = result.tool_executions
-    if result.observations:
+
+    # Avoid bloating PostgresSaver checkpoints with thousands of raw observations when
+    # observations have already been persisted in the relational `observations` table.
+    persisted_in_db = (
+        isinstance(db, Session)
+        and bool(result.tool_executions)
+        and all(bool(te.get("tool_execution_id")) for te in result.tool_executions)
+    )
+    if result.observations and not persisted_in_db:
         update["observations"] = result.observations
     if result.errors:
         update["errors"] = result.errors
@@ -602,9 +699,10 @@ def analyst_node(state: InvestigationState) -> dict[str, Any]:
 
     case_id = state.get("case_id")
     run_id = state.get("run_id")
-    observations = state.get("observations") or context.get("observations")
+    observations = state.get("observations") or context.get("observations") or None
     tool_executions = state.get("tool_executions") or context.get("tool_executions")
     incident_desc = context.get("incident_description") or state.get("incident_description") or ""
+    is_real_db = isinstance(db, Session) and run_id is not None
 
     _sync_phase_start(db, run_id, "analyst", message="Analyse des observations forensiques...")
     t0 = time.perf_counter()
@@ -615,8 +713,21 @@ def analyst_node(state: InvestigationState) -> dict[str, Any]:
         run_id=run_id,
         incident_description=incident_desc,
         db=db,
+        progress_callback=(
+            lambda pct, msg: _sync_phase_progress(
+                db, run_id, "analyst", progress=pct, message=msg
+            )
+        )
+        if is_real_db
+        else None,
     )
     elapsed_ms = max(0, int((time.perf_counter() - t0) * 1000))
+    err_summary = "\n".join(result.errors)[:2000] if result.errors else None
+    end_message = (
+        f"Échec de l'analyse : {result.errors[0][:300]}"
+        if result.status == "failed" and result.errors
+        else (result.notification or f"{len(result.findings)} constat(s) proposé(s).")
+    )
     _sync_phase_end(
         db,
         run_id,
@@ -624,8 +735,8 @@ def analyst_node(state: InvestigationState) -> dict[str, Any]:
         failed=(result.status == "failed"),
         paused=(result.status == "paused"),
         progress=100 if result.status == "completed" else 0,
-        message=result.notification or f"{len(result.findings)} constat(s) proposé(s).",
-        error_message="\n".join(result.errors)[:2000] if result.errors else None,
+        message=end_message,
+        error_message=err_summary,
         duration_ms=elapsed_ms,
     )
 
@@ -973,13 +1084,15 @@ def reporting_node(state: InvestigationState) -> dict[str, Any]:
         )
         _sync_phase_end(db, run_id, "reporting", failed=True, error_message=str(error))
         logger.error(
-            "Report generation failed: %s",
+            "Report generation failed (%s): %s",
             type(exc).__name__,
+            error,
             extra={
                 "context": {
                     "case_id": str(case_id),
                     "run_id": str(run_id) if run_id else None,
                     "phase": "reporting",
+                    "error": str(error),
                 }
             },
         )

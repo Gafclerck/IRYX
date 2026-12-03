@@ -1,0 +1,5 @@
+# Scripts shell et fichiers de conteneurisation Linux : toujours LF (même avec core.autocrlf=true sous Windows)
+*.sh text eol=lf
+Dockerfile* text eol=lf
+*.dockerfile text eol=lf
+Caddyfile text eol=lf

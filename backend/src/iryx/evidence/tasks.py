@@ -34,11 +34,9 @@ def _detect_forensic_mime(first_chunk: bytes | None) -> str:
         or first_chunk.startswith(b"MAM\x04")
     ):
         return "application/x-ms-prefetch"
-    if (
-        first_chunk.startswith(b"MDMP")
-        or first_chunk.startswith(b"PAGEDUMP")
-        or first_chunk.startswith(b"PAGEDU64")
-    ):
+    if first_chunk.startswith((b"PAGEDUMP", b"PAGEDU64")):
+        return "application/x-ms-crashdump"
+    if first_chunk.startswith(b"MDMP"):
         return "application/x-ms-minidump"
     kind = filetype.guess(first_chunk)
     return kind.mime if kind is not None else "application/octet-stream"

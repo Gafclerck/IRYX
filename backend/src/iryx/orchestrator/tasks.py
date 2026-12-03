@@ -7,18 +7,32 @@ import uuid
 from datetime import UTC, datetime
 from typing import Any
 
+from celery.exceptions import SoftTimeLimitExceeded
+from sqlalchemy import select
+
 from iryx.core.celery_app import celery_app
+from iryx.core.config import get_settings
 from iryx.db.session import SessionLocal
 from iryx.orchestrator.checkpointer import get_checkpointer
-from iryx.orchestrator.models import InvestigationRun, InvestigationStatus
+from iryx.orchestrator.models import InvestigationRun, InvestigationStatus, Phase, PhaseStatus
 
 logger = logging.getLogger("iryx.orchestrator.tasks")
+_settings = get_settings()
 
 
-def _mark_run_failed(db: Any, run_uuid: uuid.UUID) -> None:
-    """Best-effort transition to FAILED when an async step aborts unexpectedly."""
+def _utc(dt: datetime) -> datetime:
+    return dt.replace(tzinfo=UTC) if dt.tzinfo is None else dt
+
+
+def _mark_run_failed(
+    db: Any,
+    run_uuid: uuid.UUID,
+    error_message: str | None = None,
+) -> None:
+    """Atomically transition both InvestigationRun and any ACTIVE Phase rows to FAILED."""
     try:
         db.rollback()
+        now = datetime.now(UTC)
         failed_run = db.get(InvestigationRun, run_uuid)
         if failed_run is not None and failed_run.status not in (
             InvestigationStatus.COMPLETED,
@@ -26,8 +40,33 @@ def _mark_run_failed(db: Any, run_uuid: uuid.UUID) -> None:
         ):
             failed_run.status = InvestigationStatus.FAILED
             failed_run.error_count += 1
-            failed_run.updated_at = datetime.now(UTC)
-            db.commit()
+            failed_run.updated_at = now
+
+        # Guarantee no Phase remains stuck in ACTIVE ("EN COURS") when the session fails
+        active_phases = list(
+            db.scalars(
+                select(Phase).where(
+                    Phase.investigation_run_id == run_uuid,
+                    Phase.status == PhaseStatus.ACTIVE,
+                )
+            ).all()
+        )
+        for active in active_phases:
+            active.status = PhaseStatus.FAILED
+            active.completed_at = now
+            active.progress = 0
+            if active.duration_ms is None and active.started_at is not None:
+                active.duration_ms = max(
+                    0, int((now - _utc(active.started_at)).total_seconds() * 1000)
+                )
+            if error_message:
+                active.error_message = error_message[:2000]
+                active.last_message = f"Échec : {error_message}"[:512]
+            elif not active.error_message:
+                active.error_message = "Exécution interrompue suite à une erreur interne."
+                active.last_message = "Phase interrompue en erreur."
+
+        db.commit()
     except Exception:
         logger.exception(
             "Failed to persist FAILED status after investigation task error",
@@ -111,7 +150,29 @@ def execute_investigation_step_in_session(
             "status": str(updated.status),
             "current_phase": str(updated.current_phase),
         }
+    except SoftTimeLimitExceeded as exc:
+        timeout_msg = (
+            f"Délai maximal d'exécution de la tâche Celery dépassé "
+            f"({_settings.celery_investigation_soft_time_limit}s)."
+        )
+        logger.error(
+            "Investigation task exceeded Celery soft time limit",
+            extra={
+                "context": {
+                    "case_id": case_id_str,
+                    "run_id": run_id_str,
+                    "soft_time_limit": _settings.celery_investigation_soft_time_limit,
+                }
+            },
+        )
+        _mark_run_failed(db, run_uuid, error_message=timeout_msg)
+        return {
+            "run_id": run_id_str,
+            "status": "failed",
+            "error": type(exc).__name__,
+        }
     except Exception as exc:
+        err_text = f"{type(exc).__name__}: {exc}"
         logger.error(
             "Unhandled error during async investigation step: %s",
             type(exc).__name__,
@@ -124,7 +185,7 @@ def execute_investigation_step_in_session(
             },
             exc_info=True,
         )
-        _mark_run_failed(db, run_uuid)
+        _mark_run_failed(db, run_uuid, error_message=err_text)
         return {
             "run_id": run_id_str,
             "status": "failed",
@@ -134,7 +195,11 @@ def execute_investigation_step_in_session(
         db.close()
 
 
-@celery_app.task(name="iryx.orchestrator.tasks.run_investigation_step")
+@celery_app.task(
+    name="iryx.orchestrator.tasks.run_investigation_step",
+    soft_time_limit=_settings.celery_investigation_soft_time_limit,
+    time_limit=_settings.celery_investigation_time_limit,
+)
 def run_investigation_step(
     case_id: str,
     run_id: str,

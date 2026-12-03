@@ -19,6 +19,7 @@ BACKEND_ROOT = Path(__file__).resolve().parents[2]
 PROJECT_ROOT = BACKEND_ROOT.parent
 COMPOSE_FILE = BACKEND_ROOT / "docker-compose.yml"
 DOCKERIGNORE_FILE = PROJECT_ROOT / ".dockerignore"
+GITATTRIBUTES_FILE = PROJECT_ROOT / ".gitattributes"
 ENV_EXAMPLE = BACKEND_ROOT / ".env.example"
 README = PROJECT_ROOT / "README.md"
 DOCKER_DIR = BACKEND_ROOT / "docker"
@@ -236,6 +237,25 @@ def test_entrypoint_waits_migrates_then_execs_uvicorn() -> None:
     assert "PG_READY_TIMEOUT_SECONDS doit être un entier positif" in text
     assert "if ! alembic upgrade head; then" in text
     assert 'printf \'{"timestamp":"%s"' in text
+
+
+def test_shell_scripts_and_dockerfile_prevent_crlf_shebang_error() -> None:
+    """Linux shell scripts must use LF without BOM so kernel execve finds /bin/sh."""
+    gitattributes = GITATTRIBUTES_FILE.read_text(encoding="utf-8")
+    assert "*.sh text eol=lf" in gitattributes
+
+    shell_scripts = (
+        ENTRYPOINT_API,
+        PROJECT_ROOT / "deploy" / "backup-and-reset-demo.sh",
+        PROJECT_ROOT / "deploy" / "ec2-app-bootstrap.sh",
+    )
+    for script in shell_scripts:
+        raw = script.read_bytes()
+        assert not raw.startswith(b"\xef\xbb\xbf"), f"{script.name} ne doit pas avoir de BOM UTF-8"
+        assert b"\r" not in raw, f"{script.name} doit utiliser des fins de ligne LF uniquement"
+
+    dockerfile_text = DOCKERFILE_API.read_text(encoding="utf-8")
+    assert "sed -i 's/\\r$//' /usr/local/bin/entrypoint-api.sh" in dockerfile_text
 
 
 def test_hardening_applies_to_api_worker_and_analysis() -> None:
