@@ -115,6 +115,14 @@ class ToolRunner:
         self.registry = registry or default_registry
         self._db_lock = asyncio.Lock()
 
+    def _get_db_lock(self) -> asyncio.Lock:
+        """Lazily initialize the DB lock even if __init__ was bypassed in tests."""
+        lock = getattr(self, "_db_lock", None)
+        if lock is None:
+            lock = asyncio.Lock()
+            self._db_lock = lock
+        return lock
+
     async def execute_tool(
         self,
         tool_name: str,
@@ -179,7 +187,7 @@ class ToolRunner:
         except (TimeoutError, ToolExecutionTimeoutException) as exc:
             duration_ms = max(int((time.perf_counter() - start_time) * 1000), 0)
             if self.db is not None:
-                async with self._db_lock:
+                async with self._get_db_lock():
                     execution = ToolExecution(
                         case_id=context.case_id,
                         tool_name=tool.name,
@@ -217,7 +225,7 @@ class ToolRunner:
             duration_ms = max(int((time.perf_counter() - start_time) * 1000), 0)
             error_msg = str(exc) or type(exc).__name__
             if self.db is not None:
-                async with self._db_lock:
+                async with self._get_db_lock():
                     execution = ToolExecution(
                         case_id=context.case_id,
                         tool_name=tool.name,
@@ -248,7 +256,7 @@ class ToolRunner:
         result.status = ToolExecutionStatus.SUCCESS
 
         if self.db is not None:
-            async with self._db_lock:
+            async with self._get_db_lock():
                 execution = ToolExecution(
                     case_id=context.case_id,
                     tool_name=tool.name,

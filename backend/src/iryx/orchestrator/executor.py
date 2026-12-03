@@ -17,7 +17,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from iryx.core.config import get_settings
+from iryx.core import config as _config
 from iryx.core.exceptions import (
     EvidenceNotFoundInCaseException,
     PluginNotWhitelistedException,
@@ -82,7 +82,7 @@ class ExecutorAgent:
         timeout_seconds: float | None = None,
         max_concurrency: int | None = None,
     ) -> None:
-        settings = get_settings()
+        settings = _config.get_settings()
         self.tool_registry = tool_registry or get_tool_registry()
         self.db = db
         self.tool_runner = tool_runner or ToolRunner(db=db, registry=self.tool_registry)
@@ -716,7 +716,7 @@ class ExecutorAgent:
         latest_ingestion_status: IngestionStatus | None,
     ) -> str | None:
         """Thread-safe disk SHA-256 and size verification returning a '{step_id}' error template."""
-        settings = get_settings()
+        settings = _config.get_settings()
         staging_dir = Path(settings.evidence_staging_path)
         storage_dir = Path(settings.evidence_storage_path)
 
