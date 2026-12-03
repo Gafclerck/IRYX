@@ -10,8 +10,8 @@ import {
   RotateCw,
   User,
 } from 'lucide-react'
-import { IRIX_LOGO_ASSETS } from '../../assets/logos'
 import { performLogout } from '../../api/auth-session'
+import { ThemeToggle, useThemeLogo } from '../../features/theme'
 import { useSessionUser } from '../../features/auth/hooks/useSessionUser'
 import { cn } from '../../lib/cn'
 import { Badge, Button, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui'
@@ -58,12 +58,12 @@ function AppShellInner({ children, initialCollapsed = false }: AppShellLayoutPro
   }
 
   const isCasesActive = location.pathname.startsWith('/cases')
-  const expandedLogo = IRIX_LOGO_ASSETS.signatureCloud
-  const collapsedLogo = IRIX_LOGO_ASSETS.symbolPeriwinkle
+  const expandedLogo = useThemeLogo('sidebarExpanded')
+  const collapsedLogo = useThemeLogo('sidebarCollapsed')
 
   return (
     <div
-      className="flex min-h-screen w-full overflow-x-hidden bg-canvas text-primary"
+      className="flex h-screen w-full overflow-hidden bg-canvas text-primary"
       data-testid="app-shell-layout"
     >
       {/* Barre latérale globale persistante (248 px étendue <-> 64 px repliée) */}
@@ -72,7 +72,7 @@ function AppShellInner({ children, initialCollapsed = false }: AppShellLayoutPro
         data-testid="global-sidebar"
         data-collapsed={isCollapsed ? 'true' : 'false'}
         className={cn(
-          'flex shrink-0 flex-col justify-between border-r border-subtle bg-surface transition-all duration-base',
+          'flex h-full shrink-0 flex-col justify-between overflow-y-auto border-r border-subtle bg-surface transition-all duration-base',
           isCollapsed ? 'w-[64px]' : 'w-[248px]',
         )}
       >
@@ -116,13 +116,13 @@ function AppShellInner({ children, initialCollapsed = false }: AppShellLayoutPro
             >
               {isCollapsed ? (
                 <PanelLeftOpen
-                  className="h-4 w-4 text-secondary"
+                  className="h-4 w-4 text-primary"
                   strokeWidth={1.5}
                   aria-hidden="true"
                 />
               ) : (
                 <PanelLeftClose
-                  className="h-4 w-4 text-secondary"
+                  className="h-4 w-4 text-primary"
                   strokeWidth={1.5}
                   aria-hidden="true"
                 />
@@ -218,7 +218,7 @@ function AppShellInner({ children, initialCollapsed = false }: AppShellLayoutPro
                     isCollapsed && 'justify-center px-2',
                     isCasesActive
                       ? 'border-l-2 border-primary-text bg-canvas text-primary-text'
-                      : 'text-secondary hover:bg-raised hover:text-primary',
+                      : 'text-primary hover:bg-raised hover:text-primary',
                   )}
                   data-testid="global-nav-cases"
                 >
@@ -277,11 +277,11 @@ function AppShellInner({ children, initialCollapsed = false }: AppShellLayoutPro
       </aside>
 
       {/* Zone droite : Header contextuel 56 px + contenu principal */}
-      <div className="flex min-w-0 flex-1 flex-col bg-canvas">
+      <div className="flex min-w-0 flex-1 flex-col overflow-hidden bg-canvas">
         <header
           role="banner"
           data-testid="context-header"
-          className="flex h-14 min-h-[56px] max-h-[56px] w-full items-center justify-between gap-4 border-b border-subtle bg-surface px-4 sm:px-6"
+          className="flex h-14 min-h-[56px] max-h-[56px] w-full shrink-0 items-center justify-between gap-4 border-b border-subtle bg-surface px-4 sm:px-6"
         >
           <div className="flex min-w-0 items-center gap-3">
             <span
@@ -293,6 +293,7 @@ function AppShellInner({ children, initialCollapsed = false }: AppShellLayoutPro
           </div>
 
           <div className="flex shrink-0 items-center gap-3" data-testid="header-user">
+            <ThemeToggle />
             <span className="text-body font-medium text-primary">{userName}</span>
             {role && (
               <Badge variant="outline" className="font-mono" data-testid="header-role">
@@ -302,7 +303,7 @@ function AppShellInner({ children, initialCollapsed = false }: AppShellLayoutPro
           </div>
         </header>
 
-        <main className="min-w-0 flex-1 bg-canvas" role="main">
+        <main className="min-w-0 flex-1 overflow-y-auto bg-canvas" role="main">
           {children ?? <Outlet />}
         </main>
       </div>

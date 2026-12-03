@@ -69,8 +69,8 @@ export function GateH3Section({
     <section aria-labelledby="gate-h3-heading" className="space-y-4" data-testid="gate-h3-section">
       <HumanGateBanner
         gate="H3"
-        title="Porte de confidentialité & pseudonymisation Presidio"
-        description="Vérifiez la synthèse caviardée avant d'autoriser un envoi vers le LLM externe, ou choisissez la génération locale déterministe sans transfert."
+        title="Confidentialité & pseudonymisation"
+        description="Vérifiez l'aperçu caviardé avant l'envoi externe ou générez en local."
         statusLabel={
           decision
             ? decision.decision === 'approve'
@@ -172,7 +172,7 @@ export function GateH3Section({
                 onChange={(e) => setConsentChecked(e.target.checked)}
                 disabled={!hasValidatedFinding || isReadOnly || isSubmitting}
                 data-testid="h3-consent-checkbox"
-                className="mt-1 h-4 w-4 rounded border border-control bg-canvas accent-primary-fill focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-text"
+                className="mt-1 h-4 w-4 rounded-none border border-control bg-canvas accent-primary-fill focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-text"
               />
               <span>{H3_CONSENT_CHECKBOX_LABEL}</span>
             </label>

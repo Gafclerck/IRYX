@@ -1,8 +1,7 @@
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { render, screen, waitFor, act, cleanup } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
+import { describe, it, expect, vi } from 'vitest'
+import { render, screen, waitFor, act } from '@testing-library/react'
 import { MemoryRouter, Routes, Route } from 'react-router-dom'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { QueryClientProvider } from '@tanstack/react-query'
 import { http, HttpResponse } from 'msw'
 import { server } from './mocks/server'
 import { AppShellLayout } from '../components/layout/AppShellLayout'
@@ -11,18 +10,14 @@ import {
   getAccessToken,
   setSessionUser,
   getSessionUser,
-  clearAccessToken,
-  clearSessionUser,
 } from '../api/auth-memory'
-import { resetAuthSession } from '../api/auth-session'
 import { AuthGuard } from '../features/auth/components/AuthGuard'
 import { LoginPage } from '../pages/LoginPage'
 import { NotFoundPage } from '../pages/NotFoundPage'
+import { createTestQueryClient, setupUser } from './utils/test-utils'
 
 function renderWithQuery(ui: React.ReactElement) {
-  const queryClient = new QueryClient({
-    defaultOptions: { queries: { retry: false, staleTime: 0, gcTime: 0 } },
-  })
+  const queryClient = createTestQueryClient()
   return {
     queryClient,
     ...render(<QueryClientProvider client={queryClient}>{ui}</QueryClientProvider>),
@@ -30,21 +25,6 @@ function renderWithQuery(ui: React.ReactElement) {
 }
 
 describe('Layout global AppShellLayout et Déconnexion explicite (F1.5 / Story 11.2)', () => {
-  beforeEach(() => {
-    resetAuthSession()
-    clearAccessToken()
-    clearSessionUser()
-    window.localStorage.clear()
-    window.sessionStorage.clear()
-  })
-
-  afterEach(() => {
-    cleanup()
-    resetAuthSession()
-    clearAccessToken()
-    clearSessionUser()
-    vi.restoreAllMocks()
-  })
 
   describe('1. En-tête contextuel 56 px, barre latérale globale et mémoire volatile', () => {
     it('affiche ContextHeader à 56px (h-14), fond bg-surface, bordure border-subtle et logo IRYX', () => {
@@ -115,7 +95,7 @@ describe('Layout global AppShellLayout et Déconnexion explicite (F1.5 / Story 1
 
   describe('2. Déconnexion explicite (F1.4 / D6 / 11.2)', () => {
     it('appelle la déconnexion, purge la mémoire vive et le cache Query, et redirige vers /login', async () => {
-      const user = userEvent.setup()
+      const user = setupUser()
       let logoutApiCalled = false
 
       server.use(
@@ -156,7 +136,7 @@ describe('Layout global AppShellLayout et Déconnexion explicite (F1.5 / Story 1
     })
 
     it("purge la mémoire et redirige impérativement vers /login même en cas d'échec réseau de l'API", async () => {
-      const user = userEvent.setup()
+      const user = setupUser()
 
       server.use(
         http.post('*/api/v1/auth/logout', () => {
@@ -232,7 +212,7 @@ describe('Layout global AppShellLayout et Déconnexion explicite (F1.5 / Story 1
 
       expect(screen.queryByRole('banner')).not.toBeInTheDocument()
       expect(screen.queryByRole('button', { name: 'Se déconnecter' })).not.toBeInTheDocument()
-      expect(screen.getByRole('heading', { level: 2, name: 'Connexion' })).toBeInTheDocument()
+      expect(screen.getByRole('heading', { level: 1, name: 'Connexion' })).toBeInTheDocument()
     })
 
     it('la page 404 est affichée hors layout', () => {
@@ -263,7 +243,7 @@ describe('Layout global AppShellLayout et Déconnexion explicite (F1.5 / Story 1
 
   describe('4. Sécurité : Aucune écriture dans localStorage ni sessionStorage (ADR-0011)', () => {
     it('ne stocke ni ne lit aucune donnée applicative dans localStorage ou sessionStorage', async () => {
-      const user = userEvent.setup()
+      const user = setupUser()
       const localSetSpy = vi.spyOn(window.localStorage, 'setItem')
       const localGetSpy = vi.spyOn(window.localStorage, 'getItem')
       const sessionSetSpy = vi.spyOn(window.sessionStorage, 'setItem')

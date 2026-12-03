@@ -13,14 +13,6 @@ export {
   DP05_MAX_CONSECUTIVE_NETWORK_ERRORS,
 }
 
-/**
- * Décision DP-05 : arrêt de l'interrogation en cas de coupure prolongée avec bouton
- * « Réessayer la connexion ». Le seuil de déclenchement reste « à décider »
- * (docs/frontend/15-decisions-ouvertes.md) : la valeur technique de repli n'est jamais
- * présentée à l'utilisateur comme une décision validée.
- */
-export const DP05_CUTOFF_NOTE = 'Seuil de coupure réseau prolongée : à décider (DP-05)'
-
 export const PLAN_NOT_FOUND_CODE = 'PLAN_NOT_FOUND'
 
 /**

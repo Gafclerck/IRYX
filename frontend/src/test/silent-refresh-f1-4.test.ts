@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { http, HttpResponse } from 'msw'
 import { server } from './mocks/server'
+import { createDeferred } from './utils/test-utils'
 import {
   apiClient,
   getAccessToken,
@@ -78,12 +79,12 @@ describe('Story F1.4 : Renouvellement silencieux et éviction', () => {
   describe('2. Concurrence et mutualisation des requêtes sur 401', () => {
     it('plusieurs requêtes concurrentes en 401 ne provoquent qu’un seul appel à /refresh et sont toutes rejouées avec succès', async () => {
       let refreshCallCount = 0
+      const pendingRefresh = createDeferred<void>()
 
       server.use(
         http.post('*/api/v1/auth/refresh', async () => {
           refreshCallCount++
-          // Simulation d'une latence réseau pour observer la mise en attente concurrente
-          await new Promise((resolve) => setTimeout(resolve, 50))
+          await pendingRefresh.promise
           return HttpResponse.json(
             {
               access_token: 'mock-refreshed-concurrent-token-15m',
@@ -98,12 +99,16 @@ describe('Story F1.4 : Renouvellement silencieux et éviction', () => {
       setAccessToken('mock-expired-token')
 
       // 4 requêtes protégées émises simultanément avec le jeton expiré
-      const [res1, res2, res3, res4] = await Promise.all([
+      const allRequests = Promise.all([
         apiClient.GET('/api/v1/cases'),
         apiClient.GET('/api/v1/auth/me'),
         apiClient.GET('/api/v1/cases'),
         apiClient.GET('/api/v1/auth/me'),
       ])
+
+      await vi.waitFor(() => expect(refreshCallCount).toBe(1))
+      pendingRefresh.resolve()
+      const [res1, res2, res3, res4] = await allRequests
 
       // Exactement un seul appel réseau a été émis vers /api/v1/auth/refresh
       expect(refreshCallCount).toBe(1)

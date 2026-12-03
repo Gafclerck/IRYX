@@ -1,15 +1,14 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest'
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
+import { describe, it, expect } from 'vitest'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Routes, Route } from 'react-router-dom'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { QueryClientProvider } from '@tanstack/react-query'
 import { http, HttpResponse } from 'msw'
 import { server } from './mocks/server'
 import { AppShellLayout } from '../components/layout/AppShellLayout'
 import { useActiveOrganization } from '../components/layout/organization-context'
-import { clearAccessToken, setAccessToken } from '../api/auth-memory'
-import { resetAuthSession } from '../api/auth-session'
-import { Toaster, toast, clearToasts } from '../components/ui'
+import { setAccessToken } from '../api/auth-memory'
+import { Toaster, toast } from '../components/ui'
+import { createTestQueryClient, setupUser } from './utils/test-utils'
 
 function OrgConsumerProbe() {
   const { activeOrgId, activeOrganization } = useActiveOrganization()
@@ -21,9 +20,7 @@ function OrgConsumerProbe() {
 }
 
 function renderAppShell() {
-  const queryClient = new QueryClient({
-    defaultOptions: { queries: { retry: false, staleTime: 0, gcTime: 0 } },
-  })
+  const queryClient = createTestQueryClient()
   return render(
     <QueryClientProvider client={queryClient}>
       <MemoryRouter initialEntries={['/cases']}>
@@ -40,27 +37,20 @@ function renderAppShell() {
 }
 
 describe('Story 11.2 : AppShellLayout persistant, organisation active et Toaster', () => {
-  beforeEach(() => {
-    resetAuthSession()
-    clearAccessToken()
-    clearToasts()
-  })
-
-  afterEach(() => {
-    cleanup()
-    resetAuthSession()
-    clearAccessToken()
-    clearToasts()
-  })
-
   it('replie et déplie la barre latérale globale (248 px <-> 64 px) avec les logos dédiés', async () => {
-    const user = userEvent.setup({ delay: null })
+    const user = setupUser()
     setAccessToken('valid-token')
     renderAppShell()
+
+    const shell = screen.getByTestId('app-shell-layout')
+    expect(shell.className).toContain('h-screen')
+    expect(shell.className).toContain('overflow-hidden')
 
     const sidebar = screen.getByTestId('global-sidebar')
     expect(sidebar).toHaveAttribute('data-collapsed', 'false')
     expect(sidebar.className).toContain('w-[248px]')
+    expect(sidebar.className).toContain('h-full')
+    expect(sidebar.className).toContain('overflow-y-auto')
     expect(screen.getByTestId('sidebar-logo-expanded')).toBeInTheDocument()
 
     await user.click(screen.getByTestId('sidebar-collapse-toggle'))
@@ -74,7 +64,7 @@ describe('Story 11.2 : AppShellLayout persistant, organisation active et Toaster
   })
 
   it("charge GET /api/v1/organizations et expose l'organisation active (mono et multi-org)", async () => {
-    const user = userEvent.setup({ delay: null })
+    const user = setupUser()
     setAccessToken('valid-token')
     server.use(
       http.get('*/api/v1/organizations', () =>
@@ -116,7 +106,7 @@ describe('Story 11.2 : AppShellLayout persistant, organisation active et Toaster
   })
 
   it("gère l'état vide (0 organisation), l'erreur serveur avec réessai et l'état 403", async () => {
-    const user = userEvent.setup({ delay: null })
+    const user = setupUser()
     setAccessToken('valid-token')
     server.use(
       http.get('*/api/v1/organizations', () =>
@@ -131,12 +121,12 @@ describe('Story 11.2 : AppShellLayout persistant, organisation active et Toaster
       ),
     )
 
-    renderAppShell()
+    const { unmount } = renderAppShell()
     expect(await screen.findByTestId('org-empty-state')).toHaveTextContent(
       'Aucune organisation rattachée',
     )
 
-    cleanup()
+    unmount()
     server.use(
       http.get('*/api/v1/organizations', () =>
         HttpResponse.json({ detail: 'Erreur serveur' }, { status: 500 }),
@@ -172,7 +162,9 @@ describe('Story 11.2 : AppShellLayout persistant, organisation active et Toaster
     setAccessToken('valid-token')
     renderAppShell()
 
-    toast({ title: 'Organisation synchronisée', variant: 'success' })
+    await act(async () => {
+      toast({ title: 'Organisation synchronisée', variant: 'success' })
+    })
     expect(await screen.findByText('Organisation synchronisée')).toBeInTheDocument()
   })
 })

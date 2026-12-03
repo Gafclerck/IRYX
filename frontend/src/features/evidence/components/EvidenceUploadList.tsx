@@ -18,9 +18,8 @@ export function EvidenceUploadList({ items, onCancel, onRetry }: EvidenceUploadL
       <EmptyState
         data-testid="evidence-empty-state"
         icon={<Inbox className="h-8 w-8 text-secondary" strokeWidth={1.5} />}
-        title="Aucune preuve déposée pour ce dossier"
-        description="Déposez ou sélectionnez un ou plusieurs fichiers compatibles dans la zone ci-dessus pour initier les transferts individuels."
-        className="py-8"
+        title="Aucun transfert en cours"
+        className="py-6"
       />
     )
   }

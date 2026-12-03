@@ -1,4 +1,4 @@
-import { http, HttpResponse, delay } from 'msw'
+import { http, HttpResponse } from 'msw'
 import type {
   LoginRequest,
   RegisterRequest,
@@ -366,15 +366,19 @@ export const INITIAL_MOCK_CASE_EVIDENCES: Record<string, EvidenceRead[]> = {
   ],
 }
 
-export const MOCK_CASE_EVIDENCES: Record<string, EvidenceRead[]> = JSON.parse(
-  JSON.stringify(INITIAL_MOCK_CASE_EVIDENCES),
+export const MOCK_CASE_EVIDENCES: Record<string, EvidenceRead[]> = structuredClone(
+  INITIAL_MOCK_CASE_EVIDENCES,
 )
 
+let evidencesDirty = false
+
 export function resetMockEvidences() {
+  if (!evidencesDirty) return
   Object.keys(MOCK_CASE_EVIDENCES).forEach((key) => {
     delete MOCK_CASE_EVIDENCES[key]
   })
-  Object.assign(MOCK_CASE_EVIDENCES, JSON.parse(JSON.stringify(INITIAL_MOCK_CASE_EVIDENCES)))
+  Object.assign(MOCK_CASE_EVIDENCES, structuredClone(INITIAL_MOCK_CASE_EVIDENCES))
+  evidencesDirty = false
 }
 
 /**
@@ -830,8 +834,14 @@ const TIMELINE_MOCK_EVENT_COUNT =
   TIMELINE_PAGE_SIZE * TIMELINE_MOCK_FILES.length + TIMELINE_MOCK_FILES.length
 const TIMELINE_MOCK_STEP_MS = 3000
 
+const mockObservationsCache = new Map<string, components['schemas']['ObservationRead'][]>()
+const mockTimelineEventsCache = new Map<string, components['schemas']['TimelineEventOut'][]>()
+
 function buildMockObservations(caseId: string): components['schemas']['ObservationRead'][] {
-  return Array.from({ length: TIMELINE_MOCK_EVENT_COUNT }, (_, index) => {
+  const cached = mockObservationsCache.get(caseId)
+  if (cached) return cached
+
+  const built = Array.from({ length: TIMELINE_MOCK_EVENT_COUNT }, (_, index) => {
     const file = TIMELINE_MOCK_FILES[index % TIMELINE_MOCK_FILES.length] ?? TIMELINE_MOCK_FILES[0]
     const toolName =
       TIMELINE_MOCK_TOOLS[index % TIMELINE_MOCK_TOOLS.length] ?? TIMELINE_MOCK_TOOLS[0]
@@ -861,10 +871,16 @@ function buildMockObservations(caseId: string): components['schemas']['Observati
       created_at: timestamp.toISOString(),
     }
   })
+
+  mockObservationsCache.set(caseId, built)
+  return built
 }
 
 function buildMockTimelineEvents(caseId: string): components['schemas']['TimelineEventOut'][] {
-  return buildMockObservations(caseId).map((obs, index) => {
+  const cached = mockTimelineEventsCache.get(caseId)
+  if (cached) return cached
+
+  const built: components['schemas']['TimelineEventOut'][] = buildMockObservations(caseId).map((obs, index) => {
     const content = obs.normalized_content ?? {}
     const isCorrelated = index === 0 || index === 2 || index === 4
     return {
@@ -895,6 +911,9 @@ function buildMockTimelineEvents(caseId: string): components['schemas']['Timelin
       timestamp_utc: obs.timestamp_utc ?? obs.created_at,
     }
   })
+
+  mockTimelineEventsCache.set(caseId, built)
+  return built
 }
 
 function buildMockCorrelationGroups(
@@ -2211,8 +2230,6 @@ export const handlers = [
     const observationId = String(params.observationId)
     const simulation = request.headers.get('X-Simulation-Source')
 
-    if (simulation === 'loading') await delay(200)
-
     if (simulation === 'forbidden' || isTimelineForbidden(request, caseId)) {
       return HttpResponse.json<ErrorResponse>(
         { detail: "Vous n'avez pas accès à cette observation." },
@@ -3051,6 +3068,7 @@ export const handlers = [
       MOCK_CASE_EVIDENCES[caseId] = []
     }
     MOCK_CASE_EVIDENCES[caseId].unshift(newEvidence)
+    evidencesDirty = true
 
     return HttpResponse.json(
       {

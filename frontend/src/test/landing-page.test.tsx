@@ -1,9 +1,9 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest'
-import { cleanup, render, screen } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
+import { describe, it, expect } from 'vitest'
+import { render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { LandingPage } from '../pages/LandingPage'
-import { clearAccessToken, setAccessToken } from '../api/auth-memory'
+import { setAccessToken } from '../api/auth-memory'
+import { setupUser } from './utils/test-utils'
 
 function renderLandingPage() {
   return render(
@@ -14,40 +14,41 @@ function renderLandingPage() {
 }
 
 describe('LandingPage publique IRYX', () => {
-  beforeEach(() => {
-    clearAccessToken()
-  })
-
-  afterEach(() => {
-    cleanup()
-    clearAccessToken()
-  })
-
-  it('affiche le titre principal retenu, les CTA clés et les captures de référence', () => {
+  it('affiche le titre orienté IA, les CTA Créer un compte et Se connecter, le footer complet et le sélecteur de thème', () => {
     renderLandingPage()
 
     expect(
       screen.getByRole('heading', {
         level: 1,
-        name: /accélérez et fiabilisez l'analyse de vos preuves numériques\./i,
+        name: /accélérez l'analyse de vos preuves numériques grâce à des agents ia supervisés\./i,
       }),
     ).toBeInTheDocument()
 
-    expect(screen.getByTestId('hero-cta-register')).toHaveAttribute('href', '/register')
+    const registerCta = screen.getByTestId('hero-cta-register')
+    expect(registerCta).toHaveAttribute('href', '/register')
+    expect(registerCta).toHaveTextContent('Créer un compte')
+
     expect(screen.getByTestId('hero-cta-app')).toHaveAttribute('href', '/login')
-    expect(screen.getByTestId('hero-cta-demo')).toHaveAttribute('href', '#demonstration')
     expect(screen.getByTestId('landing-navbar-logo')).toBeInTheDocument()
+    expect(screen.getAllByTestId('theme-toggle').length).toBeGreaterThan(0)
+
+    const footer = screen.getByTestId('landing-footer')
+    expect(footer).toHaveTextContent(/IRYX\. Tous droits réservés\./i)
+    expect(footer).toHaveTextContent(/Architecture Evidence-First/i)
   })
 
-  it('ne contient aucun tiret long (em-dash ou en-dash) dans tout le contenu affiché', () => {
+  it('ne contient aucun tiret long (em-dash ou en-dash) ni mention de fonctionnalités non développées', () => {
     const { container } = renderLandingPage()
     const fullText = container.textContent ?? ''
 
     expect(fullText).not.toContain('\u2014')
     expect(fullText).not.toContain('\u2013')
+    expect(fullText).not.toMatch(/non encore disponible/i)
+    expect(fullText).not.toMatch(/demander une démo/i)
+    expect(fullText).not.toMatch(/créer une organisation/i)
   })
 
-  it('adapte les CTA principaux lorsque une session est déjà active', () => {
+  it('adapte les CTA principaux lorsqu’une session est déjà active', () => {
     setAccessToken('active-demo-token')
     renderLandingPage()
 
@@ -55,64 +56,16 @@ describe('LandingPage publique IRYX', () => {
     expect(screen.getByTestId('hero-cta-app')).toHaveAttribute('href', '/cases')
   })
 
-  it('permet de naviguer entre les onglets de fonctionnalités et les étapes de démonstration', async () => {
-    const user = userEvent.setup()
+  it('permet de naviguer entre les onglets d’aperçu produit', async () => {
+    const user = setupUser()
     renderLandingPage()
 
-    const memoryTab = screen.getByRole('tab', { name: 'Preuves SHA-256' })
-    await user.click(memoryTab)
+    const evidenceTab = screen.getByRole('tab', { name: 'Preuves SHA-256' })
+    await user.click(evidenceTab)
     expect(
       screen.getByRole('heading', {
         name: /chaîne de possession et scellement cryptographique/i,
       }),
     ).toBeInTheDocument()
-
-    const demoStep3 = screen.getByRole('tab', { name: /étape 3/i })
-    await user.click(demoStep3)
-    expect(screen.getByText(/observations extraites et normalisées/i)).toBeInTheDocument()
-  })
-
-  it('bascule les offres entre facturation mensuelle et annuelle et précise les offres non encore disponibles', async () => {
-    const user = userEvent.setup()
-    renderLandingPage()
-
-    expect(screen.getByText('Abonnement annuel')).toBeInTheDocument()
-
-    await user.click(screen.getByRole('button', { name: 'Mensuel' }))
-    expect(screen.getByText('Abonnement mensuel')).toBeInTheDocument()
-
-    expect(screen.getByTestId('pricing-tier-pilot')).toHaveTextContent('Disponible')
-    expect(screen.getByTestId('pricing-tier-cloud')).toHaveTextContent('Non encore disponible')
-    expect(screen.getByTestId('pricing-tier-private')).toHaveTextContent('Non encore disponible')
-    expect(screen.getByTestId('complementary-offer-pay-per-case')).toHaveTextContent(
-      'Non encore disponible',
-    )
-    expect(screen.getByTestId('complementary-offer-services')).toHaveTextContent(
-      'Non encore disponible',
-    )
-    expect(screen.getByTestId('complementary-offer-api-integrations')).toHaveTextContent(
-      'Non encore disponible',
-    )
-  })
-
-  it('ouvre et valide la modale de demande de démonstration', async () => {
-    const user = userEvent.setup()
-    renderLandingPage()
-
-    await user.click(screen.getByRole('button', { name: /planifier une démo guidée/i }))
-    expect(screen.getByTestId('demo-request-dialog')).toBeInTheDocument()
-
-    await user.click(screen.getByRole('button', { name: /envoyer la demande/i }))
-    expect(screen.getByRole('alert')).toBeInTheDocument()
-
-    await user.type(screen.getByLabelText(/nom complet/i), 'Amina Diallo')
-    await user.type(
-      screen.getByLabelText(/adresse électronique professionnelle/i),
-      'amina@banque-atlantique.example',
-    )
-    await user.type(screen.getByLabelText(/organisation/i), 'Banque Atlantique DFIR')
-    await user.click(screen.getByRole('button', { name: /envoyer la demande/i }))
-
-    expect(screen.getByText('Demande enregistrée')).toBeInTheDocument()
   })
 })

@@ -1,12 +1,12 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Routes, Route } from 'react-router-dom'
 import { http, HttpResponse } from 'msw'
 import { server } from './mocks/server'
 import { RegisterPage } from '../pages/RegisterPage'
-import { clearAccessToken, getAccessToken, getSessionUser } from '../api/auth-memory'
-import { apiClient, enableSilentRefresh, resetAuthSession, setAccessToken } from '../api'
+import { getAccessToken, getSessionUser } from '../api/auth-memory'
+import { apiClient, enableSilentRefresh, setAccessToken } from '../api'
+import { fillField, setupUser } from './utils/test-utils'
 
 function renderRegisterPage(initialRoute = '/register') {
   return render(
@@ -21,13 +21,7 @@ function renderRegisterPage(initialRoute = '/register') {
 }
 
 describe('Écran /register et Création de compte (analyste seul ou organisation)', () => {
-  beforeEach(() => {
-    resetAuthSession()
-    clearAccessToken()
-    vi.restoreAllMocks()
-    window.localStorage.clear()
-    window.sessionStorage.clear()
-  })
+  beforeEach(() => {})
 
   it('affiche le formulaire avec champ organisation optionnel et focus sur Nom complet', () => {
     renderRegisterPage()
@@ -35,19 +29,19 @@ describe('Écran /register et Création de compte (analyste seul ou organisation
     expect(screen.getByRole('heading', { name: 'Créer un compte' })).toBeInTheDocument()
     const nameInput = screen.getByLabelText('Nom complet')
     expect(nameInput).toHaveFocus()
-    expect(screen.getByLabelText(/Nom de l'organisation/i)).toBeInTheDocument()
+    expect(screen.getByLabelText(/Organisation/i)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Créer mon compte' })).toBeEnabled()
     expect(screen.getByRole('link', { name: 'Se connecter' })).toHaveAttribute('href', '/login')
   })
 
   it('bloque un mot de passe faible ou une confirmation discordante côté Zod', async () => {
-    const user = userEvent.setup()
+    const user = setupUser()
     renderRegisterPage()
 
-    await user.type(screen.getByLabelText('Nom complet'), 'Amina Diallo')
-    await user.type(screen.getByLabelText('Adresse électronique'), 'amina@iryx.local')
-    await user.type(screen.getByLabelText('Mot de passe'), 'faible')
-    await user.type(screen.getByLabelText('Confirmer le mot de passe'), 'autre')
+    await fillField(user, screen.getByLabelText('Nom complet'), 'Amina Diallo')
+    await fillField(user, screen.getByLabelText('Email'), 'amina@iryx.local')
+    await fillField(user, screen.getByLabelText('Mot de passe'), 'faible')
+    await fillField(user, screen.getByLabelText('Confirmer le mot de passe'), 'autre')
     await user.click(screen.getByRole('button', { name: 'Créer mon compte' }))
 
     expect(
@@ -58,16 +52,16 @@ describe('Écran /register et Création de compte (analyste seul ou organisation
   })
 
   it('permet à un analyste seul de créer son compte sans organisation_name et devient admin', async () => {
-    const user = userEvent.setup()
+    const user = setupUser()
     const localStorageSpy = vi.spyOn(window.localStorage, 'setItem')
     const sessionStorageSpy = vi.spyOn(window.sessionStorage, 'setItem')
 
     renderRegisterPage()
 
-    await user.type(screen.getByLabelText('Nom complet'), 'Amina Diallo')
-    await user.type(screen.getByLabelText('Adresse électronique'), 'solo@iryx.local')
-    await user.type(screen.getByLabelText('Mot de passe'), 'StrongPassword123!')
-    await user.type(screen.getByLabelText('Confirmer le mot de passe'), 'StrongPassword123!')
+    await fillField(user, screen.getByLabelText('Nom complet'), 'Amina Diallo')
+    await fillField(user, screen.getByLabelText('Email'), 'solo@iryx.local')
+    await fillField(user, screen.getByLabelText('Mot de passe'), 'StrongPassword123!')
+    await fillField(user, screen.getByLabelText('Confirmer le mot de passe'), 'StrongPassword123!')
     await user.click(screen.getByRole('button', { name: 'Créer mon compte' }))
 
     await waitFor(() => {
@@ -89,14 +83,14 @@ describe('Écran /register et Création de compte (analyste seul ou organisation
   })
 
   it('permet de créer un compte avec un nom d’organisation explicite', async () => {
-    const user = userEvent.setup()
+    const user = setupUser()
     renderRegisterPage()
 
-    await user.type(screen.getByLabelText('Nom complet'), 'Koffi Mensah')
-    await user.type(screen.getByLabelText('Adresse électronique'), 'koffi@cert.org')
-    await user.type(screen.getByLabelText(/Nom de l'organisation/i), 'CERT Afrique')
-    await user.type(screen.getByLabelText('Mot de passe'), 'StrongPassword123!')
-    await user.type(screen.getByLabelText('Confirmer le mot de passe'), 'StrongPassword123!')
+    await fillField(user, screen.getByLabelText('Nom complet'), 'Koffi Mensah')
+    await fillField(user, screen.getByLabelText('Email'), 'koffi@cert.org')
+    await fillField(user, screen.getByLabelText(/Organisation/i), 'CERT Afrique')
+    await fillField(user, screen.getByLabelText('Mot de passe'), 'StrongPassword123!')
+    await fillField(user, screen.getByLabelText('Confirmer le mot de passe'), 'StrongPassword123!')
     await user.click(screen.getByRole('button', { name: 'Créer mon compte' }))
 
     await waitFor(() => {
@@ -111,13 +105,13 @@ describe('Écran /register et Création de compte (analyste seul ou organisation
   })
 
   it('affiche le message exact de l’enveloppe FastAPI { error: { code, message } } sur HTTP 409', async () => {
-    const user = userEvent.setup()
+    const user = setupUser()
     renderRegisterPage()
 
-    await user.type(screen.getByLabelText('Nom complet'), 'Déjà Inscrit')
-    await user.type(screen.getByLabelText('Adresse électronique'), 'existant@iryx.local')
-    await user.type(screen.getByLabelText('Mot de passe'), 'StrongPassword123!')
-    await user.type(screen.getByLabelText('Confirmer le mot de passe'), 'StrongPassword123!')
+    await fillField(user, screen.getByLabelText('Nom complet'), 'Déjà Inscrit')
+    await fillField(user, screen.getByLabelText('Email'), 'existant@iryx.local')
+    await fillField(user, screen.getByLabelText('Mot de passe'), 'StrongPassword123!')
+    await fillField(user, screen.getByLabelText('Confirmer le mot de passe'), 'StrongPassword123!')
     await user.click(screen.getByRole('button', { name: 'Créer mon compte' }))
 
     expect(await screen.findByRole('alert')).toBeInTheDocument()

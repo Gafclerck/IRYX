@@ -43,13 +43,11 @@ export function HumanGateBanner({
           aria-hidden="true"
         />
         <div className="space-y-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="rounded-sm border border-warning/60 bg-canvas px-2 py-0.5 text-small font-semibold uppercase tracking-wide text-warning">
-              Porte {gate} — {statusLabel}
-            </span>
-          </div>
+          <span className="inline-block rounded-sm border border-warning/60 bg-canvas px-2 py-0.5 text-small font-semibold uppercase tracking-wide text-warning">
+            Porte {gate} — {statusLabel}
+          </span>
           <h3 className="font-display text-h3 text-primary">{title}</h3>
-          <p className="text-body text-secondary">{description}</p>
+          {description && <p className="text-small text-secondary">{description}</p>}
         </div>
       </div>
       {actions && <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div>}

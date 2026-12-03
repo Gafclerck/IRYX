@@ -100,7 +100,7 @@ describe('Régressions console d’exécution & synchronisation d’état', () =
       'href',
       '/cases/case-001/review',
     )
-    expect(screen.getByTestId('run-resume-button')).toBeDisabled()
+    expect(screen.queryByTestId('run-resume-button')).not.toBeInTheDocument()
     expect(screen.getByTestId('run-partial-failure-banner')).toBeInTheDocument()
     expect(screen.getByTestId('run-last-updated-at')).toHaveTextContent('UTC')
 

@@ -131,9 +131,6 @@ export function CaseContextView({
               />
             </div>
           </div>
-          <p className="text-small text-secondary">
-            Étape 1 — Cadrage administratif et vue d'ensemble de l'enquête
-          </p>
         </div>
 
         <Button
@@ -192,12 +189,11 @@ export function CaseContextView({
         <Card aria-labelledby="case-info-heading" data-testid="case-info-section">
           <CardHeader>
             <CardTitle id="case-info-heading" className="text-h3">
-              Description de l'incident
+              Description
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="space-y-2">
-              <div className="text-small font-semibold text-secondary">Description détaillée</div>
               <div
                 className={`min-h-[90px] whitespace-pre-wrap rounded-md border border-subtle bg-canvas p-3 text-body leading-relaxed ${
                   hasDescription ? 'text-primary' : 'text-secondary'
@@ -222,7 +218,7 @@ export function CaseContextView({
         <Card aria-labelledby="case-tech-heading" data-testid="case-tech-section">
           <CardHeader>
             <CardTitle id="case-tech-heading" className="text-h3">
-              Cadrage technique et temporalité
+              Cadrage technique
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">

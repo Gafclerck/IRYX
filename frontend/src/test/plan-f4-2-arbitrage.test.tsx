@@ -1,13 +1,12 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { QueryClientProvider } from '@tanstack/react-query'
 import { http, HttpResponse } from 'msw'
 import { server } from './mocks/server'
-import { resetMockCases, resetMockH1Decisions, resetMockPlanPolling } from './mocks/handlers'
 import { PlanPage } from '../pages/PlanPage'
-import { clearAccessToken, setAccessToken, setSessionUser } from '../api/auth-memory'
+import { setAccessToken, setSessionUser } from '../api/auth-memory'
+import { createTestQueryClient, fillField, onMswRequest, setupUser } from './utils/test-utils'
 
 const H1_ROUTE = '*/api/v1/cases/:caseId/investigations/:runId/gates/h1'
 
@@ -19,15 +18,6 @@ const SUCCESS_RESPONSE = {
   decision: 'approve',
   message: 'Plan validé. Session d’exécution lancée.',
   phases: [],
-}
-
-function createTestQueryClient() {
-  return new QueryClient({
-    defaultOptions: {
-      queries: { retry: false, staleTime: 0, gcTime: 0 },
-      mutations: { retry: false },
-    },
-  })
 }
 
 function renderPlanPage(caseId = 'case-001') {
@@ -46,31 +36,18 @@ function renderPlanPage(caseId = 'case-001') {
 }
 
 describe('Story F4.2 - Arbitrage et validation formelle de la porte H1', () => {
-  let originalFetch: typeof globalThis.fetch
   let h1Requests: Request[]
 
   beforeEach(() => {
     setAccessToken('mock-valid-token')
     setSessionUser({ userName: 'Analyste Forensique', role: 'analyst' })
-    resetMockCases()
-    resetMockPlanPolling()
-    resetMockH1Decisions()
 
-    originalFetch = globalThis.fetch
     h1Requests = []
-    globalThis.fetch = ((input: RequestInfo | URL, init?: RequestInit) => {
-      const captured = input instanceof Request ? input.clone() : new Request(input, init)
+    onMswRequest((captured) => {
       if (captured.method === 'POST' && captured.url.includes('/gates/h1')) {
-        h1Requests.push(captured)
+        h1Requests.push(captured.clone())
       }
-      return originalFetch(input, init)
-    }) as typeof fetch
-  })
-
-  afterEach(() => {
-    globalThis.fetch = originalFetch
-    server.resetHandlers()
-    clearAccessToken()
+    })
   })
 
   async function waitForReadyPlan() {
@@ -78,7 +55,7 @@ describe('Story F4.2 - Arbitrage et validation formelle de la porte H1', () => {
   }
 
   it("n'envoie aucune validation sans confirmation et scelle le plan après accord explicite", async () => {
-    const user = userEvent.setup()
+    const user = setupUser()
     renderPlanPage()
     await waitForReadyPlan()
 
@@ -107,7 +84,7 @@ describe('Story F4.2 - Arbitrage et validation formelle de la porte H1', () => {
   })
 
   it('impose un motif de refus valide (Zod, message français) puis passe en replanification', async () => {
-    const user = userEvent.setup()
+    const user = setupUser()
     renderPlanPage()
     await waitForReadyPlan()
 
@@ -119,7 +96,8 @@ describe('Story F4.2 - Arbitrage et validation formelle de la porte H1', () => {
     )
     expect(h1Requests).toHaveLength(0)
 
-    await user.type(
+    await fillField(
+      user,
       screen.getByTestId('plan-reject-reason'),
       'Outil non pertinent pour les preuves disponibles.',
     )
@@ -143,7 +121,7 @@ describe('Story F4.2 - Arbitrage et validation formelle de la porte H1', () => {
   })
 
   it('transmet les étapes retenues après retrait unitaire, sans ajout', async () => {
-    const user = userEvent.setup()
+    const user = setupUser()
     renderPlanPage()
     await waitForReadyPlan()
 
@@ -170,7 +148,7 @@ describe('Story F4.2 - Arbitrage et validation formelle de la porte H1', () => {
   })
 
   it('désactive les actions pendant l’envoi et n’envoie qu’une seule validation', async () => {
-    const user = userEvent.setup()
+    const user = setupUser()
     let release: (() => void) | null = null
     server.use(
       http.post(H1_ROUTE, async () => {
@@ -205,7 +183,7 @@ describe('Story F4.2 - Arbitrage et validation formelle de la porte H1', () => {
   })
 
   it('garde le plan prêt sur erreur serveur et propose un Réessayer confirmé', async () => {
-    const user = userEvent.setup()
+    const user = setupUser()
     let attempts = 0
     server.use(
       http.post(H1_ROUTE, () => {
@@ -241,7 +219,7 @@ describe('Story F4.2 - Arbitrage et validation formelle de la porte H1', () => {
   })
 
   it('affiche l’état réel renvoyé sur 409 sans valider côté front', async () => {
-    const user = userEvent.setup()
+    const user = setupUser()
     renderPlanPage('case-h1-conflict')
     await waitForReadyPlan()
 
@@ -300,7 +278,7 @@ describe('Story F4.2 - Arbitrage et validation formelle de la porte H1', () => {
   })
 
   it('réaffiche les actions H1 lorsqu’un nouveau plan arrive après un refus et un 404 transitoire', async () => {
-    const user = userEvent.setup()
+    const user = setupUser()
     let rejected = false
     let postRejectPlanPollCount = 0
 
@@ -372,7 +350,7 @@ describe('Story F4.2 - Arbitrage et validation formelle de la porte H1', () => {
     await waitForReadyPlan()
 
     await user.click(screen.getByTestId('plan-refuse-button'))
-    await user.type(screen.getByTestId('plan-reject-reason'), 'Cibler uniquement EVTX')
+    await fillField(user, screen.getByTestId('plan-reject-reason'), 'Cibler uniquement EVTX')
     await user.click(screen.getByTestId('plan-decision-confirm'))
 
     expect(await screen.findByText('Plan révisé après feedback analyste', {}, { timeout: 5000 })).toBeInTheDocument()

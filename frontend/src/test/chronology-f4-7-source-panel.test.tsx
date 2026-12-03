@@ -1,21 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { render, screen, waitFor, within } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { clearAccessToken, setAccessToken, setSessionUser } from '../api/auth-memory'
+import { QueryClientProvider } from '@tanstack/react-query'
+import { http, HttpResponse } from 'msw'
+import { setAccessToken, setSessionUser } from '../api/auth-memory'
 import { ResultsPage } from '../pages/ResultsPage'
 import { server } from './mocks/server'
-import { resetMockCases, resetMockH1Decisions, resetMockRunSupervision } from './mocks/handlers'
-
-function createTestQueryClient() {
-  return new QueryClient({
-    defaultOptions: {
-      queries: { retry: false, staleTime: 0, gcTime: 0 },
-      mutations: { retry: false },
-    },
-  })
-}
+import { createDeferred, createTestQueryClient, onMswRequest, setupUser } from './utils/test-utils'
 
 function LocationProbe() {
   const location = useLocation()
@@ -37,30 +28,21 @@ function renderResultsPage(caseId = 'case-001') {
 }
 
 describe('Story F4.7 - Panneau latéral d’inspection de la source', () => {
-  let originalFetch: typeof globalThis.fetch
   let detailRequests: URL[]
   let downloadRequests: { url: URL; auth: string | null }[]
-  let sourceSimulation: string | null
   let clipboardWriteText: ReturnType<typeof vi.fn>
   let originalClipboard: PropertyDescriptor | undefined
   let storageSetItem: ReturnType<typeof vi.spyOn>
-  // `delay: null` évite les frappes userEvent en attente sous la charge parallèle.
-  let user: ReturnType<typeof userEvent.setup>
+  let user: ReturnType<typeof setupUser>
 
   beforeEach(() => {
-    user = userEvent.setup({ delay: null })
+    user = setupUser()
     setAccessToken('mock-valid-token')
     setSessionUser({ userName: 'Analyste Forensique', role: 'analyst' })
-    resetMockCases()
-    resetMockH1Decisions()
-    resetMockRunSupervision()
 
     detailRequests = []
     downloadRequests = []
-    sourceSimulation = null
-    originalFetch = globalThis.fetch
-    globalThis.fetch = ((input: RequestInfo | URL, init?: RequestInit) => {
-      const captured = input instanceof Request ? input.clone() : new Request(input, init)
+    onMswRequest((captured) => {
       const url = new URL(captured.url)
       if (/\/observations\/[^/]+$/.test(url.pathname)) {
         if (url.searchParams.get('download') === 'full') {
@@ -68,22 +50,11 @@ describe('Story F4.7 - Panneau latéral d’inspection de la source', () => {
             url,
             auth: captured.headers.get('Authorization'),
           })
-          return Promise.resolve(
-            new Response('ligne-1\nligne-2\n', {
-              status: 200,
-              headers: { 'Content-Type': 'text/plain; charset=utf-8' },
-            }),
-          )
-        }
-        detailRequests.push(url)
-        if (sourceSimulation) {
-          const headers = new Headers(captured.headers)
-          headers.set('X-Simulation-Source', sourceSimulation)
-          return originalFetch(new Request(captured, { headers }))
+        } else {
+          detailRequests.push(url)
         }
       }
-      return originalFetch(input, init)
-    }) as typeof fetch
+    })
 
     originalClipboard = Object.getOwnPropertyDescriptor(navigator, 'clipboard')
     clipboardWriteText = vi.fn().mockResolvedValue(undefined)
@@ -96,21 +67,16 @@ describe('Story F4.7 - Panneau latéral d’inspection de la source', () => {
   })
 
   afterEach(() => {
-    globalThis.fetch = originalFetch
     if (originalClipboard) {
       Object.defineProperty(navigator, 'clipboard', originalClipboard)
     } else {
       Reflect.deleteProperty(navigator, 'clipboard')
     }
-    vi.restoreAllMocks()
-    server.resetHandlers()
-    clearAccessToken()
   })
 
-  async function openFirstSource(simulation: string | null = null) {
+  async function openFirstSource() {
     renderResultsPage()
     expect(await screen.findByTestId('timeline-list')).toBeInTheDocument()
-    sourceSimulation = simulation
     const origin = screen.getAllByTestId('timeline-source-chip')[0] as HTMLButtonElement
     await user.click(origin)
     return origin
@@ -157,7 +123,7 @@ describe('Story F4.7 - Panneau latéral d’inspection de la source', () => {
     await user.click(origin)
     expect(await screen.findByTestId('source-detail-drawer')).toBeInTheDocument()
 
-    await userEvent.keyboard('{Escape}')
+    await user.keyboard('{Escape}')
     await waitFor(() =>
       expect(screen.queryByTestId('source-detail-drawer')).not.toBeInTheDocument(),
     )
@@ -165,17 +131,64 @@ describe('Story F4.7 - Panneau latéral d’inspection de la source', () => {
   })
 
   it('affiche immédiatement un squelette pendant le chargement du détail', async () => {
-    await openFirstSource('loading')
+    const pendingObs = createDeferred<void>()
+    server.use(
+      http.get('*/api/v1/cases/:caseId/observations/:observationId', async ({ params }) => {
+        await pendingObs.promise
+        return HttpResponse.json({
+          id: String(params.observationId),
+          case_id: String(params.caseId),
+          source_id: 'evi-001',
+          tool_name: 'Analyseur EVTX',
+          tool_execution_id: 'exec-evi-001',
+          normalized_content: {
+            file_name: 'Security.evtx',
+            event_id: 'evt-001',
+            line: 1,
+            status: 'available',
+            sha256: '01'.repeat(32),
+            raw_text: '2026-11-20T09:00:00.000Z Analyseur EVTX [Security.evtx:1] fait technique 1',
+          },
+          timestamp_utc: '2026-11-20T09:00:00.000Z',
+          source_location: 'Security.evtx:1',
+          created_at: '2026-11-20T09:00:00.000Z',
+        })
+      }),
+    )
+
+    await openFirstSource()
 
     expect(await screen.findByTestId('source-drawer-loading')).toBeInTheDocument()
     expect(screen.queryByTestId('source-raw-excerpt')).not.toBeInTheDocument()
-    expect(
-      await screen.findByTestId('source-raw-excerpt', {}, { timeout: 2000 }),
-    ).toBeInTheDocument()
+    pendingObs.resolve()
+    expect(await screen.findByTestId('source-raw-excerpt')).toBeInTheDocument()
   })
 
   it('affiche le message dédié quand aucun texte complémentaire existe', async () => {
-    await openFirstSource('empty')
+    server.use(
+      http.get('*/api/v1/cases/:caseId/observations/:observationId', ({ params }) =>
+        HttpResponse.json({
+          id: String(params.observationId),
+          case_id: String(params.caseId),
+          source_id: 'evi-001',
+          tool_name: 'Analyseur EVTX',
+          tool_execution_id: 'exec-evi-001',
+          normalized_content: {
+            file_name: 'Security.evtx',
+            event_id: 'evt-001',
+            line: 1,
+            status: 'available',
+            sha256: '01'.repeat(32),
+            raw_text: '',
+          },
+          timestamp_utc: '2026-11-20T09:00:00.000Z',
+          source_location: 'Security.evtx:1',
+          created_at: '2026-11-20T09:00:00.000Z',
+        }),
+      ),
+    )
+
+    await openFirstSource()
 
     expect(await screen.findByTestId('source-empty-message')).toHaveTextContent(
       'Aucun détail textuel supplémentaire pour cette observation',
@@ -183,7 +196,37 @@ describe('Story F4.7 - Panneau latéral d’inspection de la source', () => {
   })
 
   it('affiche une erreur avec motif technique et permet de réessayer', async () => {
-    await openFirstSource('error')
+    let shouldFail = true
+    server.use(
+      http.get('*/api/v1/cases/:caseId/observations/:observationId', ({ params }) => {
+        if (shouldFail) {
+          return HttpResponse.json(
+            { detail: 'Erreur interne lors de la récupération de l’observation.' },
+            { status: 500 },
+          )
+        }
+        return HttpResponse.json({
+          id: String(params.observationId),
+          case_id: String(params.caseId),
+          source_id: 'evi-001',
+          tool_name: 'Analyseur EVTX',
+          tool_execution_id: 'exec-evi-001',
+          normalized_content: {
+            file_name: 'Security.evtx',
+            event_id: 'evt-001',
+            line: 1,
+            status: 'available',
+            sha256: '01'.repeat(32),
+            raw_text: 'extrait rétabli',
+          },
+          timestamp_utc: '2026-11-20T09:00:00.000Z',
+          source_location: 'Security.evtx:1',
+          created_at: '2026-11-20T09:00:00.000Z',
+        })
+      }),
+    )
+
+    await openFirstSource()
 
     const errorBlock = await screen.findByTestId('source-drawer-error')
     expect(errorBlock).toHaveTextContent('Données de source indisponibles')
@@ -191,14 +234,23 @@ describe('Story F4.7 - Panneau latéral d’inspection de la source', () => {
       'Erreur interne lors de la récupération de l’observation.',
     )
 
-    sourceSimulation = null
+    shouldFail = false
     await user.click(within(errorBlock).getByTestId('source-drawer-retry'))
     expect(await screen.findByTestId('source-raw-excerpt')).toBeInTheDocument()
     expect(detailRequests).toHaveLength(2)
   })
 
   it('affiche une interdiction de consultation sur 403 sans exposer l’extrait', async () => {
-    await openFirstSource('forbidden')
+    server.use(
+      http.get('*/api/v1/cases/:caseId/observations/:observationId', () =>
+        HttpResponse.json(
+          { detail: "Vous n'avez pas accès à cette observation." },
+          { status: 403 },
+        ),
+      ),
+    )
+
+    await openFirstSource()
 
     const forbidden = await screen.findByTestId('source-drawer-forbidden')
     expect(forbidden).toHaveTextContent('Consultation de la source interdite.')
@@ -206,7 +258,16 @@ describe('Story F4.7 - Panneau latéral d’inspection de la source', () => {
   })
 
   it('affiche un message neutre sur 404', async () => {
-    await openFirstSource('not-found')
+    server.use(
+      http.get('*/api/v1/cases/:caseId/observations/:observationId', () =>
+        HttpResponse.json(
+          { detail: 'Observation introuvable pour ce dossier.' },
+          { status: 404 },
+        ),
+      ),
+    )
+
+    await openFirstSource()
 
     expect(await screen.findByTestId('source-drawer-not-found')).toHaveTextContent(
       'Source introuvable.',
@@ -214,7 +275,30 @@ describe('Story F4.7 - Panneau latéral d’inspection de la source', () => {
   })
 
   it('signale un statut inconnu et désactive les actions dépendantes', async () => {
-    await openFirstSource('unknown-status')
+    server.use(
+      http.get('*/api/v1/cases/:caseId/observations/:observationId', ({ params }) =>
+        HttpResponse.json({
+          id: String(params.observationId),
+          case_id: String(params.caseId),
+          source_id: 'evi-001',
+          tool_name: 'Analyseur EVTX',
+          tool_execution_id: 'exec-evi-001',
+          normalized_content: {
+            file_name: 'Security.evtx',
+            event_id: 'evt-001',
+            line: 1,
+            status: 'etat_non_reconnu',
+            sha256: '01'.repeat(32),
+            raw_text: Array.from({ length: 501 }, (_, index) => `ligne ${index + 1}`).join('\n'),
+          },
+          timestamp_utc: '2026-11-20T09:00:00.000Z',
+          source_location: 'Security.evtx:1',
+          created_at: '2026-11-20T09:00:00.000Z',
+        }),
+      ),
+    )
+
+    await openFirstSource()
 
     expect(await screen.findByTestId('source-unknown-status')).toHaveTextContent(
       'État inconnu (etat_non_reconnu)',
@@ -225,7 +309,36 @@ describe('Story F4.7 - Panneau latéral d’inspection de la source', () => {
   })
 
   it('tronque à 500 lignes avec bannière et téléchargement authentifié sans précharger le contenu intégral', async () => {
-    await openFirstSource('truncated')
+    server.use(
+      http.get('*/api/v1/cases/:caseId/observations/:observationId', ({ params, request }) => {
+        if (new URL(request.url).searchParams.get('download') === 'full') {
+          return new HttpResponse('ligne-1\nligne-2\n', {
+            status: 200,
+            headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+          })
+        }
+        return HttpResponse.json({
+          id: String(params.observationId),
+          case_id: String(params.caseId),
+          source_id: 'evi-001',
+          tool_name: 'Analyseur EVTX',
+          tool_execution_id: 'exec-evi-001',
+          normalized_content: {
+            file_name: 'Security.evtx',
+            event_id: 'evt-001',
+            line: 1,
+            status: 'available',
+            sha256: '01'.repeat(32),
+            raw_text: Array.from({ length: 501 }, (_, index) => `ligne ${index + 1}`).join('\n'),
+          },
+          timestamp_utc: '2026-11-20T09:00:00.000Z',
+          source_location: 'Security.evtx:1',
+          created_at: '2026-11-20T09:00:00.000Z',
+        })
+      }),
+    )
+
+    await openFirstSource()
 
     const banner = await screen.findByTestId('source-truncation-banner')
     expect(within(banner).getByTestId('source-truncation-message')).toHaveTextContent(

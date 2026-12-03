@@ -1,8 +1,8 @@
 import '@testing-library/jest-dom/vitest'
-import { configure } from '@testing-library/react'
-import { afterAll, afterEach, beforeAll } from 'vitest'
+import { cleanup, configure } from '@testing-library/react'
+import { afterAll, afterEach, beforeAll, vi } from 'vitest'
 
-configure({ asyncUtilTimeout: 4000 })
+configure({ asyncUtilTimeout: 2000 })
 import { server } from './mocks/server'
 import {
   resetMockCases,
@@ -10,10 +10,14 @@ import {
   resetMockH1Decisions,
   resetMockPlanPolling,
   resetMockReport,
+  resetMockReview,
   resetMockRunSupervision,
 } from './mocks/handlers'
-import { clearAccessToken, clearSessionListeners } from '../api/auth-memory'
+import { clearAccessToken, clearSessionListeners, clearSessionUser } from '../api/auth-memory'
+import { resetAuthSession } from '../api/auth-session'
 import { clearAuthSignalListeners } from '../api/auth-signal'
+import { clearToasts } from '../components/ui/toast-store'
+import { resetTestQueryClients, runRegisteredTestCleanups } from './utils/test-utils'
 
 // Polyfill pour Storage en environnement jsdom / Node 22+
 class MockStorage implements Storage {
@@ -94,17 +98,26 @@ beforeAll(() => server.listen({ onUnhandledRequest: 'error' }))
  * dans chaque fonction de rendu des tests), il n'existe donc pas de cache global
  * à purger ici.
  */
-afterEach(() => {
+afterEach(async () => {
+  cleanup()
+  await resetTestQueryClients()
+  runRegisteredTestCleanups()
+  vi.restoreAllMocks()
+  vi.useRealTimers()
   server.resetHandlers()
   resetMockCases()
   resetMockEvidences()
   resetMockPlanPolling()
   resetMockH1Decisions()
   resetMockRunSupervision()
+  resetMockReview()
   resetMockReport()
+  resetAuthSession()
   clearAccessToken()
+  clearSessionUser()
   clearSessionListeners()
   clearAuthSignalListeners()
+  clearToasts()
   mockLocalStorage.clear()
   mockSessionStorage.clear()
 })

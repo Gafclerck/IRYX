@@ -43,7 +43,7 @@ export function PlanStepList({
           >
             <div className="flex items-start gap-3">
               <span
-                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-agent/60 bg-canvas font-mono text-body-strong text-agent"
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-none border border-agent/60 bg-canvas font-mono text-body-strong text-agent"
                 aria-label={`Étape ${step.step_id}`}
                 data-testid={`plan-step-number-${step.step_id}`}
               >

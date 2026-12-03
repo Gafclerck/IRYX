@@ -22,6 +22,7 @@ import {
   getReports,
 } from '../features/report/services/reportService'
 import { server } from './mocks/server'
+import { createTestQueryClient } from './utils/test-utils'
 
 function createWrapper(queryClient: QueryClient) {
   return function Wrapper({ children }: { readonly children: ReactNode }) {
@@ -30,12 +31,7 @@ function createWrapper(queryClient: QueryClient) {
 }
 
 function createTestClient() {
-  return new QueryClient({
-    defaultOptions: {
-      queries: { retry: false, staleTime: 0, gcTime: 0 },
-      mutations: { retry: false },
-    },
-  })
+  return createTestQueryClient()
 }
 
 class MockHttpError extends Error {
@@ -59,8 +55,8 @@ describe('Utilitaires et hook usePollingQuery (ADR-0008 & DP-05)', () => {
   })
 
   afterEach(() => {
-    vi.useRealTimers()
     vi.restoreAllMocks()
+    vi.useRealTimers()
     server.resetHandlers()
     clearAccessToken()
   })
@@ -95,6 +91,7 @@ describe('Utilitaires et hook usePollingQuery (ADR-0008 & DP-05)', () => {
   })
 
   it('suit Retry-After: 3 sur HTTP 202 via apiClient et s’arrête à l’état terminal sans écrire dans Storage', async () => {
+    vi.useFakeTimers()
     setAccessToken('token-polling-valid')
     let callCount = 0
     const receivedAuthHeaders: Array<string | null> = []
@@ -124,7 +121,6 @@ describe('Utilitaires et hook usePollingQuery (ADR-0008 & DP-05)', () => {
       }),
     )
 
-    const setIntervalSpy = vi.spyOn(globalThis, 'setInterval')
     const queryClient = createTestClient()
 
     const { result } = renderHook(
@@ -146,17 +142,26 @@ describe('Utilitaires et hook usePollingQuery (ADR-0008 & DP-05)', () => {
       { wrapper: createWrapper(queryClient) },
     )
 
-    await waitFor(() => expect(result.current.data?.status).toBe('processing'))
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0)
+      await Promise.resolve()
+    })
+    expect(result.current.data?.status).toBe('processing')
     expect(result.current.isPollingActive).toBe(true)
     expect(result.current.viewState).toBe('nominal')
 
-    // Vérifie qu'un intervalle à 3 000 ms (Retry-After: 3) a bien été programmé par TanStack Query
-    await waitFor(() => {
-      const scheduled3s = setIntervalSpy.mock.calls.some((call) => call[1] === 3000)
-      expect(scheduled3s).toBe(true)
+    // Vérifie que la 2e scrutation attend bien les 3 000 ms (Retry-After: 3)
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(2900)
     })
+    expect(callCount).toBe(1)
 
-    await waitFor(() => expect(result.current.data?.status).toBe('completed'), { timeout: 5000 })
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(100)
+      await Promise.resolve()
+      await vi.advanceTimersByTimeAsync(1)
+    })
+    expect(result.current.data?.status).toBe('completed')
     expect(result.current.isPollingActive).toBe(false)
     expect(callCount).toBe(2)
     expect(receivedAuthHeaders).toEqual([
@@ -343,6 +348,7 @@ describe('Utilitaires et hook usePollingQuery (ADR-0008 & DP-05)', () => {
     expect(loadingHook.current.viewState).toBe('loading')
     expect(loadingHook.current.isLoading).toBe(true)
 
+    await waitFor(() => expect(pendingQueryFn).toHaveBeenCalledTimes(1))
     await act(async () => {
       resolver?.({ items: [] })
     })

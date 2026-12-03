@@ -73,17 +73,12 @@ export function ReviewPage() {
   }
 
   return (
-    <div className="mx-auto max-w-6xl space-y-6" data-testid="review-page">
+    <div className="mx-auto max-w-6xl space-y-8" data-testid="review-page">
       <div className="flex flex-wrap items-center justify-between gap-4 border-b border-subtle pb-4">
-        <div>
-          <span className="inline-block text-small font-semibold uppercase tracking-wider text-secondary">
-            Étape 6 — Arbitrage humain H2 &amp; Confidentialité H3
-          </span>
-          <h1 className="flex items-center gap-2 font-display text-h1 text-primary">
-            <UserCheck className="h-6 w-6 text-warning" strokeWidth={1.5} aria-hidden="true" />
-            <span>Revue des constats</span>
-          </h1>
-        </div>
+        <h1 className="flex items-center gap-2 font-display text-h1 text-primary">
+          <UserCheck className="h-6 w-6 text-warning" strokeWidth={1.5} aria-hidden="true" />
+          <span>Revue des constats</span>
+        </h1>
         <div className="flex flex-wrap items-center gap-2">
           {review.isFetching && <ReviewFetchingBadge />}
           {hasValidatedFinding ? (
@@ -110,8 +105,8 @@ export function ReviewPage() {
       {!isForbidden && (
         <HumanGateBanner
           gate="H2"
-          title="Arbitrage qualitatif des constats IA"
-          description="Validez ou rejetez chaque constat proposé par l’agent Analyste, puis clôturez la porte H2."
+          title="Validation des constats"
+          description="Validez ou rejetez chaque constat puis clôturez H2."
           statusLabel={
             review.h2Decision
               ? review.h2Decision.decision === 'proceed'

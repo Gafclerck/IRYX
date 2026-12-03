@@ -1,24 +1,14 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { QueryClientProvider } from '@tanstack/react-query'
 import { HttpResponse, http } from 'msw'
 import { apiClient } from '../api/client'
-import { clearAccessToken, setAccessToken, setSessionUser } from '../api/auth-memory'
+import { setAccessToken, setSessionUser } from '../api/auth-memory'
 import { ResultsPage } from '../pages/ResultsPage'
 import { TIMELINE_PAGE_SIZE } from '../features/results/constants'
 import { server } from './mocks/server'
-import { resetMockCases, resetMockH1Decisions, resetMockRunSupervision } from './mocks/handlers'
-
-function createTestQueryClient() {
-  return new QueryClient({
-    defaultOptions: {
-      queries: { retry: false, staleTime: 0, gcTime: 0 },
-      mutations: { retry: false },
-    },
-  })
-}
+import { createTestQueryClient, onMswRequest, setupUser } from './utils/test-utils'
 
 function renderResultsPage(caseId = 'case-001') {
   const queryClient = createTestQueryClient()
@@ -35,38 +25,17 @@ function renderResultsPage(caseId = 'case-001') {
 }
 
 describe('Story F4.6 / 14.1 - Chronologie unifiée des faits techniques', () => {
-  let originalFetch: typeof globalThis.fetch
   let timelineRequests: URL[]
-  let timelineSimulation: string | null
 
   beforeEach(() => {
     setAccessToken('mock-valid-token')
     setSessionUser({ userName: 'Analyste Forensique', role: 'analyst' })
-    resetMockCases()
-    resetMockH1Decisions()
-    resetMockRunSupervision()
 
     timelineRequests = []
-    timelineSimulation = null
-    originalFetch = globalThis.fetch
-    globalThis.fetch = ((input: RequestInfo | URL, init?: RequestInit) => {
-      const captured = input instanceof Request ? input.clone() : new Request(input, init)
+    onMswRequest((captured) => {
       const url = new URL(captured.url)
       if (/\/timeline$/.test(url.pathname)) timelineRequests.push(url)
-
-      if (timelineSimulation && /\/timeline$/.test(url.pathname)) {
-        const headers = new Headers(captured.headers)
-        headers.set('X-Simulation-Timeline', timelineSimulation)
-        return originalFetch(new Request(captured, { headers }))
-      }
-      return originalFetch(input, init)
-    }) as typeof fetch
-  })
-
-  afterEach(() => {
-    globalThis.fetch = originalFetch
-    server.resetHandlers()
-    clearAccessToken()
+    })
   })
 
   it('affiche un seul bloc de 100 événements UTC avec 3 onglets et aucun stockage local', async () => {
@@ -98,7 +67,7 @@ describe('Story F4.6 / 14.1 - Chronologie unifiée des faits techniques', () => 
   })
 
   it('charge le bloc suivant côté serveur sans jamais accumuler plus de 100 événements', async () => {
-    const user = userEvent.setup()
+    const user = setupUser()
     renderResultsPage()
 
     expect(await screen.findByTestId('timeline-list')).toBeInTheDocument()
@@ -125,7 +94,7 @@ describe('Story F4.6 / 14.1 - Chronologie unifiée des faits techniques', () => 
   })
 
   it('transmet les filtres de source et de plage UTC au serveur et les maintient entre les blocs', async () => {
-    const user = userEvent.setup()
+    const user = setupUser()
     renderResultsPage()
 
     expect(await screen.findByTestId('timeline-list')).toBeInTheDocument()
@@ -173,7 +142,7 @@ describe('Story F4.6 / 14.1 - Chronologie unifiée des faits techniques', () => 
   })
 
   it('affiche l’erreur avec Réessayer et rejoue la même tranche', async () => {
-    const user = userEvent.setup()
+    const user = setupUser()
     renderResultsPage('case-timeline-error')
 
     expect(await screen.findByTestId('timeline-error-state')).toBeInTheDocument()
@@ -232,7 +201,7 @@ describe('Story F4.6 / 14.1 - Chronologie unifiée des faits techniques', () => 
   })
 
   it('affiche des squelettes linéaires pendant la transition de bloc', async () => {
-    const user = userEvent.setup()
+    const user = setupUser()
     let deferResponse = false
     const deferred: { release: (() => void) | null } = { release: null }
 

@@ -1,27 +1,14 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import {
-  clearAccessToken,
-  clearSessionUser,
-  setAccessToken,
-  setSessionUser,
-} from '../api/auth-memory'
+import { QueryClientProvider } from '@tanstack/react-query'
+import { http, HttpResponse } from 'msw'
+import { setAccessToken, setSessionUser } from '../api/auth-memory'
 import { CaseShellLayout } from '../components/layout/CaseShellLayout'
-import { Toaster, clearToasts } from '../components/ui'
+import { Toaster } from '../components/ui'
 import { AuditPage } from '../pages/AuditPage'
 import { server } from './mocks/server'
-
-function createTestQueryClient() {
-  return new QueryClient({
-    defaultOptions: {
-      queries: { retry: false, staleTime: 0, gcTime: 0 },
-      mutations: { retry: false },
-    },
-  })
-}
+import { createDeferred, createTestQueryClient, onMswRequest, setupUser } from './utils/test-utils'
 
 function renderAuditWithShell(initialRoute = '/cases/case-001/audit') {
   return render(
@@ -54,9 +41,6 @@ function renderStandaloneAuditPage(caseId = 'case-001') {
 }
 
 describe("Story 15.1 - Piste d'audit immuable RBAC", () => {
-  let originalFetch: typeof globalThis.fetch
-  let simulation: string | null
-  let delayedMs: number
   let auditRequests: {
     readonly url: string
     readonly offset: string | null
@@ -64,40 +48,23 @@ describe("Story 15.1 - Piste d'audit immuable RBAC", () => {
   }[]
   let storageSetItem: ReturnType<typeof vi.spyOn>
   let clipboardWriteText: ReturnType<typeof vi.fn>
-  let user: ReturnType<typeof userEvent.setup>
+  let user: ReturnType<typeof setupUser>
 
   beforeEach(() => {
-    user = userEvent.setup({ delay: null })
-    clearAccessToken()
-    clearSessionUser()
-    clearToasts()
+    user = setupUser()
     setAccessToken('mock-valid-token')
 
-    simulation = null
-    delayedMs = 0
     auditRequests = []
-    originalFetch = globalThis.fetch
-    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
-      const captured = input instanceof Request ? input.clone() : new Request(input, init)
+    onMswRequest((captured) => {
       const url = new URL(captured.url)
-
       if (url.pathname.endsWith('/audit-trail')) {
         auditRequests.push({
           url: url.pathname,
           limit: url.searchParams.get('limit'),
           offset: url.searchParams.get('offset'),
         })
-        if (delayedMs > 0) {
-          await new Promise((resolve) => setTimeout(resolve, delayedMs))
-        }
-        if (simulation) {
-          const headers = new Headers(captured.headers)
-          headers.set('X-Simulation-Audit', simulation)
-          return originalFetch(new Request(captured, { headers }))
-        }
       }
-      return originalFetch(input, init)
-    }) as typeof fetch
+    })
 
     storageSetItem = vi.spyOn(Storage.prototype, 'setItem')
     clipboardWriteText = vi.fn().mockResolvedValue(undefined)
@@ -105,16 +72,6 @@ describe("Story 15.1 - Piste d'audit immuable RBAC", () => {
       configurable: true,
       value: { writeText: clipboardWriteText },
     })
-  })
-
-  afterEach(() => {
-    cleanup()
-    globalThis.fetch = originalFetch
-    vi.restoreAllMocks()
-    server.resetHandlers()
-    clearAccessToken()
-    clearSessionUser()
-    clearToasts()
   })
 
   it.each([
@@ -145,10 +102,59 @@ describe("Story 15.1 - Piste d'audit immuable RBAC", () => {
 
   it('état 1 (chargement) puis nominal : affiche ordre chronologique, empreinte copiable et aucune édition/suppression', async () => {
     setSessionUser({ userName: 'investigator@iryx.local', role: 'investigator' })
-    delayedMs = 80
+    const pendingAudit = createDeferred<void>()
+    server.use(
+      http.get('*/api/v1/cases/:caseId/audit-trail', async ({ params }) => {
+        await pendingAudit.promise
+        const caseId = String(params.caseId)
+        return HttpResponse.json({
+          items: [
+            {
+              id: 'audit-001',
+              case_id: caseId,
+              actor_id: 'admin@iryx.local',
+              action: 'case.created',
+              target_type: 'case',
+              target_id: caseId,
+              payload_hash: 'aaaa1111bbbb2222cccc3333dddd4444eeee5555ffff66667777888899990000',
+              details: { title: 'Incident Ransomware LockBit v3', status: 'open' },
+              created_at: '2026-11-20T08:15:00Z',
+            },
+            {
+              id: 'audit-002',
+              case_id: caseId,
+              actor_id: 'investigator@iryx.local',
+              action: 'evidence.uploaded',
+              target_type: 'evidence',
+              target_id: 'evi-001',
+              payload_hash: '1111222233334444555566667777888899990000aaaabbbbccccddddeeeeffff',
+              details: { filename: 'Security.evtx', size_bytes: 1048576 },
+              created_at: '2026-11-20T08:30:00Z',
+            },
+            {
+              id: 'audit-003',
+              case_id: caseId,
+              actor_id: 'investigator@iryx.local',
+              action: 'gate.h1.approved',
+              target_type: 'investigation_run',
+              target_id: 'run-plan-001',
+              payload_hash: '9999888877776666555544443333222211110000ffffaaabbbbccccddddeeee1',
+              details: { decision: 'approve' },
+              created_at: '2026-11-20T09:00:00Z',
+            },
+          ],
+          total: 3,
+          total_items: 3,
+          limit: 100,
+          offset: 0,
+          has_more: false,
+        })
+      }),
+    )
     renderAuditWithShell('/cases/case-001/audit')
 
     expect(await screen.findByTestId('audit-loading-state')).toBeInTheDocument()
+    pendingAudit.resolve()
 
     await waitFor(() => {
       expect(screen.getByTestId('audit-table')).toBeInTheDocument()
@@ -177,25 +183,77 @@ describe("Story 15.1 - Piste d'audit immuable RBAC", () => {
 
   it('état 2 (vide) : affiche EmptyState quand aucun événement existe', async () => {
     setSessionUser({ userName: 'admin@iryx.local', role: 'admin' })
-    simulation = 'empty'
-    renderStandaloneAuditPage('case-001')
+    renderStandaloneAuditPage('case-audit-empty')
 
     await waitFor(() => {
       expect(screen.getByTestId('audit-empty-state')).toBeInTheDocument()
     })
-    expect(screen.getByText("Aucun événement d'audit enregistré")).toBeInTheDocument()
+    expect(screen.getByText("Aucun événement d'audit")).toBeInTheDocument()
   })
 
   it('état 3 (erreur avec réessai) : permet de relancer la requête et charger les événements', async () => {
     setSessionUser({ userName: 'admin@iryx.local', role: 'admin' })
-    simulation = 'server-error'
+    let shouldFail = true
+    server.use(
+      http.get('*/api/v1/cases/:caseId/audit-trail', ({ params }) => {
+        if (shouldFail) {
+          return HttpResponse.json(
+            { detail: "Erreur interne lors de la lecture de la piste d'audit." },
+            { status: 500 },
+          )
+        }
+        const caseId = String(params.caseId)
+        return HttpResponse.json({
+          items: [
+            {
+              id: 'audit-001',
+              case_id: caseId,
+              actor_id: 'admin@iryx.local',
+              action: 'case.created',
+              target_type: 'case',
+              target_id: caseId,
+              payload_hash: 'aaaa1111bbbb2222cccc3333dddd4444eeee5555ffff66667777888899990000',
+              details: { title: 'Incident Ransomware LockBit v3' },
+              created_at: '2026-11-20T08:15:00Z',
+            },
+            {
+              id: 'audit-002',
+              case_id: caseId,
+              actor_id: 'investigator@iryx.local',
+              action: 'evidence.uploaded',
+              target_type: 'evidence',
+              target_id: 'evi-001',
+              payload_hash: '1111222233334444555566667777888899990000aaaabbbbccccddddeeeeffff',
+              details: { filename: 'Security.evtx' },
+              created_at: '2026-11-20T08:30:00Z',
+            },
+            {
+              id: 'audit-003',
+              case_id: caseId,
+              actor_id: 'investigator@iryx.local',
+              action: 'gate.h1.approved',
+              target_type: 'investigation_run',
+              target_id: 'run-plan-001',
+              payload_hash: '9999888877776666555544443333222211110000ffffaaabbbbccccddddeeee1',
+              details: { decision: 'approve' },
+              created_at: '2026-11-20T09:00:00Z',
+            },
+          ],
+          total: 3,
+          total_items: 3,
+          limit: 100,
+          offset: 0,
+          has_more: false,
+        })
+      }),
+    )
     renderStandaloneAuditPage('case-001')
 
     await waitFor(() => {
       expect(screen.getByTestId('audit-error-state')).toBeInTheDocument()
     })
 
-    simulation = null
+    shouldFail = false
     await user.click(screen.getByRole('button', { name: 'Réessayer' }))
 
     await waitFor(() => {
@@ -206,8 +264,7 @@ describe("Story 15.1 - Piste d'audit immuable RBAC", () => {
 
   it('état 4 (accès refusé RBAC 403) : bloque /cases/:caseId/audit pour analyst/viewer sans exposer de traces', async () => {
     setSessionUser({ userName: 'analyste@iryx.local', role: 'analyst' })
-    simulation = 'forbidden'
-    renderStandaloneAuditPage('case-001')
+    renderStandaloneAuditPage('case-audit-forbidden')
 
     await waitFor(() => {
       expect(screen.getByTestId('audit-forbidden-state')).toBeInTheDocument()
@@ -269,15 +326,14 @@ describe("Story 15.1 - Piste d'audit immuable RBAC", () => {
 
   it('paggine côté serveur par blocs de 100 (limit=100, offset, has_more)', async () => {
     setSessionUser({ userName: 'admin@iryx.local', role: 'admin' })
-    simulation = 'paginated'
-    renderStandaloneAuditPage('case-001')
+    renderStandaloneAuditPage('case-audit-paginated')
 
     await waitFor(() => {
       expect(screen.getByTestId('audit-table')).toBeInTheDocument()
     })
 
     expect(auditRequests[0]).toEqual({
-      url: '/api/v1/cases/case-001/audit-trail',
+      url: '/api/v1/cases/case-audit-paginated/audit-trail',
       limit: '100',
       offset: '0',
     })
@@ -291,7 +347,7 @@ describe("Story 15.1 - Piste d'audit immuable RBAC", () => {
       expect(screen.getAllByTestId(/^audit-row-/)).toHaveLength(5)
     })
     expect(auditRequests[1]).toEqual({
-      url: '/api/v1/cases/case-001/audit-trail',
+      url: '/api/v1/cases/case-audit-paginated/audit-trail',
       limit: '100',
       offset: '100',
     })

@@ -5,7 +5,8 @@ import { Link, useNavigate } from 'react-router-dom'
 import { AlertCircle, AlertOctagon, Loader2 } from 'lucide-react'
 import { registerSchema, type RegisterFormValues } from '../schemas/registerSchema'
 import { registerApi, AuthError } from '../../../api/auth'
-import { Button, Input } from '../../../components/ui'
+import { Button } from '../../../components/ui/Button'
+import { Input } from '../../../components/ui/Input'
 
 export function RegisterForm() {
   const [generalError, setGeneralError] = useState<string | null>(null)
@@ -61,7 +62,6 @@ export function RegisterForm() {
             aria-hidden="true"
           />
           <div>
-            <span className="font-bold uppercase tracking-wide">ÉCHEC : </span>
             <span>{generalError}</span>
           </div>
         </div>
@@ -100,7 +100,7 @@ export function RegisterForm() {
 
       <div className="space-y-1.5">
         <label htmlFor="register-email" className="block text-body font-semibold text-primary">
-          Adresse électronique
+          Email
         </label>
         <Input
           id="register-email"
@@ -133,7 +133,7 @@ export function RegisterForm() {
           htmlFor="register-organization"
           className="block text-body font-semibold text-primary"
         >
-          Nom de l'organisation <span className="font-normal text-secondary">(optionnel)</span>
+          Organisation <span className="font-normal text-secondary">(optionnelle)</span>
         </label>
         <Input
           id="register-organization"
@@ -141,14 +141,9 @@ export function RegisterForm() {
           autoComplete="organization"
           disabled={isSubmitting}
           aria-invalid={errors.organization_name ? 'true' : 'false'}
-          aria-describedby="register-organization-help"
-          placeholder="Ex. CERT Afrique (laisser vide pour un espace personnel)"
+          placeholder="Optionnel — espace personnel par défaut"
           {...register('organization_name')}
         />
-        <p id="register-organization-help" className="text-small text-secondary">
-          Laissez vide pour travailler en analyste indépendant ; vous restez administrateur de votre
-          espace.
-        </p>
         {errors.organization_name && (
           <p
             className="mt-1 flex items-center gap-1.5 rounded-sm border border-critical/60 bg-canvas px-2.5 py-1 text-small text-primary"
@@ -179,7 +174,7 @@ export function RegisterForm() {
           {...register('password')}
         />
         <p id="register-password-help" className="text-small text-secondary">
-          12 caractères minimum avec majuscule, minuscule, chiffre et caractère spécial.
+          12 caractères min. (majuscule, minuscule, chiffre, spécial).
         </p>
         {errors.password && (
           <p

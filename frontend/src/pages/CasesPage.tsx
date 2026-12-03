@@ -135,16 +135,13 @@ export function CasesPage() {
 
   return (
     <div
-      className="mx-auto w-full max-w-7xl space-y-6 px-4 py-6 sm:px-6 lg:px-8"
+      className="mx-auto w-full max-w-7xl space-y-8 px-4 py-8 sm:px-6 lg:px-8"
       data-testid="cases-page"
     >
       {/* En-tête de section et action principale */}
-      <div className="flex flex-col gap-4 border-b border-subtle pb-4 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-4 border-b border-subtle pb-5 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="font-display text-h1 text-primary">Tableau de bord des enquêtes</h1>
-          <p className="mt-1 text-body text-secondary">
-            Panorama et pilotage des dossiers d'investigation au sein de l'organisation
-          </p>
+          <h1 className="font-display text-h1 text-primary">Enquêtes</h1>
         </div>
 
         {canCreate && (

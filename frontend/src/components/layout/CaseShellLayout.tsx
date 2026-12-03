@@ -208,13 +208,13 @@ export function CaseShellLayout({ children }: CaseShellLayoutProps) {
   if (isLoading || !caseData) {
     return (
       <div
-        className="flex min-h-[calc(100vh-56px)] flex-col md:flex-row"
+        className="flex min-h-[calc(100vh-56px)] flex-col md:h-[calc(100vh-56px)] md:flex-row md:overflow-hidden"
         data-testid="case-shell-loading"
       >
-        <aside className="w-full shrink-0 border-b border-subtle bg-surface p-4 md:w-[240px] md:border-b-0 md:border-r">
+        <aside className="w-full shrink-0 border-b border-subtle bg-surface p-4 md:h-full md:w-[240px] md:overflow-y-auto md:border-b-0 md:border-r">
           <LoadingSkeleton rows={5} label="Chargement de l'enquête..." />
         </aside>
-        <div className="flex-1 p-6">
+        <div className="flex-1 p-6 md:h-full md:overflow-y-auto">
           <LoadingSkeleton rows={4} label="Chargement du contexte..." />
         </div>
       </div>
@@ -317,19 +317,19 @@ export function CaseShellLayout({ children }: CaseShellLayoutProps) {
   return (
     <CaseShellContext.Provider value={contextValue}>
       <div
-        className="flex min-h-[calc(100vh-56px)] w-full flex-col bg-canvas text-primary md:flex-row"
+        className="flex min-h-[calc(100vh-56px)] w-full flex-col bg-canvas text-primary md:h-[calc(100vh-56px)] md:flex-row md:overflow-hidden"
         data-testid="case-shell-layout"
       >
         <aside
           aria-label="Navigation du dossier d'investigation"
           data-testid="case-sidebar"
-          className="flex w-full shrink-0 flex-col justify-between border-b border-subtle bg-surface md:w-[240px] md:border-b-0 md:border-r"
+          className="flex w-full shrink-0 flex-col justify-between border-b border-subtle bg-surface md:h-full md:w-[240px] md:overflow-y-auto md:border-b-0 md:border-r"
         >
           <div className="space-y-4 p-4">
             <div>
               <Link
                 to="/cases"
-                className="inline-flex items-center gap-1.5 rounded-sm text-small font-semibold text-secondary transition-colors duration-fast hover:text-primary-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-text focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
+                className="inline-flex items-center gap-1.5 rounded-none text-small font-semibold text-primary transition-colors duration-fast hover:text-primary-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-text focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
                 data-testid="back-to-cases-link"
               >
                 <ArrowLeft className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
@@ -394,16 +394,16 @@ export function CaseShellLayout({ children }: CaseShellLayoutProps) {
                           'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-text focus-visible:ring-offset-2 focus-visible:ring-offset-canvas',
                           active
                             ? 'border-l-2 border-primary-text bg-canvas text-primary-text'
-                            : 'text-secondary hover:bg-raised hover:text-primary',
+                            : 'text-primary hover:bg-raised hover:text-primary',
                         )}
                       >
                         <span className="flex min-w-0 items-center gap-2.5">
                           <span
                             className={cn(
-                              'flex h-5 w-5 shrink-0 items-center justify-center rounded-full font-mono text-small font-bold',
+                              'flex h-5 w-5 shrink-0 items-center justify-center rounded-none font-mono text-small font-bold',
                               active
                                 ? 'bg-primary-fill text-on-primary'
-                                : 'bg-canvas text-secondary',
+                                : 'border border-subtle bg-canvas text-primary',
                             )}
                           >
                             {step.number}
@@ -431,17 +431,9 @@ export function CaseShellLayout({ children }: CaseShellLayoutProps) {
             </nav>
           </div>
 
-          <div className="border-t border-subtle p-4">
-            <div className="rounded-md border border-subtle bg-canvas p-3 text-small text-secondary">
-              <p className="font-semibold text-primary">Environnement contrôlé</p>
-              <p className="mt-1 leading-relaxed">
-                Preuves scellées localement. Portes humaines H1, H2 et H3 actives.
-              </p>
-            </div>
-          </div>
         </aside>
 
-        <div className="min-w-0 flex-1 overflow-y-auto p-4 md:p-6">{children ?? <Outlet />}</div>
+        <div className="min-w-0 flex-1 p-6 md:h-full md:overflow-y-auto md:p-8">{children ?? <Outlet />}</div>
       </div>
     </CaseShellContext.Provider>
   )

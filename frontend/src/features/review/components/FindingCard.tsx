@@ -155,8 +155,7 @@ export function FindingCard({
         <div>
           <dt className="font-semibold uppercase tracking-wider text-secondary">Sévérité</dt>
           <dd className="mt-0.5 text-primary">
-            {FINDING_SEVERITY_LABELS[finding.severity] ?? finding.severity}{' '}
-            <span className="font-mono text-secondary">({finding.severity})</span>
+            {FINDING_SEVERITY_LABELS[finding.severity] ?? finding.severity}
           </dd>
         </div>
         <div>
@@ -209,10 +208,10 @@ export function FindingCard({
               data-testid={`finding-severity-select-${finding.id}`}
               className="h-9 w-full rounded-md border border-control bg-canvas px-3 text-body text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-text disabled:cursor-not-allowed disabled:opacity-50"
             >
-              <option value="low">Faible (low)</option>
-              <option value="medium">Moyenne (medium)</option>
-              <option value="high">Élevée (high)</option>
-              <option value="critical">Critique (critical)</option>
+              <option value="low">Faible</option>
+              <option value="medium">Moyenne</option>
+              <option value="high">Élevée</option>
+              <option value="critical">Critique</option>
             </select>
           </label>
           <label className="space-y-1 text-small font-semibold text-secondary">
@@ -224,9 +223,9 @@ export function FindingCard({
               data-testid={`finding-confidence-select-${finding.id}`}
               className="h-9 w-full rounded-md border border-control bg-canvas px-3 text-body text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-text disabled:cursor-not-allowed disabled:opacity-50"
             >
-              <option value="low">Faible (low)</option>
-              <option value="medium">Moyenne (medium)</option>
-              <option value="high">Élevée (high)</option>
+              <option value="low">Faible</option>
+              <option value="medium">Moyenne</option>
+              <option value="high">Élevée</option>
             </select>
           </label>
         </div>

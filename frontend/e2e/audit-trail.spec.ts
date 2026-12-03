@@ -10,7 +10,7 @@ async function assertNoHorizontalOverflow(page: Page) {
 
 async function loginAs(page: Page, email: string) {
   await page.goto('/login')
-  await page.getByLabel('Adresse électronique').fill(email)
+  await page.getByLabel('Email').fill(email)
   await page.getByLabel('Mot de passe').fill('MotDePasseRobuste123!')
   await page.getByRole('button', { name: 'Se connecter' }).click()
   await expect(page).toHaveURL(/\/cases$/)

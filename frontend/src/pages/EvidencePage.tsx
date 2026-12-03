@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
-import { AlertTriangle, X, CheckCircle2, Ban } from 'lucide-react'
+import { AlertTriangle, X, Ban, Play, Loader2 } from 'lucide-react'
 import { useCaseShellContext } from '../components/layout/case-shell-context'
+import { Button } from '../components/ui/Button'
+import { ErrorState } from '../components/feedback/StateView'
 import { useCaseDetail } from '../features/cases/hooks/useCaseDetail'
 import { useSessionUser } from '../features/auth/hooks/useSessionUser'
 import {
@@ -149,31 +151,69 @@ export function EvidencePage() {
     navigate(`/cases/${safeCaseId}/evidence/${selectedEvidenceId}`)
   }
 
+  const canLaunchAnalysis =
+    hasIntegrityEvidence &&
+    !isLaunchingAnalysis &&
+    !isEvidenceLoading &&
+    !isEvidenceForbidden &&
+    !isEvidenceError
+
   return (
-    <div className="mx-auto max-w-5xl space-y-6" data-testid="evidence-page">
-      {/* En-tête de l'étape 2 */}
-      <div className="border-b border-subtle pb-4">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <span className="inline-block text-small font-semibold uppercase tracking-wider text-secondary">
-              Étape 2 — Acquisition et scellement
-            </span>
-            <h1 className="font-display text-h1 text-primary">
-              Registre et téléversement des preuves
-            </h1>
-          </div>
-          <div className="flex items-center gap-2 rounded-md border border-subtle bg-surface px-3 py-1.5 text-small text-primary">
-            <CheckCircle2 className="h-4 w-4 text-success" strokeWidth={1.5} aria-hidden="true" />
-            <span>Chaîne de possession &amp; scellement SHA-256</span>
-          </div>
+    <div className="mx-auto max-w-5xl space-y-8" data-testid="evidence-page">
+      {/* En-tête avec action principale immédiatement visible en haut de page */}
+      <div className="flex flex-col gap-4 border-b border-subtle pb-4 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 className="font-display text-h1 text-primary">Preuves</h1>
         </div>
-        <p className="mt-2 text-body text-secondary">
-          Espace d'acquisition, de scellement cryptographique et d'inventaire des éléments matériels
-          de l'enquête.
-        </p>
+
+        <div className="flex flex-col items-start gap-2 sm:flex-row sm:items-center sm:gap-4">
+          {!isEvidenceLoading && !isEvidenceForbidden && !isEvidenceError && (
+            <div className="text-small text-secondary">
+              {!hasIntegrityEvidence ? (
+                <p className="text-secondary" data-testid="analysis-disabled-help">
+                  Requiert au moins une preuve intègre.
+                </p>
+              ) : (
+                <p className="font-medium text-primary-text">Prêt pour l’analyse.</p>
+              )}
+            </div>
+          )}
+
+          <Button
+            type="button"
+            variant="primary"
+            size="md"
+            onClick={() => {
+              void handleLaunchAnalysis()
+            }}
+            disabled={!canLaunchAnalysis}
+            title={
+              hasIntegrityEvidence
+                ? 'Engager l’analyse forensique vers l’étape 3 Plan'
+                : 'Le lancement de l’analyse requiert au moins une preuve scellée et confirmée intègre.'
+            }
+            aria-disabled={!canLaunchAnalysis}
+            data-testid="launch-analysis-btn"
+          >
+            {isLaunchingAnalysis ? (
+              <Loader2 className="h-4 w-4 animate-spin" strokeWidth={1.5} aria-hidden="true" />
+            ) : (
+              <Play className="h-4 w-4 fill-current" strokeWidth={1.5} aria-hidden="true" />
+            )}
+            <span>{isLaunchingAnalysis ? 'Lancement en cours...' : 'Lancer l’analyse'}</span>
+          </Button>
+        </div>
       </div>
 
       <div className="space-y-6">
+        {/* Erreur éventuelle lors du lancement de l'investigation */}
+        {isLaunchError && (
+          <ErrorState
+            data-testid="launch-analysis-error"
+            title="Échec du lancement de l’analyse"
+            message={launchError?.message ?? "Échec du lancement de l'analyse."}
+          />
+        )}
         {/* Alerte sur les formats rejetés immédiatement sans émission réseau */}
         {rejectedFiles.length > 0 && (
           <div
@@ -254,16 +294,8 @@ export function EvidencePage() {
             error={evidenceError}
             isForbidden={isEvidenceForbidden}
             isNetworkCutoff={isNetworkCutoff}
-            hasIntegrityEvidence={hasIntegrityEvidence}
-            isLaunchingAnalysis={isLaunchingAnalysis}
-            launchAnalysisError={
-              isLaunchError ? (launchError?.message ?? "Échec du lancement de l'analyse.") : null
-            }
             onRefetch={refetchEvidences}
             onRetryConnection={retryConnection}
-            onLaunchAnalysis={() => {
-              void handleLaunchAnalysis()
-            }}
             onSelectEvidence={handleOpenEvidence}
           />
         </section>

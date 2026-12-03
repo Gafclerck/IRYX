@@ -1,74 +1,50 @@
 import { Link } from 'react-router-dom'
-import { ArrowRight, Play } from 'lucide-react'
-import { IRIX_LOGO_ASSETS } from '../../../assets/logos'
+import { ArrowRight } from 'lucide-react'
 import { Button } from '../../../components/ui'
+import { useThemeLogo } from '../../theme'
 import { LANDING_NAV_ITEMS } from '../data/landingData'
 
 export interface LandingFooterAndCtaProps {
   readonly isAuthenticated: boolean
-  readonly onOpenDemoModal: () => void
 }
 
-export function LandingFooterAndCta({
-  isAuthenticated,
-  onOpenDemoModal,
-}: LandingFooterAndCtaProps) {
-  const footerLogo = IRIX_LOGO_ASSETS.signatureStorm
+export function LandingFooterAndCta({ isAuthenticated }: LandingFooterAndCtaProps) {
+  const footerLogo = useThemeLogo('footer')
 
   return (
     <>
-      <section
-        className="border-b border-subtle bg-canvas py-16 sm:py-20"
-        data-testid="landing-final-cta"
-      >
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <div className="rounded-lg border border-subtle bg-surface p-8 sm:p-12">
-            <div className="flex flex-col justify-between gap-8 lg:flex-row lg:items-center">
-              <div className="max-w-2xl space-y-3">
-                <p className="font-mono text-small font-semibold uppercase tracking-widest text-primary-text">
-                  Démarrer avec IRYX
-                </p>
-                <h2 className="font-display text-2xl font-bold tracking-tight text-primary sm:text-display">
-                  Prêt à structurer votre prochaine investigation ?
-                </h2>
-                <p className="text-body leading-relaxed text-secondary sm:text-base">
-                  Créez l&apos;espace de votre organisation, accédez directement à
-                  l&apos;application ou demandez une démonstration adaptée à votre environnement.
-                </p>
-              </div>
+      <section className="border-b border-subtle bg-canvas py-20" data-testid="landing-final-cta">
+        <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
+          <div className="flex flex-col justify-between gap-6 rounded-lg border border-subtle bg-surface p-8 sm:p-10 lg:flex-row lg:items-center">
+            <div className="space-y-2">
+              <h2 className="font-display text-2xl font-bold tracking-tight text-primary sm:text-display">
+                Prêt à lancer une enquête ?
+              </h2>
+              <p className="text-body text-secondary">
+                Accédez directement à la plateforme en quelques secondes.
+              </p>
+            </div>
 
-              <div className="flex flex-wrap items-center gap-3">
-                <Button asChild variant="primary" size="lg">
-                  <Link to={isAuthenticated ? '/cases' : '/register'}>
-                    <span>
-                      {isAuthenticated ? 'Accéder aux dossiers' : 'Créer un compte organisation'}
-                    </span>
-                    <ArrowRight className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
-                  </Link>
-                </Button>
+            <div className="flex flex-wrap items-center gap-3">
+              <Button asChild variant="primary" size="lg">
+                <Link to={isAuthenticated ? '/cases' : '/register'}>
+                  <span>{isAuthenticated ? 'Mon espace' : 'Créer un compte'}</span>
+                  <ArrowRight className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
+                </Link>
+              </Button>
 
-                <Button asChild variant="outline" size="lg">
-                  <Link to={isAuthenticated ? '/cases' : '/login'}>
-                    <span>Tester l&apos;application</span>
-                  </Link>
-                </Button>
-
-                <Button variant="secondary" size="lg" onClick={onOpenDemoModal}>
-                  <Play
-                    className="h-4 w-4 text-primary-text"
-                    strokeWidth={1.5}
-                    aria-hidden="true"
-                  />
-                  <span>Demander une démo</span>
-                </Button>
-              </div>
+              <Button asChild variant="outline" size="lg">
+                <Link to={isAuthenticated ? '/cases' : '/login'}>
+                  <span>{isAuthenticated ? 'Mes dossiers' : 'Se connecter'}</span>
+                </Link>
+              </Button>
             </div>
           </div>
         </div>
       </section>
 
       <footer className="bg-surface py-12 text-secondary" data-testid="landing-footer">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+        <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
           <div className="grid gap-8 border-b border-subtle pb-10 md:grid-cols-12">
             <div className="space-y-4 md:col-span-5">
               <img
@@ -92,7 +68,7 @@ export function LandingFooterAndCta({
                   <li key={item.href}>
                     <a
                       href={item.href}
-                      className="text-body text-secondary transition-colors duration-fast hover:text-primary"
+                      className="text-body font-medium text-primary transition-colors duration-fast hover:text-primary-text"
                     >
                       {item.label}
                     </a>
@@ -108,28 +84,19 @@ export function LandingFooterAndCta({
               <ul className="space-y-2">
                 <li>
                   <Link
-                    to="/register"
-                    className="text-body text-secondary transition-colors duration-fast hover:text-primary"
+                    to={isAuthenticated ? '/cases' : '/register'}
+                    className="text-body font-medium text-primary transition-colors duration-fast hover:text-primary-text"
                   >
-                    Créer un compte organisation
+                    {isAuthenticated ? 'Mon espace' : 'Créer un compte'}
                   </Link>
                 </li>
                 <li>
                   <Link
-                    to="/login"
-                    className="text-body text-secondary transition-colors duration-fast hover:text-primary"
+                    to={isAuthenticated ? '/cases' : '/login'}
+                    className="text-body font-medium text-primary transition-colors duration-fast hover:text-primary-text"
                   >
-                    Connexion à la plateforme
+                    {isAuthenticated ? 'Mes dossiers' : 'Connexion à la plateforme'}
                   </Link>
-                </li>
-                <li>
-                  <button
-                    type="button"
-                    onClick={onOpenDemoModal}
-                    className="text-body text-secondary transition-colors duration-fast hover:text-primary"
-                  >
-                    Solliciter une démonstration
-                  </button>
                 </li>
               </ul>
             </div>

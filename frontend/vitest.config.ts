@@ -7,7 +7,9 @@ export default mergeConfig(
     test: {
       globals: true,
       environment: 'jsdom',
-      testTimeout: 15000,
+      pool: 'threads',
+      isolate: true,
+      testTimeout: 10000,
       setupFiles: ['./src/test/setup.ts'],
       include: ['src/**/*.{test,spec}.{ts,tsx}'],
     },

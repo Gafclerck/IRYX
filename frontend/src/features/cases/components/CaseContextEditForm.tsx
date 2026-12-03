@@ -1,5 +1,5 @@
 import { useState, useId } from 'react'
-import { AlertTriangle, Calendar, Info, RotateCcw, Save, Server } from 'lucide-react'
+import { AlertTriangle, Calendar, RotateCcw, Save, Server } from 'lucide-react'
 import type { CaseDetail, UpdateCasePayload } from '../../../api/cases-types'
 import { formatUtcDateTime } from '../../../lib/date'
 import { updateCaseSchema } from '../schemas/updateCaseSchema'
@@ -80,10 +80,7 @@ export function CaseContextEditForm({
     >
       <div className="flex flex-col gap-4 border-b border-subtle pb-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="font-display text-h1 text-primary">Modifier le contexte du dossier</h1>
-          <p className="mt-1 text-small text-secondary">
-            Mettez à jour le titre et la description en ligne avec validation immédiate
-          </p>
+          <h1 className="font-display text-h1 text-primary">Modifier le dossier</h1>
         </div>
 
         <div className="flex items-center gap-3">
@@ -143,12 +140,12 @@ export function CaseContextEditForm({
       <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
         <Card>
           <CardHeader>
-            <CardTitle className="text-h3">Informations modifiables</CardTitle>
+            <CardTitle className="text-h3">Informations</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="space-y-1.5">
               <label htmlFor={titleId} className="block text-body font-semibold text-primary">
-                Titre du dossier *
+                Titre *
               </label>
               <Input
                 id={titleId}
@@ -180,11 +177,11 @@ export function CaseContextEditForm({
 
             <div className="space-y-1.5">
               <label htmlFor={descriptionId} className="block text-body font-semibold text-primary">
-                Description de l'incident
+                Description
               </label>
               <Textarea
                 id={descriptionId}
-                rows={5}
+                rows={4}
                 value={description}
                 onChange={(e) => {
                   setDescription(e.target.value)
@@ -193,7 +190,7 @@ export function CaseContextEditForm({
                   }
                 }}
                 disabled={isSaving}
-                placeholder="Décrivez les circonstances et le contexte de l'incident..."
+                placeholder="Contexte de l'incident..."
                 className={validationErrors.description ? 'border-critical resize-y' : 'resize-y'}
                 data-testid="edit-description-input"
                 aria-invalid={Boolean(validationErrors.description)}
@@ -228,18 +225,6 @@ export function CaseContextEditForm({
             <Badge variant="outline">Lecture seule</Badge>
           </CardHeader>
           <CardContent className="space-y-4">
-            <div className="flex items-start gap-2 rounded-md border border-subtle bg-canvas p-3 text-small text-secondary">
-              <Info
-                className="mt-0.5 h-4 w-4 shrink-0 text-primary-text"
-                strokeWidth={1.5}
-                aria-hidden="true"
-              />
-              <p>
-                Ces champs de qualification initiale sont verrouillés en mode lecture seule après la
-                création du dossier.
-              </p>
-            </div>
-
             <div className="space-y-1.5">
               <div className="flex items-center gap-1.5 text-small font-semibold text-secondary">
                 <Calendar

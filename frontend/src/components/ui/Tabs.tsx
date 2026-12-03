@@ -27,7 +27,7 @@ export const TabsTrigger = forwardRef<
     ref={ref}
     className={cn(
       'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-sm px-3 py-1.5 text-body font-semibold transition-colors duration-fast',
-      'text-secondary hover:bg-raised hover:text-primary',
+      'text-primary hover:bg-raised hover:text-primary-text',
       'data-[state=active]:bg-raised data-[state=active]:text-primary data-[state=active]:border-b-2 data-[state=active]:border-primary-text',
       'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-text focus-visible:ring-offset-2 focus-visible:ring-offset-canvas',
       'disabled:pointer-events-none disabled:opacity-50',
