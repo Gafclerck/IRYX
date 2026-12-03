@@ -195,7 +195,7 @@ export function RunNetworkCutoffState({ onRetryConnection }: RunNetworkCutoffSta
     <NetworkCutoffState
       data-testid="run-network-cutoff-state"
       retryTestId="run-retry-connection-button"
-      message="La scrutation a été arrêtée (DP-05). Reprenez dès le rétablissement de la connexion."
+      message="Connexion interrompue. Reprenez dès le rétablissement."
       onRetryConnection={onRetryConnection}
     />
   )

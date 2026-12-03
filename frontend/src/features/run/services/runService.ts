@@ -4,7 +4,6 @@ import {
   ADR0008_POLLING_DEFAULT_INTERVAL_SECONDS,
   readRetryAfterSeconds,
 } from '../../../api/polling'
-import { CANCEL_UNAVAILABLE_NOTE } from '../constants'
 import type { InvestigationRunOut } from '../types'
 
 /**
@@ -107,11 +106,4 @@ export async function resumeInvestigation(
     if (err instanceof RunApiError) throw err
     throw new RunApiError('Serveur injoignable. Veuillez vérifier votre connexion.', 0)
   }
-}
-
-/**
- * Aucune route d'annulation n'est déclarée dans le contrat OpenAPI (seule la reprise existe).
- */
-export async function cancelInvestigation(): Promise<never> {
-  throw new RunApiError(CANCEL_UNAVAILABLE_NOTE, 0)
 }

@@ -27,7 +27,7 @@ test.describe("Parcours E2E complet d'investigation (10 étapes) à 1280x720", (
     await page.goto('/login')
     await expect(page.locator('#login-email')).toBeVisible()
     await assertNoHorizontalOverflow(page)
-    await page.getByLabel('Adresse électronique').fill('investigator@iryx.local')
+    await page.getByLabel('Email').fill('investigator@iryx.local')
     await page.getByLabel('Mot de passe').fill('MotDePasseRobuste123!')
     await page.getByRole('button', { name: 'Se connecter' }).click()
 

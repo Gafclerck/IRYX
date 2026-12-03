@@ -1,31 +1,16 @@
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
+import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { render, screen, waitFor, fireEvent } from '@testing-library/react'
 import { MemoryRouter, Routes, Route } from 'react-router-dom'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { QueryClientProvider } from '@tanstack/react-query'
 import { http, HttpResponse } from 'msw'
 import { server } from './mocks/server'
-import { resetMockCases, resetMockEvidences } from './mocks/handlers'
 import { EvidencePage } from '../pages/EvidencePage'
-import { setAccessToken, clearAccessToken, setSessionUser } from '../api/auth-memory'
+import { setAccessToken, setSessionUser } from '../api/auth-memory'
 import {
   formatIngestionStatus,
   DP05_MAX_CONSECUTIVE_NETWORK_ERRORS,
 } from '../features/evidence/constants'
-
-function createTestQueryClient() {
-  return new QueryClient({
-    defaultOptions: {
-      queries: {
-        retry: false,
-        staleTime: 0,
-        gcTime: 0,
-      },
-      mutations: {
-        retry: false,
-      },
-    },
-  })
-}
+import { createTestQueryClient, setupUser } from './utils/test-utils'
 
 function renderEvidencePage(initialCaseId = 'case-001') {
   const queryClient = createTestQueryClient()
@@ -54,19 +39,12 @@ function renderEvidencePage(initialCaseId = 'case-001') {
 
 describe('Story F3.2 : Registre d’inventaire des preuves, suivi d’ingestion et condition d’analyse', () => {
   beforeEach(() => {
-    clearAccessToken()
     setAccessToken('mock-access-token-bearer-15min')
     setSessionUser({
       userName: 'analyste@iryx.local',
       organizationName: 'CERT National IRYX',
       role: 'analyst',
     })
-    resetMockCases()
-    resetMockEvidences()
-  })
-
-  afterEach(() => {
-    vi.restoreAllMocks()
   })
 
   describe('1. Tableau de l’inventaire et 7 colonnes obligatoires (État nominal)', () => {
@@ -126,11 +104,14 @@ describe('Story F3.2 : Registre d’inventaire des preuves, suivi d’ingestion 
 
   describe('2. Troncature SHA-256 et copie dans le presse-papier', () => {
     it('tronque l’empreinte SHA-256 en affichage condensé et permet la copie intégrale', async () => {
+      const user = setupUser()
       const writeTextMock = vi.fn().mockResolvedValue(undefined)
-      Object.assign(navigator, {
-        clipboard: {
+      Object.defineProperty(navigator, 'clipboard', {
+        value: {
           writeText: writeTextMock,
         },
+        configurable: true,
+        writable: true,
       })
 
       renderEvidencePage('case-001')
@@ -145,12 +126,14 @@ describe('Story F3.2 : Registre d’inventaire des preuves, suivi d’ingestion 
 
       // Clic sur le bouton de copie
       const copyBtn = screen.getByTestId('copy-sha256-btn-evi-001')
-      fireEvent.click(copyBtn)
+      await user.click(copyBtn)
 
       // Le hash complet de 64 caractères est écrit dans le presse-papier
-      expect(writeTextMock).toHaveBeenCalledWith(
-        'a1b2c3d4e5f60718293a4b5c6d7e8f90123456789abcdef0123456789abcdef0',
-      )
+      await waitFor(() => {
+        expect(writeTextMock).toHaveBeenCalledWith(
+          'a1b2c3d4e5f60718293a4b5c6d7e8f90123456789abcdef0123456789abcdef0',
+        )
+      })
     })
   })
 
@@ -257,15 +240,18 @@ describe('Story F3.2 : Registre d’inventaire des preuves, suivi d’ingestion 
   })
 
   describe('4. Condition d’activation du bouton « Lancer l’analyse »', () => {
-    it('active le bouton « Lancer l’analyse » dès qu’au moins une preuve est intègre et permet la navigation vers /plan', async () => {
+    it('affiche le bouton « Lancer l’analyse » en haut de page avant la zone de dépôt et l’inventaire, et permet la navigation vers /plan', async () => {
       renderEvidencePage('case-001')
 
-      await waitFor(() => {
-        expect(screen.getByTestId('launch-analysis-btn')).toBeInTheDocument()
-      })
-
       const launchBtn = screen.getByTestId('launch-analysis-btn')
-      expect(launchBtn).not.toBeDisabled()
+      const inventorySection = screen.getByTestId('evidence-inventory-section')
+      expect(
+        Boolean(launchBtn.compareDocumentPosition(inventorySection) & Node.DOCUMENT_POSITION_FOLLOWING),
+      ).toBe(true)
+
+      await waitFor(() => {
+        expect(launchBtn).toBeEnabled()
+      })
 
       fireEvent.click(launchBtn)
 
@@ -313,7 +299,7 @@ describe('Story F3.2 : Registre d’inventaire des preuves, suivi d’ingestion 
       renderEvidencePage('case-001')
 
       await waitFor(() => {
-        expect(screen.getByTestId('launch-analysis-btn')).toBeInTheDocument()
+        expect(screen.getByTestId('analysis-disabled-help')).toBeInTheDocument()
       })
 
       const launchBtn = screen.getByTestId('launch-analysis-btn')
@@ -322,8 +308,6 @@ describe('Story F3.2 : Registre d’inventaire des preuves, suivi d’ingestion 
         'title',
         'Le lancement de l’analyse requiert au moins une preuve scellée et confirmée intègre.',
       )
-
-      expect(screen.getByTestId('analysis-disabled-help')).toBeInTheDocument()
     })
   })
 
@@ -349,7 +333,7 @@ describe('Story F3.2 : Registre d’inventaire des preuves, suivi d’ingestion 
       })
 
       expect(screen.getByTestId('evidence-inventory-empty-state')).toHaveTextContent(
-        'Aucune preuve déposée pour ce dossier',
+        'Aucune preuve déposée',
       )
 
       const launchBtn = screen.getByTestId('launch-analysis-btn')

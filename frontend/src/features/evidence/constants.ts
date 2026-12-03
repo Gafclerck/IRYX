@@ -71,9 +71,6 @@ export const ACCEPTED_SPECIAL_FILENAMES: readonly string[] = [
   'ntuser.dat',
 ]
 
-export const EVIDENCE_CAPACITY_NOTE =
-  'Plafond volumétrique unitaire : à caler (C3) — validation assurée par le serveur.'
-
 export const EVIDENCE_ACCEPTED_FORMATS_SUMMARY =
   'EVTX, logs texte, ruches de registre, Prefetch, images RAM'
 
@@ -91,24 +88,10 @@ export {
   DP05_MAX_CONSECUTIVE_NETWORK_ERRORS,
 }
 
-/**
- * Décision DP-05 : arrêt de l'interrogation en cas de coupure prolongée avec bouton « Réessayer la connexion ».
- * Le seuil de déclenchement (3 échecs consécutifs) n'est pas une décision validée : il est consigné
- * « à décider » dans docs/frontend/15-decisions-ouvertes.md.
- * Le comportement reste en place (interruption de scrutation et bouton « Réessayer la connexion »),
- * mais la valeur n'est plus présentée comme acquise.
- */
-export const DP05_NETWORK_CUTOFF_NOTE = 'Seuil de coupure réseau prolongée : à décider (DP-05)'
-
-/**
- * Décision DP-04 : troncature volumétrique des artefacts et observations.
- * Les observations brutes dépassant 500 lignes ou 64 Ko sont tronquées à l'affichage
- * avec proposition d'un bouton de téléchargement direct de l'intégralité.
- */
 export const DP04_MAX_PREVIEW_LINES = 500
 export const DP04_MAX_PREVIEW_BYTES = 64 * 1024 // 64 Ko = 65 536 octets
 export const DP04_TRUNCATION_NOTE =
-  'Artefacts tronqués à 500 lignes ou 64 Ko, avec téléchargement direct (DP-04)'
+  'Artefacts tronqués à 500 lignes ou 64 Ko, avec téléchargement direct'
 
 /**
  * Statuts d'ingestion autorisés selon docs/frontend/12-parcours-et-etats.md et docs/03-modele-de-donnees.md.

@@ -1,22 +1,13 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { render, renderHook, screen, waitFor } from '@testing-library/react'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { act, render, renderHook, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { QueryClientProvider } from '@tanstack/react-query'
 import { http, HttpResponse } from 'msw'
 import { server } from './mocks/server'
-import { resetMockCases, resetMockPlanPolling } from './mocks/handlers'
 import { PlanPage } from '../pages/PlanPage'
 import { usePlan } from '../features/plan/hooks/usePlan'
-import { setAccessToken, clearAccessToken, setSessionUser } from '../api/auth-memory'
-
-function createTestQueryClient() {
-  return new QueryClient({
-    defaultOptions: {
-      queries: { retry: false, staleTime: 0, gcTime: 0 },
-      mutations: { retry: false },
-    },
-  })
-}
+import { setAccessToken, setSessionUser } from '../api/auth-memory'
+import { createTestQueryClient } from './utils/test-utils'
 
 function renderPlanPage(caseId = 'case-001') {
   const queryClient = createTestQueryClient()
@@ -47,14 +38,6 @@ describe('Story F4.1 - Consultation du plan proposé par le Planner', () => {
   beforeEach(() => {
     setAccessToken('mock-valid-token')
     setSessionUser({ userName: 'Analyste Forensique', role: 'analyst' })
-    resetMockCases()
-    resetMockPlanPolling()
-  })
-
-  afterEach(() => {
-    server.resetHandlers()
-    clearAccessToken()
-    vi.useRealTimers()
   })
 
   it('affiche la liste ordonnée des étapes avec les libellés de consultation et les actions F4.2', async () => {
@@ -153,7 +136,7 @@ describe('Story F4.1 - Consultation du plan proposé par le Planner', () => {
     expect(screen.getByTestId('plan-step-list')).toBeInTheDocument()
   })
 
-  it('arrête la scrutation après une coupure prolongée (DP-05)', async () => {
+  it('arrête la scrutation après une coupure prolongée', async () => {
     server.use(
       http.get('*/api/v1/cases/:caseId/investigations/:runId/plan', () => HttpResponse.error()),
     )
@@ -162,10 +145,11 @@ describe('Story F4.1 - Consultation du plan proposé par le Planner', () => {
 
     await waitFor(() => expect(result.current.isNetworkCutoff).toBe(true), { timeout: 3000 })
     expect(result.current.state).toBe('error')
-    expect(result.current.errorMessage).toMatch(/DP-05/)
+    expect(result.current.errorMessage).toMatch(/Connexion interrompue/i)
   })
 
   it('arrête la scrutation à l’état terminal et au départ de la page', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
     let planCalls = 0
     server.use(
       http.get('*/api/v1/cases/:caseId/investigations/:runId/plan', () => {
@@ -191,14 +175,20 @@ describe('Story F4.1 - Consultation du plan proposé par le Planner', () => {
 
     await waitFor(() => expect(result.current.state).toBe('ready'))
     const callsAtTerminalState = planCalls
-    await new Promise((resolve) => setTimeout(resolve, 40))
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(50)
+    })
     expect(planCalls).toBe(callsAtTerminalState)
 
     unmount()
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(50)
+    })
     expect(planCalls).toBe(callsAtTerminalState)
   })
 
   it('affiche l’état non démarré sans boucle de scrutation lorsqu’aucune session n’existe', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
     let listCalls = 0
     let postCalls = 0
     server.use(
@@ -231,7 +221,9 @@ describe('Story F4.1 - Consultation du plan proposé par le Planner', () => {
     expect(screen.getByText('Aucune planification lancée')).toBeInTheDocument()
     expect(screen.getByTestId('plan-launch-analysis-button')).toBeInTheDocument()
     const callsAfterLoad = listCalls
-    await new Promise((resolve) => setTimeout(resolve, 40))
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(50)
+    })
     expect(listCalls).toBe(callsAfterLoad)
     expect(postCalls).toBe(0)
   })

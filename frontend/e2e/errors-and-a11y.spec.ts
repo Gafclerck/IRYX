@@ -26,7 +26,7 @@ test.describe('Scénarios d’erreur, accessibilité clavier & audit WCAG 2.1 AA
     await installMockApi(page, { role: 'analyst', failRefreshOnce: true })
 
     await page.goto('/login')
-    await page.getByLabel('Adresse électronique').fill('analyst@iryx.local')
+    await page.getByLabel('Email').fill('analyst@iryx.local')
     await page.getByLabel('Mot de passe').fill('MotDePasseRobuste123!')
     await page.getByRole('button', { name: 'Se connecter' }).click()
 
@@ -40,7 +40,7 @@ test.describe('Scénarios d’erreur, accessibilité clavier & audit WCAG 2.1 AA
     await installMockApi(page, { role: 'analyst', forbiddenCaseId: 'case-forbidden' })
 
     await page.goto('/login')
-    await page.getByLabel('Adresse électronique').fill('analyst@iryx.local')
+    await page.getByLabel('Email').fill('analyst@iryx.local')
     await page.getByLabel('Mot de passe').fill('MotDePasseRobuste123!')
     await page.getByRole('button', { name: 'Se connecter' }).click()
     await expect(page).toHaveURL(/\/cases$/)
@@ -59,7 +59,7 @@ test.describe('Scénarios d’erreur, accessibilité clavier & audit WCAG 2.1 AA
     })
 
     await page.goto('/login')
-    await page.getByLabel('Adresse électronique').fill('analyst@iryx.local')
+    await page.getByLabel('Email').fill('analyst@iryx.local')
     await page.getByLabel('Mot de passe').fill('MotDePasseRobuste123!')
     await page.getByRole('button', { name: 'Se connecter' }).click()
     await expect(page).toHaveURL(/\/cases$/)
@@ -82,18 +82,37 @@ test.describe('Scénarios d’erreur, accessibilité clavier & audit WCAG 2.1 AA
   test('gère la coupure réseau DP-05 sur la console Run et propose Réessayer la connexion', async ({
     page,
   }) => {
-    test.setTimeout(45_000)
+    await page.clock.install()
     await installMockApi(page, { role: 'analyst', networkCutoffTimeline: true })
 
     await page.goto('/login')
-    await page.getByLabel('Adresse électronique').fill('analyst@iryx.local')
+    await page.getByLabel('Email').fill('analyst@iryx.local')
     await page.getByLabel('Mot de passe').fill('MotDePasseRobuste123!')
     await page.getByRole('button', { name: 'Se connecter' }).click()
     await expect(page).toHaveURL(/\/cases$/)
 
     await page.getByTestId('open-case-case-001').click()
+    const cutoffState = page.getByTestId('run-network-cutoff-state')
+    const waitFailedRun = () =>
+      page.waitForEvent('requestfailed', (req) =>
+        /\/investigations\/[^/]+$/.test(new URL(req.url()).pathname),
+      )
+
+    const firstFailure = waitFailedRun()
     await page.getByTestId('sidebar-step-4').click()
-    await expect(page.getByTestId('run-network-cutoff-state')).toBeVisible({ timeout: 30_000 })
+    await expect(page).toHaveURL(/\/cases\/case-001\/run$/)
+    await firstFailure
+    await page.clock.runFor(50)
+
+    for (const backoffMs of [6_500, 6_500, 12_500]) {
+      if (await cutoffState.isVisible()) break
+      const nextFailure = waitFailedRun()
+      await page.clock.fastForward(backoffMs)
+      await nextFailure
+      await page.clock.runFor(50)
+    }
+
+    await expect(cutoffState).toBeVisible()
     await expect(page.getByTestId('run-retry-connection-button')).toBeVisible()
   })
 
@@ -140,7 +159,7 @@ test.describe('Scénarios d’erreur, accessibilité clavier & audit WCAG 2.1 AA
     expect(contrastRatio(colors.success, colors.surface)).toBeGreaterThanOrEqual(4.5)
 
     // Vérification du double codage (icône + libellé) sur Revue H2/H3
-    await page.getByLabel('Adresse électronique').fill('investigator@iryx.local')
+    await page.getByLabel('Email').fill('investigator@iryx.local')
     await page.getByLabel('Mot de passe').fill('MotDePasseRobuste123!')
     await page.getByRole('button', { name: 'Se connecter' }).click()
     await expect(page).toHaveURL(/\/cases$/)

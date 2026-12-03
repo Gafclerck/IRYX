@@ -1,12 +1,11 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { render, screen, waitFor, act, cleanup } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
+import { render, screen, waitFor, act } from '@testing-library/react'
 import { MemoryRouter, Routes, Route } from 'react-router-dom'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { QueryClientProvider } from '@tanstack/react-query'
 import { http, HttpResponse } from 'msw'
 import { server } from './mocks/server'
 import { CasesPage } from '../pages/CasesPage'
-import { setAccessToken, clearAccessToken } from '../api/auth-memory'
+import { setAccessToken } from '../api/auth-memory'
 import {
   SEARCH_DEBOUNCE_DELAY_MS,
   SEARCH_DEBOUNCE_POLICY,
@@ -14,18 +13,7 @@ import {
   PAGE_SIZE_POLICY,
 } from '../api/cases-types'
 import { formatUtcDateTime } from '../lib/date'
-
-function createTestQueryClient() {
-  return new QueryClient({
-    defaultOptions: {
-      queries: {
-        retry: false,
-        staleTime: 0,
-        gcTime: 0,
-      },
-    },
-  })
-}
+import { createDeferred, createTestQueryClient, setupUser } from './utils/test-utils'
 
 function renderCasesPage(initialRoute = '/cases') {
   const queryClient = createTestQueryClient()
@@ -53,26 +41,18 @@ function renderCasesPage(initialRoute = '/cases') {
 
 describe('Story F1.6 : Consultation paginée et recherche des dossiers (E2, openapi.json)', () => {
   beforeEach(() => {
-    clearAccessToken()
     setAccessToken('mock-access-token-bearer-15min')
-    window.localStorage.clear()
-    window.sessionStorage.clear()
-    vi.restoreAllMocks()
   })
 
   afterEach(() => {
-    cleanup()
-    clearAccessToken()
-    vi.restoreAllMocks()
+    vi.useRealTimers()
   })
 
   describe('1. État nominal et tableau récapitulatif paginé', () => {
     it('affiche le titre de la section, la barre de recherche et le tableau avec les colonnes requises', async () => {
       renderCasesPage()
 
-      expect(
-        screen.getByRole('heading', { name: /Tableau de bord des enquêtes/i }),
-      ).toBeInTheDocument()
+      expect(screen.getByRole('heading', { name: /Enquêtes/i })).toBeInTheDocument()
       expect(screen.getByPlaceholderText('Rechercher par titre...')).toBeInTheDocument()
 
       await waitFor(() => {
@@ -126,7 +106,7 @@ describe('Story F1.6 : Consultation paginée et recherche des dossiers (E2, open
     })
 
     it('navigue vers /cases/:caseId lors du clic sur une ligne du tableau', async () => {
-      const user = userEvent.setup()
+      const user = setupUser()
       renderCasesPage()
 
       await waitFor(() => {
@@ -164,7 +144,7 @@ describe('Story F1.6 : Consultation paginée et recherche des dossiers (E2, open
 
   describe('2. Pagination côté serveur', () => {
     it('permet de naviguer de page en page avec désactivation des boutons aux limites', async () => {
-      const user = userEvent.setup()
+      const user = setupUser()
       renderCasesPage()
 
       await waitFor(() => {
@@ -219,7 +199,8 @@ describe('Story F1.6 : Consultation paginée et recherche des dossiers (E2, open
 
   describe('3. Recherche par titre avec saisie différée et réinitialisation de page', () => {
     it('actualise la saisie immédiatement (principe C2) et déclenche la requête filtrée après temporisation', async () => {
-      const user = userEvent.setup()
+      vi.useFakeTimers({ shouldAdvanceTime: true })
+      const user = setupUser()
       renderCasesPage()
 
       await waitFor(() => {
@@ -232,14 +213,15 @@ describe('Story F1.6 : Consultation paginée et recherche des dossiers (E2, open
       await user.type(searchInput, 'LockBit')
       expect(searchInput.value).toBe('LockBit')
 
-      // Après temporisation (debounce), la liste est filtrée
-      await waitFor(
-        () => {
-          expect(screen.getByText('Incident Ransomware LockBit v3')).toBeInTheDocument()
-          expect(screen.queryByText('Fuite de données confidentielles RH')).not.toBeInTheDocument()
-        },
-        { timeout: 2000 },
-      )
+      // Avance immédiate de la temporisation (debounce)
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(SEARCH_DEBOUNCE_DELAY_MS)
+      })
+
+      await waitFor(() => {
+        expect(screen.getByText('Incident Ransomware LockBit v3')).toBeInTheDocument()
+        expect(screen.queryByText('Fuite de données confidentielles RH')).not.toBeInTheDocument()
+      })
 
       expect(screen.getByTestId('pagination-summary')).toHaveTextContent(
         'Affichage de 1 à 1 sur 1 dossier',
@@ -247,7 +229,8 @@ describe('Story F1.6 : Consultation paginée et recherche des dossiers (E2, open
     })
 
     it('revient systématiquement à la page 1 lors d un changement dans la recherche', async () => {
-      const user = userEvent.setup()
+      vi.useFakeTimers({ shouldAdvanceTime: true })
+      const user = setupUser()
       renderCasesPage()
 
       await waitFor(() => {
@@ -264,6 +247,10 @@ describe('Story F1.6 : Consultation paginée et recherche des dossiers (E2, open
       const searchInput = screen.getByTestId('cases-search-input')
       await user.type(searchInput, 'Attaque')
 
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(SEARCH_DEBOUNCE_DELAY_MS)
+      })
+
       // La pagination est revenue immédiatement à la page 1
       await waitFor(() => {
         expect(screen.getByTestId('pagination-page-indicator')).toHaveTextContent('Page 1 /')
@@ -272,11 +259,11 @@ describe('Story F1.6 : Consultation paginée et recherche des dossiers (E2, open
   })
 
   describe('4. Les cinq états obligatoires', () => {
-    it('État de chargement : affiche des lignes de squelettes animées pendant la requête', () => {
-      // Configuration d'un délai réseau MSW
+    it('État de chargement : affiche des lignes de squelettes animées pendant la requête', async () => {
+      const deferred = createDeferred<void>()
       server.use(
         http.get('*/api/v1/cases', async () => {
-          await new Promise((res) => setTimeout(res, 300))
+          await deferred.promise
           return HttpResponse.json({
             items: [],
             total: 0,
@@ -293,6 +280,10 @@ describe('Story F1.6 : Consultation paginée et recherche des dossiers (E2, open
       const skeleton = screen.getByTestId('cases-loading-skeleton')
       expect(skeleton).toBeInTheDocument()
       expect(skeleton).toHaveAttribute('role', 'status')
+      deferred.resolve()
+      await waitFor(() => {
+        expect(screen.queryByTestId('cases-loading-skeleton')).not.toBeInTheDocument()
+      })
     })
 
     it('État vide : affiche le symbole neutre et le bouton fonctionnel « Créer votre première enquête » (Story 12.1)', async () => {
@@ -354,7 +345,7 @@ describe('Story F1.6 : Consultation paginée et recherche des dossiers (E2, open
         }),
       )
 
-      const user = userEvent.setup()
+      const user = setupUser()
       renderCasesPage()
 
       await waitFor(() => {

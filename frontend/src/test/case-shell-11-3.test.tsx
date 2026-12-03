@@ -1,16 +1,12 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest'
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import { describe, it, expect, beforeEach } from 'vitest'
+import { render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Routes, Route } from 'react-router-dom'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { QueryClientProvider } from '@tanstack/react-query'
 import { CaseShellLayout } from '../components/layout/CaseShellLayout'
 import { useCaseShellContext } from '../components/layout/case-shell-context'
-import {
-  clearAccessToken,
-  setAccessToken,
-  setSessionUser,
-  clearSessionUser,
-} from '../api/auth-memory'
-import { Toaster, clearToasts } from '../components/ui'
+import { setAccessToken, setSessionUser } from '../api/auth-memory'
+import { Toaster } from '../components/ui'
+import { createTestQueryClient } from './utils/test-utils'
 
 function ChildProbe({ label }: { readonly label: string }) {
   const shell = useCaseShellContext()
@@ -22,9 +18,7 @@ function ChildProbe({ label }: { readonly label: string }) {
 }
 
 function renderCaseShell(initialRoute: string) {
-  const queryClient = new QueryClient({
-    defaultOptions: { queries: { retry: false, staleTime: 0, gcTime: 0 } },
-  })
+  const queryClient = createTestQueryClient()
   return render(
     <QueryClientProvider client={queryClient}>
       <MemoryRouter initialEntries={[initialRoute]}>
@@ -48,25 +42,21 @@ function renderCaseShell(initialRoute: string) {
 
 describe('Story 11.3 : CaseShellLayout imbriqué et barre latérale dynamique', () => {
   beforeEach(() => {
-    clearAccessToken()
-    clearSessionUser()
-    clearToasts()
     setAccessToken('valid-token')
   })
 
-  afterEach(() => {
-    cleanup()
-    clearAccessToken()
-    clearSessionUser()
-    clearToasts()
-  })
-
   it('surligne /run (Agents) et /report (Rapports) comme entrées distinctes actives', async () => {
-    renderCaseShell('/cases/case-001/run')
+    const { unmount } = renderCaseShell('/cases/case-001/run')
 
     await waitFor(() => {
       expect(screen.getByTestId('child-probe')).toHaveTextContent('run:case-001:rw')
     })
+
+    const caseShell = screen.getByTestId('case-shell-layout')
+    expect(caseShell.className).toContain('md:overflow-hidden')
+    const caseSidebar = screen.getByTestId('case-sidebar')
+    expect(caseSidebar.className).toContain('md:h-full')
+    expect(caseSidebar.className).toContain('md:overflow-y-auto')
 
     const runStep = screen.getByTestId('sidebar-step-4')
     expect(runStep).toHaveTextContent(/Agents/i)
@@ -74,7 +64,7 @@ describe('Story 11.3 : CaseShellLayout imbriqué et barre latérale dynamique', 
     expect(runStep.className).toContain('text-primary-text')
     expect(screen.getByTestId('sidebar-step-3')).not.toHaveAttribute('aria-current', 'page')
 
-    cleanup()
+    unmount()
     renderCaseShell('/cases/case-001/report')
     await waitFor(() => {
       expect(screen.getByTestId('child-probe')).toHaveTextContent('report:case-001:rw')

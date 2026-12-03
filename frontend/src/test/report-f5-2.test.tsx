@@ -1,21 +1,13 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { render, screen, waitFor, within } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { clearAccessToken, setAccessToken } from '../api/auth-memory'
+import { QueryClientProvider } from '@tanstack/react-query'
+import { http, HttpResponse } from 'msw'
+import { setAccessToken } from '../api/auth-memory'
 import { ReportPage } from '../pages/ReportPage'
-import { MOCK_REPORT_CONTENT, MOCK_REPORT_SHA256_MD, resetMockReport } from './mocks/handlers'
+import { MOCK_REPORT_CONTENT, MOCK_REPORT_SHA256_MD } from './mocks/handlers'
 import { server } from './mocks/server'
-
-function createTestQueryClient() {
-  return new QueryClient({
-    defaultOptions: {
-      queries: { retry: false, staleTime: 0, gcTime: 0 },
-      mutations: { retry: false },
-    },
-  })
-}
+import { createTestQueryClient, onMswRequest, setupUser } from './utils/test-utils'
 
 function readBlobAsText(blob: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -49,41 +41,28 @@ function renderReportPage(caseId = 'case-001') {
 }
 
 describe('Story F5.2 / 14.3 - Téléchargement du rapport scellé et en-tête X-Report-SHA256', () => {
-  let originalFetch: typeof globalThis.fetch
-  let simulation: string | null
   let createdBlobs: Blob[]
   let createdObjectUrls: string[]
   let clickedLinks: { readonly href: string; readonly download: string }[]
   let createObjectUrl: ReturnType<typeof vi.fn>
   let revokeObjectUrl: ReturnType<typeof vi.fn>
   let downloadCalls: string[]
-  let user: ReturnType<typeof userEvent.setup>
+  let user: ReturnType<typeof setupUser>
 
   beforeEach(() => {
-    user = userEvent.setup({ delay: null })
+    user = setupUser()
     setAccessToken('mock-valid-token')
-    resetMockReport()
-    simulation = null
     createdBlobs = []
     createdObjectUrls = []
     clickedLinks = []
     downloadCalls = []
 
-    originalFetch = globalThis.fetch
-    globalThis.fetch = ((input: RequestInfo | URL, init?: RequestInit) => {
-      const captured = input instanceof Request ? input.clone() : new Request(input, init)
+    onMswRequest((captured) => {
       const url = new URL(captured.url)
-
       if (url.pathname.includes('/download')) {
         downloadCalls.push(url.pathname)
       }
-      if (url.pathname.includes('/reports') && simulation) {
-        const headers = new Headers(captured.headers)
-        headers.set('X-Simulation-Report', simulation)
-        return originalFetch(new Request(captured, { headers }))
-      }
-      return originalFetch(input, init)
-    }) as typeof fetch
+    })
 
     createObjectUrl = vi.fn((blob: Blob) => {
       createdBlobs.push(blob)
@@ -107,14 +86,6 @@ describe('Story F5.2 / 14.3 - Téléchargement du rapport scellé et en-tête X-
     ) {
       clickedLinks.push({ href: this.href, download: this.download })
     })
-  })
-
-  afterEach(() => {
-    globalThis.fetch = originalFetch
-    vi.restoreAllMocks()
-    server.resetHandlers()
-    resetMockReport()
-    clearAccessToken()
   })
 
   it('télécharge via GET .../reports/{id}/download, vérifie X-Report-SHA256 et sert les octets exacts sans stockage', async () => {
@@ -180,10 +151,28 @@ describe('Story F5.2 / 14.3 - Téléchargement du rapport scellé et en-tête X-
   })
 
   it('signale un échec de téléchargement et permet de réessayer', async () => {
+    let shouldFailDownload = true
+    server.use(
+      http.get('*/api/v1/cases/:caseId/reports/:reportId/download', () => {
+        if (shouldFailDownload) {
+          return HttpResponse.json(
+            { detail: 'Échec du téléchargement du rapport scellé.' },
+            { status: 500 },
+          )
+        }
+        return new HttpResponse(MOCK_REPORT_CONTENT, {
+          status: 200,
+          headers: {
+            'Content-Type': 'text/markdown; charset=utf-8',
+            'X-Report-SHA256': MOCK_REPORT_SHA256_MD,
+          },
+        })
+      }),
+    )
+
     renderReportPage()
     await screen.findByTestId('report-preview')
 
-    simulation = 'download-error'
     await user.click(screen.getByTestId('report-download-button'))
 
     const error = await screen.findByTestId('report-download-error')
@@ -191,15 +180,14 @@ describe('Story F5.2 / 14.3 - Téléchargement du rapport scellé et en-tête X-
       'Échec du téléchargement du rapport scellé.',
     )
 
-    simulation = null
+    shouldFailDownload = false
     await user.click(within(error).getByTestId('report-download-retry'))
     await waitFor(() => expect(clickedLinks).toHaveLength(1))
     expect(screen.queryByTestId('report-download-error')).not.toBeInTheDocument()
   })
 
   it('cache le panneau de téléchargement en cas d’accès refusé (403)', async () => {
-    simulation = 'forbidden'
-    renderReportPage()
+    renderReportPage('case-report-forbidden')
 
     expect(await screen.findByTestId('report-forbidden-state')).toBeInTheDocument()
     expect(screen.queryByTestId('report-download-panel')).not.toBeInTheDocument()

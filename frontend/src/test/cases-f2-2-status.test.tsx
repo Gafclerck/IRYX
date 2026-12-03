@@ -1,36 +1,21 @@
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { render, screen, waitFor, fireEvent } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
+import { describe, it, expect, beforeEach, vi } from 'vitest'
+import { render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Routes, Route } from 'react-router-dom'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { QueryClientProvider } from '@tanstack/react-query'
 import { http, HttpResponse } from 'msw'
 import { server } from './mocks/server'
 import { MOCK_CASES } from './mocks/handlers'
 import { CaseContextPage } from '../pages/CaseContextPage'
 import { CaseStatusSelector } from '../features/cases/components/CaseStatusSelector'
 import { CasesStatusBadge } from '../features/cases/components/CasesStatusBadge'
-import { setAccessToken, clearAccessToken, setSessionUser } from '../api/auth-memory'
+import { setAccessToken, setSessionUser } from '../api/auth-memory'
 import {
   VALID_CASE_STATUS_TRANSITIONS,
   CASE_STATUS_UPPERCASE_LABELS,
   CASE_STATUS_UNDEFINED_LABEL,
 } from '../api/cases-types'
 import { updateCaseStatusSchema } from '../features/cases/schemas/updateCaseStatusSchema'
-
-function createTestQueryClient() {
-  return new QueryClient({
-    defaultOptions: {
-      queries: {
-        retry: false,
-        staleTime: 0,
-        gcTime: 0,
-      },
-      mutations: {
-        retry: false,
-      },
-    },
-  })
-}
+import { createDeferred, createTestQueryClient, setupUser } from './utils/test-utils'
 
 function renderCaseContextPage(initialCaseId = 'case-001') {
   const queryClient = createTestQueryClient()
@@ -54,7 +39,6 @@ function renderCaseContextPage(initialCaseId = 'case-001') {
 
 describe('Story F2.2 : Évolution du statut global du dossier (E2, openapi.json)', () => {
   beforeEach(() => {
-    clearAccessToken()
     setAccessToken('mock-access-token-bearer-15min')
     setSessionUser({
       userName: 'analyste@iryx.local',
@@ -71,16 +55,6 @@ describe('Story F2.2 : Évolution du statut global du dossier (E2, openapi.json)
     if (case003) case003.status = 'review'
     const case005 = MOCK_CASES.find((c) => c.id === 'case-005')
     if (case005) case005.status = 'closed'
-
-    window.localStorage.clear()
-    window.sessionStorage.clear()
-    vi.restoreAllMocks()
-  })
-
-  afterEach(() => {
-    clearAccessToken()
-    window.localStorage.clear()
-    window.sessionStorage.clear()
   })
 
   describe('1. Validation Zod et matrice stricte des transitions', () => {
@@ -134,7 +108,7 @@ describe('Story F2.2 : Évolution du statut global du dossier (E2, openapi.json)
     })
 
     it('exécute la mutation PATCH /status, met à jour le badge en majuscules et affiche la notification de confirmation', async () => {
-      const user = userEvent.setup()
+      const user = setupUser()
       const { queryClient } = renderCaseContextPage('case-001')
 
       await waitFor(() => {
@@ -176,9 +150,10 @@ describe('Story F2.2 : Évolution du statut global du dossier (E2, openapi.json)
       unmount()
 
       // 2. Vérification d'intégration lors d'un appel réseau asynchrone
+      const pendingPatch = createDeferred<void>()
       server.use(
         http.patch('*/api/v1/cases/:caseId/status', async () => {
-          await new Promise((resolve) => setTimeout(resolve, 80))
+          await pendingPatch.promise
           const case001 = MOCK_CASES.find((c) => c.id === 'case-001')
           if (case001) case001.status = 'in_progress'
           return HttpResponse.json(
@@ -198,6 +173,7 @@ describe('Story F2.2 : Évolution du statut global du dossier (E2, openapi.json)
         }),
       )
 
+      const user = setupUser()
       renderCaseContextPage('case-001')
 
       await waitFor(() => {
@@ -205,11 +181,16 @@ describe('Story F2.2 : Évolution du statut global du dossier (E2, openapi.json)
       })
 
       const select = screen.getByTestId('case-status-select')
-      fireEvent.change(select, { target: { value: 'in_progress' } })
+      const selectPromise = user.selectOptions(select, 'in_progress')
 
       // Pendant la synchronisation
-      expect(select).toBeDisabled()
-      expect(screen.getByTestId('status-sync-indicator')).toBeInTheDocument()
+      await waitFor(() => {
+        expect(select).toBeDisabled()
+        expect(screen.getByTestId('status-sync-indicator')).toBeInTheDocument()
+      })
+
+      pendingPatch.resolve()
+      await selectPromise
 
       // Après résolution
       await waitFor(() => {
@@ -294,7 +275,7 @@ describe('Story F2.2 : Évolution du statut global du dossier (E2, openapi.json)
 
   describe('6. Rejet de transition par le serveur (HTTP 400 ou 409) et conservation de saisie', () => {
     it('affiche un message clair lors d un refus HTTP 400, restaure le statut initial et ne perd aucune saisie', async () => {
-      const user = userEvent.setup()
+      const user = setupUser()
 
       server.use(
         http.patch('*/api/v1/cases/:caseId/status', () => {
@@ -333,7 +314,7 @@ describe('Story F2.2 : Évolution du statut global du dossier (E2, openapi.json)
     })
 
     it('affiche un message clair lors d un conflit HTTP 409 et restaure le statut précédent', async () => {
-      const user = userEvent.setup()
+      const user = setupUser()
 
       server.use(
         http.patch('*/api/v1/cases/:caseId/status', () => {
@@ -367,7 +348,7 @@ describe('Story F2.2 : Évolution du statut global du dossier (E2, openapi.json)
     })
 
     it('gère une erreur réseau ou 500 avec message clair et statut précédent conservé', async () => {
-      const user = userEvent.setup()
+      const user = setupUser()
 
       server.use(
         http.patch('*/api/v1/cases/:caseId/status', () => {
@@ -433,7 +414,7 @@ describe('Story F2.2 : Évolution du statut global du dossier (E2, openapi.json)
 
   describe('8. Respect des règles architecturales : absence de stockage local et palette stricte', () => {
     it('n effectue aucune écriture dans localStorage ni sessionStorage lors de l évolution de statut', async () => {
-      const user = userEvent.setup()
+      const user = setupUser()
       renderCaseContextPage('case-001')
 
       await waitFor(() => {

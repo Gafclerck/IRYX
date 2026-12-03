@@ -55,21 +55,16 @@ export function ReportPage({ pollIntervalMs }: ReportPageProps) {
   const showPreview = !isForbidden && Boolean(selected?.content)
 
   return (
-    <div className="mx-auto max-w-6xl space-y-6" data-testid="report-page">
+    <div className="mx-auto max-w-6xl space-y-8" data-testid="report-page">
       <div className="flex flex-wrap items-center justify-between gap-4 border-b border-subtle pb-4">
-        <div>
-          <span className="inline-block text-small font-semibold uppercase tracking-wider text-secondary">
-            Étape 7 — Livrables scellés
-          </span>
-          <h1 className="flex items-center gap-2 font-display text-h1 text-primary">
-            <FileCheck2
-              className="h-6 w-6 text-primary-text"
-              strokeWidth={1.5}
-              aria-hidden="true"
-            />
-            <span>Rapports d’investigation scellés</span>
-          </h1>
-        </div>
+        <h1 className="flex items-center gap-2 font-display text-h1 text-primary">
+          <FileCheck2
+            className="h-6 w-6 text-primary-text"
+            strokeWidth={1.5}
+            aria-hidden="true"
+          />
+          <span>Rapports scellés</span>
+        </h1>
         <div className="flex flex-wrap items-center gap-2">
           {report.statusLabel && (
             <Badge

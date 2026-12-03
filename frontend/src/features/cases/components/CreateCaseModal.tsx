@@ -8,16 +8,15 @@ import { INCIDENT_TYPE_OPTIONS, type CreateCaseResponse } from '../../../api/cas
 import { CaseCreationError } from '../../../api/cases'
 import { useActiveOrganization } from '../../../components/layout/organization-context'
 import {
-  Button,
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  Input,
-  Textarea,
-} from '../../../components/ui'
+} from '../../../components/ui/Dialog'
+import { Button } from '../../../components/ui/Button'
+import { Input } from '../../../components/ui/Input'
+import { Textarea } from '../../../components/ui/Textarea'
 
 export interface CreateCaseModalProps {
   readonly isOpen: boolean
@@ -26,6 +25,14 @@ export interface CreateCaseModalProps {
 }
 
 export function CreateCaseModal({ isOpen, onClose, onSuccess }: CreateCaseModalProps) {
+  if (!isOpen) return null
+  return <CreateCaseModalContent onClose={onClose} onSuccess={onSuccess} />
+}
+
+function CreateCaseModalContent({
+  onClose,
+  onSuccess,
+}: Omit<CreateCaseModalProps, 'isOpen'>) {
   const { activeOrgId } = useActiveOrganization()
   const [serverError, setServerError] = useState<{
     message: string
@@ -37,14 +44,13 @@ export function CreateCaseModal({ isOpen, onClose, onSuccess }: CreateCaseModalP
     handleSubmit,
     formState: { errors, isSubmitting },
     setError,
-    reset,
     setFocus,
   } = useForm<CreateCaseFormValues>({
     resolver: zodResolver(createCaseSchema),
     mode: 'onSubmit',
     defaultValues: {
       title: '',
-      incident_date: '',
+      incident_date: new Date().toISOString().slice(0, 16),
       incident_type: 'a_decider',
       affected_systems: '',
       description: '',
@@ -52,22 +58,11 @@ export function CreateCaseModal({ isOpen, onClose, onSuccess }: CreateCaseModalP
   })
 
   useEffect(() => {
-    if (isOpen) {
-      setServerError(null)
-      const nowUtcString = new Date().toISOString().slice(0, 16)
-      reset({
-        title: '',
-        incident_date: nowUtcString,
-        incident_type: 'a_decider',
-        affected_systems: '',
-        description: '',
-      })
-      const timer = setTimeout(() => {
-        setFocus('title')
-      }, 50)
-      return () => clearTimeout(timer)
-    }
-  }, [isOpen, reset, setFocus])
+    const timer = setTimeout(() => {
+      setFocus('title')
+    }, 50)
+    return () => clearTimeout(timer)
+  }, [setFocus])
 
   const createCaseMutation = useCreateCase({ orgId: activeOrgId })
   const isPending = isSubmitting || createCaseMutation.isPending
@@ -110,7 +105,7 @@ export function CreateCaseModal({ isOpen, onClose, onSuccess }: CreateCaseModalP
 
   return (
     <Dialog
-      open={isOpen}
+      open
       onOpenChange={(open) => {
         if (!open && !isPending) {
           onClose()
@@ -131,7 +126,7 @@ export function CreateCaseModal({ isOpen, onClose, onSuccess }: CreateCaseModalP
                 aria-hidden="true"
               />
               <DialogTitle id="create-case-modal-title" data-testid="create-case-modal-title">
-                Nouveau dossier d'investigation
+                Nouveau dossier
               </DialogTitle>
             </div>
             <Button
@@ -145,9 +140,6 @@ export function CreateCaseModal({ isOpen, onClose, onSuccess }: CreateCaseModalP
               Fermer
             </Button>
           </div>
-          <DialogDescription>
-            Renseignez les éléments initiaux de cadrage de l'incident forensique.
-          </DialogDescription>
         </DialogHeader>
 
         {serverError && (
@@ -163,7 +155,6 @@ export function CreateCaseModal({ isOpen, onClose, onSuccess }: CreateCaseModalP
                 aria-hidden="true"
               />
               <div>
-                <span className="font-bold uppercase tracking-wide">ÉCHEC : </span>
                 <span>{serverError.message}</span>
               </div>
             </div>
@@ -188,7 +179,7 @@ export function CreateCaseModal({ isOpen, onClose, onSuccess }: CreateCaseModalP
               htmlFor="create-case-title"
               className="block text-small font-semibold uppercase tracking-wide text-primary"
             >
-              Titre du dossier *
+              Titre *
             </label>
             <Input
               id="create-case-title"
@@ -196,7 +187,7 @@ export function CreateCaseModal({ isOpen, onClose, onSuccess }: CreateCaseModalP
               disabled={isPending}
               aria-invalid={errors.title ? 'true' : 'false'}
               aria-describedby={errors.title ? 'create-case-title-error' : undefined}
-              placeholder="ex. Incident Ransomware sur serveurs de fichiers"
+              placeholder="ex. Ransomware serveurs fichiers"
               {...register('title')}
             />
             {errors.title && (
@@ -222,7 +213,7 @@ export function CreateCaseModal({ isOpen, onClose, onSuccess }: CreateCaseModalP
                 htmlFor="create-case-incident-date"
                 className="block text-small font-semibold uppercase tracking-wide text-primary"
               >
-                Date de l'incident (UTC) *
+                Date (UTC) *
               </label>
               <Input
                 id="create-case-incident-date"
@@ -257,7 +248,7 @@ export function CreateCaseModal({ isOpen, onClose, onSuccess }: CreateCaseModalP
                 htmlFor="create-case-incident-type"
                 className="block text-small font-semibold uppercase tracking-wide text-primary"
               >
-                Type d'incident *
+                Type *
               </label>
               <select
                 id="create-case-incident-type"
@@ -298,7 +289,7 @@ export function CreateCaseModal({ isOpen, onClose, onSuccess }: CreateCaseModalP
               htmlFor="create-case-affected-systems"
               className="block text-small font-semibold uppercase tracking-wide text-primary"
             >
-              Systèmes concernés *
+              Systèmes *
             </label>
             <Input
               id="create-case-affected-systems"
@@ -308,7 +299,7 @@ export function CreateCaseModal({ isOpen, onClose, onSuccess }: CreateCaseModalP
               aria-describedby={
                 errors.affected_systems ? 'create-case-affected-systems-error' : undefined
               }
-              placeholder="ex. Active Directory DS, Serveurs de fichiers, Postes VIP"
+              placeholder="ex. Active Directory, Postes VIP"
               {...register('affected_systems')}
             />
             {errors.affected_systems && (
@@ -333,15 +324,15 @@ export function CreateCaseModal({ isOpen, onClose, onSuccess }: CreateCaseModalP
               htmlFor="create-case-description"
               className="block text-small font-semibold uppercase tracking-wide text-primary"
             >
-              Description factuelle *
+              Description *
             </label>
             <Textarea
               id="create-case-description"
-              rows={4}
+              rows={3}
               disabled={isPending}
               aria-invalid={errors.description ? 'true' : 'false'}
               aria-describedby={errors.description ? 'create-case-description-error' : undefined}
-              placeholder="Décrivez les premiers faits constatés, l'étendue de la compromission et les actions immédiates entreprises..."
+              placeholder="Faits constatés et périmètre initial..."
               className="resize-none"
               {...register('description')}
             />

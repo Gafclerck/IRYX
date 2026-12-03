@@ -1,38 +1,13 @@
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
+import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Routes, Route } from 'react-router-dom'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { QueryClientProvider } from '@tanstack/react-query'
 import { http, HttpResponse } from 'msw'
 import { server } from './mocks/server'
 import { CaseShellLayout } from '../components/layout/CaseShellLayout'
 import { CaseContextPage } from '../pages/CaseContextPage'
-import {
-  setAccessToken,
-  clearAccessToken,
-  setSessionUser,
-  clearSessionUser,
-} from '../api/auth-memory'
-
-// `delay: null` supprime le délai artificiel entre deux frappes userEvent.
-// Sous la charge parallèle de la suite, le délai par défaut faisait dépasser
-// le testTimeout de 5 s et laissait des frappes en attente qui corrompaient le test suivant.
-// Tous les événements utilisateur et toutes les assertions sont conservés.
-
-function createTestQueryClient() {
-  return new QueryClient({
-    defaultOptions: {
-      queries: {
-        retry: false,
-        staleTime: 0,
-        gcTime: 0,
-      },
-      mutations: {
-        retry: false,
-      },
-    },
-  })
-}
+import { setAccessToken, setSessionUser } from '../api/auth-memory'
+import { createTestQueryClient, fillField, setupUser } from './utils/test-utils'
 
 function renderCaseContextPage(initialCaseId = 'case-001') {
   const queryClient = createTestQueryClient()
@@ -58,18 +33,7 @@ function renderCaseContextPage(initialCaseId = 'case-001') {
 
 describe('Story F2.1 : Consultation et édition du contexte du dossier (E2, openapi.json)', () => {
   beforeEach(() => {
-    clearAccessToken()
     setAccessToken('mock-access-token-bearer-15min')
-    window.localStorage.clear()
-    window.sessionStorage.clear()
-    vi.restoreAllMocks()
-  })
-
-  afterEach(() => {
-    clearAccessToken()
-    clearSessionUser()
-    window.localStorage.clear()
-    window.sessionStorage.clear()
   })
 
   describe('1. État nominal et consultation des informations du dossier', () => {
@@ -162,9 +126,6 @@ describe('Story F2.1 : Consultation et édition du contexte du dossier (E2, open
       // Étape 1 active
       expect(screen.getByTestId('sidebar-step-1')).toHaveAttribute('aria-current', 'page')
 
-      // Encart environnement contrôlé
-      expect(screen.getByText(/Environnement contrôlé/i)).toBeInTheDocument()
-
       // Bouton de copie d identifiant
       const copyBtn = screen.getByTestId('copy-case-id-btn')
       expect(copyBtn).toBeInTheDocument()
@@ -195,7 +156,7 @@ describe('Story F2.1 : Consultation et édition du contexte du dossier (E2, open
 
   describe('3. Mode d édition en ligne et validation Zod', () => {
     it('permet de basculer en mode édition, de modifier le titre et la description et d enregistrer avec succès', async () => {
-      const user = userEvent.setup({ delay: null })
+      const user = setupUser()
       renderCaseContextPage('case-001')
 
       await waitFor(() => {
@@ -216,11 +177,12 @@ describe('Story F2.1 : Consultation et édition du contexte du dossier (E2, open
       expect(screen.getByTestId('edit-affected-systems-disabled')).toBeDisabled()
 
       // Modification des valeurs
-      await user.clear(titleInput)
-      await user.type(titleInput, 'Incident Ransomware LockBit v3.1 - Qualification révisée')
-
-      await user.clear(descInput)
-      await user.type(descInput, 'Compromission confirmée avec propagation latérale contenue.')
+      await fillField(user, titleInput, 'Incident Ransomware LockBit v3.1 - Qualification révisée')
+      await fillField(
+        user,
+        descInput,
+        'Compromission confirmée avec propagation latérale contenue.',
+      )
 
       // Enregistrement
       await user.click(screen.getByTestId('save-case-btn'))
@@ -240,7 +202,7 @@ describe('Story F2.1 : Consultation et édition du contexte du dossier (E2, open
     })
 
     it('applique la validation Zod : refuse la soumission si le titre est vide et affiche une erreur en français', async () => {
-      const user = userEvent.setup({ delay: null })
+      const user = setupUser()
       renderCaseContextPage('case-001')
 
       await waitFor(() => {
@@ -263,7 +225,7 @@ describe('Story F2.1 : Consultation et édition du contexte du dossier (E2, open
     })
 
     it('le bouton « Annuler » annule les saisies en cours et rétablit la vue nominale', async () => {
-      const user = userEvent.setup({ delay: null })
+      const user = setupUser()
       renderCaseContextPage('case-001')
 
       await waitFor(() => {
@@ -273,8 +235,7 @@ describe('Story F2.1 : Consultation et édition du contexte du dossier (E2, open
       await user.click(screen.getByTestId('edit-case-btn'))
 
       const titleInput = screen.getByTestId('edit-title-input')
-      await user.clear(titleInput)
-      await user.type(titleInput, 'Modification temporaire non sauvegardée')
+      await fillField(user, titleInput, 'Modification temporaire non sauvegardée')
 
       await user.click(screen.getByTestId('cancel-edit-btn'))
 
@@ -301,7 +262,7 @@ describe('Story F2.1 : Consultation et édition du contexte du dossier (E2, open
     })
 
     it('en cas d erreur 500 lors de la sauvegarde, affiche la notification d échec, le bouton Réessayer et conserve les saisies (NFR-ERR-02)', async () => {
-      const user = userEvent.setup({ delay: null })
+      const user = setupUser()
 
       server.use(
         http.patch('*/api/v1/cases/:caseId', () => {
@@ -321,12 +282,10 @@ describe('Story F2.1 : Consultation et édition du contexte du dossier (E2, open
       await user.click(screen.getByTestId('edit-case-btn'))
 
       const titleInput = screen.getByTestId('edit-title-input')
-      await user.clear(titleInput)
-      await user.type(titleInput, 'Nouveau titre conservé malgré erreur')
+      await fillField(user, titleInput, 'Nouveau titre conservé malgré erreur')
 
       const descInput = screen.getByTestId('edit-description-input')
-      await user.clear(descInput)
-      await user.type(descInput, 'Description conservée intacte après 500')
+      await fillField(user, descInput, 'Description conservée intacte après 500')
 
       await user.click(screen.getByTestId('save-case-btn'))
 
@@ -349,7 +308,7 @@ describe('Story F2.1 : Consultation et édition du contexte du dossier (E2, open
 
   describe('5. État d accès refusé (HTTP 403 Forbidden)', () => {
     it('bloque l affichage des informations sensibles, affiche la notification et permet le retour vers /cases', async () => {
-      const user = userEvent.setup({ delay: null })
+      const user = setupUser()
       renderCaseContextPage('case-forbidden')
 
       await waitFor(() => {

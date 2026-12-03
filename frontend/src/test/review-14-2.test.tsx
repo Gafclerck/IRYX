@@ -1,21 +1,10 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { clearAccessToken, setAccessToken, setSessionUser } from '../api/auth-memory'
+import { QueryClientProvider } from '@tanstack/react-query'
+import { setAccessToken, setSessionUser } from '../api/auth-memory'
 import { ReviewPage } from '../pages/ReviewPage'
-import { resetMockCases, resetMockReview } from './mocks/handlers'
-import { server } from './mocks/server'
-
-function createTestQueryClient() {
-  return new QueryClient({
-    defaultOptions: {
-      queries: { retry: false, staleTime: 0, gcTime: 0 },
-      mutations: { retry: false },
-    },
-  })
-}
+import { createTestQueryClient, fillField, onMswRequest, setupUser } from './utils/test-utils'
 
 function renderReviewPage(caseId = 'case-001') {
   return render(
@@ -32,53 +21,37 @@ function renderReviewPage(caseId = 'case-001') {
 }
 
 describe('Story 14.2 — Arbitrage H2 actif & Porte de confidentialité H3 Presidio', () => {
-  let originalFetch: typeof globalThis.fetch
   let reviewCalls: { url: string; body: unknown }[]
   let h2Calls: { url: string; body: unknown }[]
   let h3Calls: { url: string; body: unknown }[]
   let storageSetItem: ReturnType<typeof vi.spyOn>
-  let user: ReturnType<typeof userEvent.setup>
+  let user: ReturnType<typeof setupUser>
 
   beforeEach(() => {
-    user = userEvent.setup({ delay: null })
+    user = setupUser()
     setAccessToken('mock-valid-token')
     setSessionUser({ userName: 'Analyste Forensique', role: 'analyst' })
-    resetMockCases()
-    resetMockReview()
 
     reviewCalls = []
     h2Calls = []
     h3Calls = []
-    originalFetch = globalThis.fetch
-    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
-      const captured = input instanceof Request ? input.clone() : new Request(input, init)
+    onMswRequest(async (captured) => {
       const url = new URL(captured.url)
       if (captured.method === 'POST' && /\/findings\/[^/]+\/review$/.test(url.pathname)) {
-        const cloned = captured.clone()
-        const body = await cloned.json().catch(() => null)
+        const body = await captured.clone().json().catch(() => null)
         reviewCalls.push({ url: url.pathname, body })
       }
       if (captured.method === 'POST' && /\/gates\/h2$/.test(url.pathname)) {
-        const cloned = captured.clone()
-        const body = await cloned.json().catch(() => null)
+        const body = await captured.clone().json().catch(() => null)
         h2Calls.push({ url: url.pathname, body })
       }
       if (captured.method === 'POST' && /\/gates\/h3$/.test(url.pathname)) {
-        const cloned = captured.clone()
-        const body = await cloned.json().catch(() => null)
+        const body = await captured.clone().json().catch(() => null)
         h3Calls.push({ url: url.pathname, body })
       }
-      return originalFetch(input, init)
-    }) as typeof fetch
+    })
 
     storageSetItem = vi.spyOn(Storage.prototype, 'setItem')
-  })
-
-  afterEach(() => {
-    globalThis.fetch = originalFetch
-    vi.restoreAllMocks()
-    server.resetHandlers()
-    clearAccessToken()
   })
 
   it('valide et rejette les findings via POST .../review, met à jour les compteurs et clôture H2', async () => {
@@ -101,13 +74,15 @@ describe('Story 14.2 — Arbitrage H2 actif & Porte de confidentialité H3 Presi
 
     // Rejet motivé sur finding-002
     await user.click(screen.getByTestId('finding-reject-finding-002'))
-    await user.type(
+    await fillField(
+      user,
       screen.getByTestId('finding-reject-reason-finding-002'),
       'Faux positif lié à une tâche planifiée légitime.',
     )
     await user.click(screen.getByTestId('finding-reject-confirm-finding-002'))
 
     await waitFor(() => expect(screen.getByTestId('review-count-rejected')).toHaveTextContent('1'))
+    await waitFor(() => expect(reviewCalls).toHaveLength(2))
     expect(screen.getByTestId('review-count-pending')).toHaveTextContent('0')
     expect(reviewCalls[1]?.body).toEqual({
       action: 'reject',

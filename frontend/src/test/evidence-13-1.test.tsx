@@ -1,22 +1,12 @@
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
+import { describe, it, expect, beforeEach } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Routes, Route } from 'react-router-dom'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { http, HttpResponse, delay } from 'msw'
+import { QueryClientProvider } from '@tanstack/react-query'
+import { http, HttpResponse } from 'msw'
 import { server } from './mocks/server'
-import { resetMockCases, resetMockEvidences } from './mocks/handlers'
 import { EvidencePage } from '../pages/EvidencePage'
-import { setAccessToken, clearAccessToken, setSessionUser } from '../api/auth-memory'
-
-function createTestQueryClient() {
-  return new QueryClient({
-    defaultOptions: {
-      queries: { retry: false, staleTime: 0, gcTime: 0 },
-      mutations: { retry: false },
-    },
-  })
-}
+import { setAccessToken, setSessionUser } from '../api/auth-memory'
+import { createDeferred, createTestQueryClient, setupUser } from './utils/test-utils'
 
 function renderEvidence(initialPath = '/cases/case-001/evidence') {
   const queryClient = createTestQueryClient()
@@ -38,28 +28,21 @@ function renderEvidence(initialPath = '/cases/case-001/evidence') {
 
 describe('Story 13.1 — Registre des preuves, Sheet Radix & Lancement réel', () => {
   beforeEach(() => {
-    clearAccessToken()
     setAccessToken('mock-access-token-bearer-15min')
     setSessionUser({
       userName: 'analyste@iryx.local',
       organizationName: 'CERT National IRYX',
       role: 'analyst',
     })
-    resetMockCases()
-    resetMockEvidences()
-  })
-
-  afterEach(() => {
-    server.resetHandlers()
-    vi.restoreAllMocks()
   })
 
   it('envoie POST /api/v1/cases/{case_id}/investigations au clic sur « Lancer l’analyse » et redirige vers /plan', async () => {
     let postCalled = false
+    const pendingLaunch = createDeferred<void>()
     server.use(
       http.post('*/api/v1/cases/:caseId/investigations', async ({ params }) => {
         postCalled = true
-        await delay(50)
+        await pendingLaunch.promise
         return HttpResponse.json(
           {
             id: 'run-launched-13-1',
@@ -73,14 +56,16 @@ describe('Story 13.1 — Registre des preuves, Sheet Radix & Lancement réel', (
       }),
     )
 
-    const user = userEvent.setup()
+    const user = setupUser()
     renderEvidence()
 
     const launchBtn = await screen.findByTestId('launch-analysis-btn')
     await waitFor(() => expect(launchBtn).toBeEnabled())
 
-    await user.click(launchBtn)
-    expect(postCalled || screen.queryByTestId('plan-route-target') !== null).toBeTruthy()
+    const clickPromise = user.click(launchBtn)
+    await waitFor(() => expect(postCalled).toBe(true))
+    pendingLaunch.resolve()
+    await clickPromise
 
     await waitFor(() => {
       expect(screen.getByTestId('plan-route-target')).toBeInTheDocument()
@@ -95,7 +80,7 @@ describe('Story 13.1 — Registre des preuves, Sheet Radix & Lancement réel', (
       ),
     )
 
-    const user = userEvent.setup()
+    const user = setupUser()
     renderEvidence()
 
     const launchBtn = await screen.findByTestId('launch-analysis-btn')

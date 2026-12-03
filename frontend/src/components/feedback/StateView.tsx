@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { AlertTriangle, Ban, RotateCw, WifiOff } from 'lucide-react'
-import { IRIX_LOGO_ASSETS } from '../../assets/logos'
+import { useThemeLogo } from '../../features/theme'
 import { cn } from '../../lib/cn'
 import { Button } from '../ui/Button'
 
@@ -64,7 +64,7 @@ export function EmptyState({
   className,
   'data-testid': testId = 'state-empty',
 }: EmptyStateProps) {
-  const symbolAsset = IRIX_LOGO_ASSETS.symbolStorm
+  const symbolAsset = useThemeLogo('symbolEmpty')
 
   return (
     <div
@@ -231,7 +231,7 @@ export interface NetworkCutoffStateProps {
 
 export function NetworkCutoffState({
   title = 'Connexion interrompue',
-  message = 'La scrutation a été suspendue suite à une rupture prolongée de connectivité avec le serveur.',
+  message = 'La connexion au serveur a été interrompue.',
   retryLabel = 'Réessayer la connexion',
   onRetryConnection,
   retryTestId,

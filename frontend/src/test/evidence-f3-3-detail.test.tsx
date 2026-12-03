@@ -1,34 +1,19 @@
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
+import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { render, screen, waitFor, fireEvent } from '@testing-library/react'
 import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { http, HttpResponse, delay } from 'msw'
+import { QueryClientProvider } from '@tanstack/react-query'
+import { http, HttpResponse } from 'msw'
 import { server } from './mocks/server'
-import { resetMockCases, resetMockEvidences } from './mocks/handlers'
 import { EvidencePage } from '../pages/EvidencePage'
-import { setAccessToken, clearAccessToken, setSessionUser } from '../api/auth-memory'
+import { setAccessToken, setSessionUser } from '../api/auth-memory'
 import { truncateObservationContent, DP04_MAX_PREVIEW_LINES } from '../features/evidence'
+import { createDeferred, createTestQueryClient } from './utils/test-utils'
 
 const EVI_001_SHA256 = 'a1b2c3d4e5f60718293a4b5c6d7e8f90123456789abcdef0123456789abcdef0'
 
 function LocationProbe() {
   const location = useLocation()
   return <div data-testid="current-path">{location.pathname}</div>
-}
-
-function createTestQueryClient() {
-  return new QueryClient({
-    defaultOptions: {
-      queries: {
-        retry: false,
-        staleTime: 0,
-        gcTime: 0,
-      },
-      mutations: {
-        retry: false,
-      },
-    },
-  })
 }
 
 function renderEvidencePage(initialPath = '/cases/case-001/evidence') {
@@ -60,19 +45,12 @@ async function openDrawerFor(evidenceId: string) {
 
 describe('Story F3.3 : Panneau d’inspection détaillée d’une preuve', () => {
   beforeEach(() => {
-    clearAccessToken()
     setAccessToken('mock-access-token-bearer-15min')
     setSessionUser({
       userName: 'analyste@iryx.local',
       organizationName: 'CERT National IRYX',
       role: 'analyst',
     })
-    resetMockCases()
-    resetMockEvidences()
-  })
-
-  afterEach(() => {
-    vi.restoreAllMocks()
   })
 
   describe('1. État nominal', () => {
@@ -142,9 +120,10 @@ describe('Story F3.3 : Panneau d’inspection détaillée d’une preuve', () =>
 
   describe('2. État de chargement', () => {
     it('affiche des squelettes animés pendant le chargement des métadonnées', async () => {
+      const pendingDetail = createDeferred<void>()
       server.use(
         http.get('*/api/v1/cases/:caseId/evidences/:evidenceId', async () => {
-          await delay(150)
+          await pendingDetail.promise
           return HttpResponse.json({
             id: 'evi-001',
             case_id: 'case-001',
@@ -166,6 +145,7 @@ describe('Story F3.3 : Panneau d’inspection détaillée d’une preuve', () =>
       fireEvent.click(row)
 
       expect(await screen.findByTestId('evidence-drawer-loading')).toBeInTheDocument()
+      pendingDetail.resolve()
       expect(await screen.findByTestId('evidence-drawer-full-sha256')).toHaveTextContent(
         EVI_001_SHA256,
       )

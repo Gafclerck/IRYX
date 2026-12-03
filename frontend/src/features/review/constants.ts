@@ -9,8 +9,7 @@ export const REVIEW_ERROR_FALLBACK_MESSAGE =
 export const REVIEW_FORBIDDEN_MESSAGE = "Vous n'avez pas accès à la revue de ce dossier."
 export const REVIEW_RETRY_LABEL = 'Réessayer'
 export const REVIEW_RETRY_CONNECTION_LABEL = 'Réessayer la connexion'
-export const REVIEW_NETWORK_CUTOFF_MESSAGE =
-  'Connexion interrompue. La requête a été suspendue (DP-05).'
+export const REVIEW_NETWORK_CUTOFF_MESSAGE = 'Connexion interrompue.'
 
 export const REVIEW_VALIDATE_LABEL = 'Valider'
 export const REVIEW_REJECT_LABEL = 'Rejeter'
@@ -30,7 +29,7 @@ export const REVIEW_UNKNOWN_DISABLED_NOTE =
 
 export const H3_CONSENT_CHECKBOX_LABEL = "J'autorise l'envoi de cette synthèse pseudonymisée"
 export const H3_APPROVE_LABEL = "Autoriser l'envoi externe"
-export const H3_REJECT_LOCAL_LABEL = 'Refuser et générer en local (gabarit déterministe)'
+export const H3_REJECT_LOCAL_LABEL = 'Générer en local'
 
 export const FINDING_STATUS_LABELS: Record<string, string> = {
   proposed: 'À EXAMINER',

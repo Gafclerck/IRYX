@@ -29,11 +29,7 @@ export const AGENT_PHASES: ReadonlyArray<{
 
 export const UNAVAILABLE_VALUE_LABEL = 'Non communiqué'
 export const PENDING_AGENT_LABEL = 'En attente'
-export const PAUSE_UNAVAILABLE_NOTE = 'Mise en pause indisponible dans cette version de la console'
-export const CANCEL_UNAVAILABLE_NOTE =
-  'Commande d’annulation indisponible dans cette version côté serveur'
-export const AGENT_RETRY_UNAVAILABLE_NOTE = 'Relance unitaire d’agent indisponible côté serveur'
-export const ACTIVITY_LOG_NOTE = 'Événements horodatés UTC issus des phases de session'
+export const ACTIVITY_LOG_NOTE = 'Événements horodatés UTC'
 
 const PHASE_DISPLAY_LABELS: Readonly<Record<string, string>> = {
   triage: 'Triage',
@@ -152,10 +148,18 @@ export function resolveRunViewState(run: InvestigationRunOut): RunViewState {
   }
 }
 
-function agentNameForPhase(phaseName: string): string {
+function resolveEntryOrigin(phaseName: string): {
+  readonly agentName: string
+  readonly milestonePrefix: string | null
+} {
   const fromAgent = AGENT_PHASES.find((agent) => agent.phases.includes(phaseName))?.name
-  if (fromAgent) return fromAgent
-  return PHASE_DISPLAY_LABELS[phaseName] ?? phaseName
+  if (fromAgent) {
+    return { agentName: fromAgent, milestonePrefix: null }
+  }
+  return {
+    agentName: 'Orchestrateur',
+    milestonePrefix: PHASE_DISPLAY_LABELS[phaseName] ?? phaseName,
+  }
 }
 
 function formatDurationMs(diffMs: number, isCompleted: boolean): string {
@@ -187,11 +191,30 @@ function computeElapsed(phase: PhaseOut, fallbackTimestamp: string): string {
  */
 export function deriveAgentCards(run: InvestigationRunOut | null): readonly AgentCardData[] {
   const phases = run?.phases ?? []
+  const isRunTerminallyFailed = run?.status === 'failed'
+  const verifierCompleted = phases.some(
+    (p) => (p.phase_name === 'verifier' || p.phase_name === 'verification') && p.status === 'completed',
+  )
 
   return AGENT_PHASES.map((agent) => {
     const matching = phases.filter((candidate) => agent.phases.includes(candidate.phase_name))
     const phase = matching[matching.length - 1]
     if (!phase) {
+      if (agent.key === 'correlator' && verifierCompleted) {
+        return {
+          key: agent.key,
+          name: agent.name,
+          statusLabel: 'TERMINÉ',
+          isFailed: false,
+          hasPartialErrors: false,
+          isRealigned: false,
+          elapsedLabel: '< 1 s',
+          progressPercent: 100,
+          progressLabel: '100 %',
+          lastMessageLabel: 'Projection chronologique disponible dans Résultats.',
+          diagnosticLabel: UNAVAILABLE_VALUE_LABEL,
+        }
+      }
       return {
         key: agent.key,
         name: agent.name,
@@ -207,9 +230,14 @@ export function deriveAgentCards(run: InvestigationRunOut | null): readonly Agen
       }
     }
 
-    const status = formatPhaseStatus(phase.status)
+    // Realign stale 'active' phase if the overall session has already terminated in 'failed'
+    const isStaleActiveOnFailedRun = isRunTerminallyFailed && phase.status === 'active'
+    const status = isStaleActiveOnFailedRun
+      ? { label: 'ÉCHEC', isKnown: true, isFailed: true }
+      : formatPhaseStatus(phase.status)
+
     const rawProgress = phase.progress
-    const progressPercent =
+    const normalizedProgress =
       typeof rawProgress === 'number' && Number.isFinite(rawProgress)
         ? Math.max(0, Math.min(100, Math.round(rawProgress)))
         : null
@@ -220,23 +248,38 @@ export function deriveAgentCards(run: InvestigationRunOut | null): readonly Agen
         (errorMsg || (agent.key === 'executor' && (run?.error_count ?? 0) > 0)),
     )
 
+    // Never display a misleading 100% full bar when partial errors occurred or when failed
+    const progressPercent = status.isFailed
+      ? 0
+      : hasPartialErrors && normalizedProgress === 100
+        ? 90
+        : normalizedProgress
+
+    const progressLabel =
+      progressPercent !== null
+        ? hasPartialErrors
+          ? `${progressPercent} % (partiel)`
+          : `${progressPercent} %`
+        : UNAVAILABLE_VALUE_LABEL
+
     return {
       key: agent.key,
       name: agent.name,
       statusLabel: status.label,
       isFailed: status.isFailed,
       hasPartialErrors,
-      isRealigned: false,
+      isRealigned: isStaleActiveOnFailedRun,
       elapsedLabel: computeElapsed(phase, run?.updated_at ?? ''),
       progressPercent,
-      progressLabel:
-        progressPercent !== null ? `${progressPercent} %` : UNAVAILABLE_VALUE_LABEL,
+      progressLabel,
       lastMessageLabel: lastMsg ? lastMsg : UNAVAILABLE_VALUE_LABEL,
       diagnosticLabel: errorMsg
         ? errorMsg
-        : hasPartialErrors
-          ? `${run?.error_count ?? 1} erreur(s) technique(s) détectée(s) lors de l’exécution.`
-          : UNAVAILABLE_VALUE_LABEL,
+        : isStaleActiveOnFailedRun
+          ? 'Phase interrompue suite à l’échec de la session.'
+          : hasPartialErrors
+            ? `${run?.error_count ?? 1} erreur(s) technique(s) détectée(s) lors de l’exécution.`
+            : UNAVAILABLE_VALUE_LABEL,
     }
   })
 }
@@ -262,19 +305,20 @@ export function waitingAgentCards(): readonly AgentCardData[] {
 export function deriveActivityEntries(run: InvestigationRunOut | null): readonly ActivityEntry[] {
   const entries: ActivityEntry[] = []
   for (const phase of run?.phases ?? []) {
-    const agentName = agentNameForPhase(phase.phase_name)
+    const { agentName, milestonePrefix } = resolveEntryOrigin(phase.phase_name)
+    const prefix = milestonePrefix ? `${milestonePrefix} · ` : ''
     entries.push({
       id: `${phase.id}:started`,
       timestamp: phase.started_at,
       agentName,
-      eventLabel: phase.last_message ? `Démarrage — ${phase.last_message}` : 'Démarrage',
+      eventLabel: phase.last_message ? `${prefix}Démarrage — ${phase.last_message}` : `${prefix}Démarrage`,
     })
     if (phase.completed_at) {
       entries.push({
         id: `${phase.id}:completed`,
         timestamp: phase.completed_at,
         agentName,
-        eventLabel: phase.status === 'failed' ? 'Échec' : 'Fin',
+        eventLabel: `${prefix}${phase.status === 'failed' ? 'Échec' : 'Fin'}`,
       })
     }
   }

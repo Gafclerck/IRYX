@@ -1,28 +1,13 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { render, renderHook, screen, waitFor } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { act, render, renderHook, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { QueryClientProvider } from '@tanstack/react-query'
 import { http, HttpResponse } from 'msw'
 import { server } from './mocks/server'
-import {
-  resetMockCases,
-  resetMockH1Decisions,
-  resetMockPlanPolling,
-  resetMockRunSupervision,
-} from './mocks/handlers'
-import { clearAccessToken, setAccessToken, setSessionUser } from '../api/auth-memory'
+import { setAccessToken, setSessionUser } from '../api/auth-memory'
 import { RunPage } from '../pages/RunPage'
 import { useRunSupervision } from '../features/run/hooks/useRunSupervision'
-
-function createTestQueryClient() {
-  return new QueryClient({
-    defaultOptions: {
-      queries: { retry: false, staleTime: 0, gcTime: 0 },
-      mutations: { retry: false },
-    },
-  })
-}
+import { createTestQueryClient, onMswRequest, setupUser } from './utils/test-utils'
 
 function renderRunPage(caseId = 'case-001') {
   const queryClient = createTestQueryClient()
@@ -51,41 +36,22 @@ function renderUseRunSupervision(caseId: string, pollIntervalMs = 5) {
 const AGENT_KEYS = ['planner', 'executor', 'analyst', 'verifier', 'correlator', 'reporter'] as const
 
 describe('Story F4.3 - Console de supervision temps réel de l’orchestration', () => {
-  let originalFetch: typeof globalThis.fetch
   let detailCalls: number
   let resumeCalls: number
-  let cancellationRequests: Request[]
 
   beforeEach(() => {
     setAccessToken('mock-valid-token')
     setSessionUser({ userName: 'Analyste Forensique', role: 'analyst' })
-    resetMockCases()
-    resetMockPlanPolling()
-    resetMockH1Decisions()
-    resetMockRunSupervision()
 
     detailCalls = 0
     resumeCalls = 0
-    cancellationRequests = []
-    originalFetch = globalThis.fetch
-    globalThis.fetch = ((input: RequestInfo | URL, init?: RequestInit) => {
-      const captured = input instanceof Request ? input.clone() : new Request(input, init)
+    onMswRequest((captured) => {
       const url = captured.url
       if (captured.method === 'GET' && url.includes('/investigations/') && !url.includes('/plan')) {
         detailCalls += 1
       }
       if (captured.method === 'POST' && url.includes('/resume')) resumeCalls += 1
-      if (captured.method === 'POST' && (url.includes('/cancel') || url.includes('/control'))) {
-        cancellationRequests.push(captured)
-      }
-      return originalFetch(input, init)
-    }) as typeof fetch
-  })
-
-  afterEach(() => {
-    globalThis.fetch = originalFetch
-    server.resetHandlers()
-    clearAccessToken()
+    })
   })
 
   it('affiche les cartes d’agents dérivées du contrat et un journal UTC mono en lecture seule', async () => {
@@ -115,17 +81,16 @@ describe('Story F4.3 - Console de supervision temps réel de l’orchestration',
     expect(screen.getByTestId('run-activity-filter-all')).toBeInTheDocument()
     expect(screen.getByTestId('run-activity-filter-planner')).toBeInTheDocument()
 
-    // Commandes présentes ; pause indisponible désactivée.
-    expect(screen.getByTestId('run-pause-button')).toBeDisabled()
-    expect(screen.getByTestId('run-pause-button')).toHaveTextContent('Indisponible')
-    expect(screen.getByTestId('run-resume-button')).toBeDisabled()
-    expect(screen.getByTestId('run-cancel-button')).toBeEnabled()
+    // Aucune commande morte (Suspendre, Annuler ou Reprendre hors pause technique).
+    expect(screen.queryByTestId('run-pause-button')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('run-resume-button')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('run-cancel-button')).not.toBeInTheDocument()
     expect(window.localStorage.length).toBe(0)
     expect(window.sessionStorage.length).toBe(0)
   })
 
   it('filtre le journal d’activité UTC par agent sélectionné', async () => {
-    const user = userEvent.setup()
+    const user = setupUser()
     renderRunPage()
 
     expect(await screen.findByTestId('run-activity-entries')).toBeInTheDocument()
@@ -160,14 +125,12 @@ describe('Story F4.3 - Console de supervision temps réel de l’orchestration',
     expect(executorStatus.className).toContain('border-critical')
     expect(executorStatus.className).toContain('text-primary')
     expect(screen.getByTestId('run-agent-diagnostic-executor')).toHaveTextContent('Non communiqué')
-    const retryAgent = screen.getByTestId('run-agent-retry-executor')
-    expect(retryAgent).toHaveTextContent('Réessayer cet agent')
-    expect(retryAgent).toBeDisabled()
-    expect(retryAgent).toHaveTextContent('Indisponible')
+    expect(screen.queryByTestId('run-agent-retry-executor')).not.toBeInTheDocument()
     expect(screen.getByTestId('run-agent-status-analyst')).toHaveTextContent('EN COURS')
   })
 
   it('arrête la scrutation à l’état terminé et met en avant les résultats', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
     renderRunPage('case-run-completed')
 
     expect(await screen.findByTestId('run-status-badge')).toHaveTextContent('TERMINÉ')
@@ -178,7 +141,9 @@ describe('Story F4.3 - Console de supervision temps réel de l’orchestration',
     )
 
     const callsAtTerminalState = detailCalls
-    await new Promise((resolve) => setTimeout(resolve, 50))
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(5000)
+    })
     expect(detailCalls).toBe(callsAtTerminalState)
   })
 
@@ -190,12 +155,12 @@ describe('Story F4.3 - Console de supervision temps réel de l’orchestration',
   })
 
   it('appelle la route de reprise contractuelle uniquement depuis l’état en pause', async () => {
-    const user = userEvent.setup()
+    const user = setupUser()
     renderRunPage('case-run-paused')
 
     expect(await screen.findByTestId('run-status-badge')).toHaveTextContent('EN PAUSE')
     expect(screen.getByTestId('run-resume-button')).toBeEnabled()
-    expect(screen.getByTestId('run-pause-button')).toBeDisabled()
+    expect(screen.queryByTestId('run-pause-button')).not.toBeInTheDocument()
 
     await user.click(screen.getByTestId('run-resume-button'))
 
@@ -204,38 +169,14 @@ describe('Story F4.3 - Console de supervision temps réel de l’orchestration',
     expect(screen.getByTestId('run-control-outcome')).toHaveTextContent('Session reprise.')
   })
 
-  it("n'envoie aucune annulation sans confirmation explicite", async () => {
-    const user = userEvent.setup()
-    renderRunPage()
-
-    expect(await screen.findByTestId('run-status-badge')).toHaveTextContent('EN COURS')
-    await user.click(screen.getByTestId('run-cancel-button'))
-
-    const dialog = await screen.findByRole('dialog')
-    expect(dialog).toHaveTextContent('Confirmation explicite requise')
-    expect(screen.getByTestId('run-cancel-summary')).toHaveTextContent(
-      "Aucune annulation n'est transmise sans confirmation explicite.",
-    )
-    // Aucun appel réseau d'annulation/contrôle avant la confirmation.
-    expect(cancellationRequests).toHaveLength(0)
-
-    await user.click(screen.getByTestId('run-cancel-confirm'))
-
-    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
-    // Le contrat ne déclare aucune route d'annulation : aucun appel n'est émis,
-    // même après confirmation, et l'écart est signalé à l'utilisateur.
-    expect(cancellationRequests).toHaveLength(0)
-    expect(screen.getByTestId('run-control-outcome')).toHaveTextContent('indisponible')
-  })
-
-  it('arrête la scrutation après une coupure prolongée (DP-05)', async () => {
+  it('arrête la scrutation après une coupure prolongée', async () => {
     server.use(http.get('*/api/v1/cases/:caseId/investigations/:runId', () => HttpResponse.error()))
 
     const { result, unmount } = renderUseRunSupervision('case-001')
 
     await waitFor(() => expect(result.current.isNetworkCutoff).toBe(true), { timeout: 3000 })
     expect(result.current.state).toBe('networkCutoff')
-    expect(result.current.errorMessage).toMatch(/DP-05/)
+    expect(result.current.errorMessage).toMatch(/Connexion interrompue/i)
     unmount()
   })
 
@@ -248,11 +189,15 @@ describe('Story F4.3 - Console de supervision temps réel de l’orchestration',
   })
 
   it('bloque l’accès refusé (403) puis redirige vers les dossiers', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
     renderRunPage('case-forbidden')
 
     expect(await screen.findByTestId('run-forbidden-state')).toBeInTheDocument()
     expect(screen.getByTestId('run-forbidden-back-to-cases')).toHaveAttribute('href', '/cases')
-    expect(await screen.findByText('Liste des dossiers', {}, { timeout: 2500 })).toBeInTheDocument()
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1200)
+    })
+    expect(await screen.findByText('Liste des dossiers')).toBeInTheDocument()
   })
 
   it('restitue un statut inconnu avec son code brut sans activer les commandes', async () => {
@@ -266,6 +211,7 @@ describe('Story F4.3 - Console de supervision temps réel de l’orchestration',
   })
 
   it('arrête la scrutation à l’état terminal et au départ de la page', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
     let localDetailCalls = 0
     server.use(
       http.get('*/api/v1/cases/:caseId/investigations/:runId', () => {
@@ -292,11 +238,111 @@ describe('Story F4.3 - Console de supervision temps réel de l’orchestration',
 
     await waitFor(() => expect(result.current.state).toBe('completed'))
     const callsAtTerminalState = localDetailCalls
-    await new Promise((resolve) => setTimeout(resolve, 40))
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(50)
+    })
     expect(localDetailCalls).toBe(callsAtTerminalState)
 
     unmount()
-    await new Promise((resolve) => setTimeout(resolve, 40))
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(50)
+    })
     expect(localDetailCalls).toBe(callsAtTerminalState)
+  })
+
+  it('réaligne une phase active obsolète en ÉCHEC si la session est en ÉCHEC et plafonne les jauges partielles', async () => {
+    server.use(
+      http.get('*/api/v1/cases/:caseId/investigations/:runId', () =>
+        HttpResponse.json({
+          id: 'run-plan-001',
+          case_id: 'case-001',
+          status: 'failed',
+          current_phase: 'analyst',
+          validated_plan: {},
+          iteration_count: 0,
+          error_count: 2,
+          started_at: '2026-11-20T09:00:00Z',
+          updated_at: '2026-11-20T09:05:00Z',
+          phases: [
+            {
+              id: 'ph-triage',
+              investigation_run_id: 'run-plan-001',
+              phase_name: 'triage',
+              status: 'completed',
+              progress: 100,
+              last_message: 'Qualification terminée.',
+              started_at: '2026-11-20T09:00:00Z',
+              completed_at: '2026-11-20T09:00:01Z',
+            },
+            {
+              id: 'ph-exec',
+              investigation_run_id: 'run-plan-001',
+              phase_name: 'executor',
+              status: 'completed',
+              progress: 100,
+              last_message: '3/5 outils exécutés (2 erreurs)',
+              started_at: '2026-11-20T09:00:01Z',
+              completed_at: '2026-11-20T09:04:00Z',
+            },
+            {
+              id: 'ph-analyst',
+              investigation_run_id: 'run-plan-001',
+              phase_name: 'analyst',
+              status: 'active',
+              progress: 0,
+              started_at: '2026-11-20T09:04:00Z',
+              completed_at: null,
+            },
+          ],
+        }),
+      ),
+    )
+
+    renderRunPage()
+
+    expect(await screen.findByTestId('run-status-badge')).toHaveTextContent('ÉCHEC')
+    // Analyst ne doit jamais rester affiché "EN COURS" si la session est en "ÉCHEC"
+    expect(screen.getByTestId('run-agent-status-analyst')).toHaveTextContent('ÉCHEC')
+    // Executor avec erreurs partielles ne doit pas afficher "100 %" plein trompeur
+    expect(screen.getByTestId('run-agent-progress-executor')).toHaveTextContent('90 % (partiel)')
+    // "Triage" est regroupé sous "Orchestrateur" et non comme un filtre d'agent factice
+    expect(screen.queryByTestId('run-activity-filter-triage')).not.toBeInTheDocument()
+    expect(screen.getByTestId('run-activity-filter-orchestrateur')).toBeInTheDocument()
+  })
+
+  it('passe la carte Corrélateur à TERMINÉ dès que le Verifier a terminé', async () => {
+    server.use(
+      http.get('*/api/v1/cases/:caseId/investigations/:runId', () =>
+        HttpResponse.json({
+          id: 'run-plan-001',
+          case_id: 'case-001',
+          status: 'paused',
+          current_phase: 'waiting_h2',
+          validated_plan: {},
+          iteration_count: 0,
+          error_count: 0,
+          started_at: '2026-11-20T09:00:00Z',
+          updated_at: '2026-11-20T09:06:00Z',
+          phases: [
+            {
+              id: 'ph-verif',
+              investigation_run_id: 'run-plan-001',
+              phase_name: 'verifier',
+              status: 'completed',
+              progress: 100,
+              last_message: '2 constats vérifiés.',
+              started_at: '2026-11-20T09:05:00Z',
+              completed_at: '2026-11-20T09:05:02Z',
+            },
+          ],
+        }),
+      ),
+    )
+
+    renderRunPage()
+
+    expect(await screen.findByTestId('run-status-badge')).toHaveTextContent('EN PAUSE')
+    expect(screen.getByTestId('run-agent-status-correlator')).toHaveTextContent('TERMINÉ')
+    expect(screen.getByTestId('run-agent-progress-correlator')).toHaveTextContent('100 %')
   })
 })

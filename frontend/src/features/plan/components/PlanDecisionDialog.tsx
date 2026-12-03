@@ -129,9 +129,6 @@ export function PlanDecisionDialog({
               {TITLES[kind]}
             </DialogTitle>
             <DialogDescription data-testid="plan-confirmation-summary">{summary}</DialogDescription>
-            <p className="text-small font-semibold uppercase tracking-wider text-warning">
-              Confirmation explicite requise
-            </p>
           </div>
         </DialogHeader>
 

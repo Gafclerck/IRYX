@@ -1,21 +1,13 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { render, screen, waitFor, within } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { act, render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { clearAccessToken, setAccessToken } from '../api/auth-memory'
+import { QueryClientProvider } from '@tanstack/react-query'
+import { http, HttpResponse } from 'msw'
+import { setAccessToken } from '../api/auth-memory'
 import { ReportPage } from '../pages/ReportPage'
-import { MOCK_REPORT_CONTENT, resetMockReport } from './mocks/handlers'
+import { MOCK_REPORT_CONTENT } from './mocks/handlers'
 import { server } from './mocks/server'
-
-function createTestQueryClient() {
-  return new QueryClient({
-    defaultOptions: {
-      queries: { retry: false, staleTime: 0, gcTime: 0 },
-      mutations: { retry: false },
-    },
-  })
-}
+import { createTestQueryClient, onMswRequest, setupUser } from './utils/test-utils'
 
 function renderReportPage(caseId = 'case-001') {
   return render(
@@ -32,44 +24,21 @@ function renderReportPage(caseId = 'case-001') {
 }
 
 describe('Story F5.1 / 14.3 - Historique des rapports scellés et prévisualisation', () => {
-  let originalFetch: typeof globalThis.fetch
-  let simulation: string | null
   let reportRequests: { readonly method: string; readonly pathname: string }[]
   let storageSetItem: ReturnType<typeof vi.spyOn>
-  let user: ReturnType<typeof userEvent.setup>
+  let user: ReturnType<typeof setupUser>
 
   beforeEach(() => {
-    user = userEvent.setup({ delay: null })
+    user = setupUser()
     setAccessToken('mock-valid-token')
-    resetMockReport()
-
-    simulation = null
     reportRequests = []
-    originalFetch = globalThis.fetch
-    globalThis.fetch = ((input: RequestInfo | URL, init?: RequestInit) => {
-      const captured = input instanceof Request ? input.clone() : new Request(input, init)
+    onMswRequest((captured) => {
       const url = new URL(captured.url)
-
       if (url.pathname.includes('/reports')) {
         reportRequests.push({ method: captured.method, pathname: url.pathname })
-        if (simulation) {
-          const headers = new Headers(captured.headers)
-          headers.set('X-Simulation-Report', simulation)
-          return originalFetch(new Request(captured, { headers }))
-        }
       }
-      return originalFetch(input, init)
-    }) as typeof fetch
-
+    })
     storageSetItem = vi.spyOn(Storage.prototype, 'setItem')
-  })
-
-  afterEach(() => {
-    globalThis.fetch = originalFetch
-    vi.restoreAllMocks()
-    server.resetHandlers()
-    resetMockReport()
-    clearAccessToken()
   })
 
   it('affiche l’historique des versions, sélectionne une version à prévisualiser et respecte V1 sans stockage local', async () => {
@@ -102,13 +71,12 @@ describe('Story F5.1 / 14.3 - Historique des rapports scellés et prévisualisat
   })
 
   it('affiche l’état vide avec lien vers la revue H2/H3', async () => {
-    simulation = 'empty'
-    renderReportPage()
+    renderReportPage('case-report-empty')
 
     expect(await screen.findByTestId('report-empty-state')).toBeInTheDocument()
     expect(screen.getByTestId('report-empty-go-review')).toHaveAttribute(
       'href',
-      '/cases/case-001/review',
+      '/cases/case-report-empty/review',
     )
   })
 
@@ -122,8 +90,7 @@ describe('Story F5.1 / 14.3 - Historique des rapports scellés et prévisualisat
   })
 
   it('masque le rapport en cas accès refusé (403)', async () => {
-    simulation = 'forbidden'
-    renderReportPage()
+    renderReportPage('case-report-forbidden')
 
     expect(await screen.findByTestId('report-forbidden-state')).toBeInTheDocument()
     expect(screen.queryByTestId('report-preview')).not.toBeInTheDocument()
@@ -131,7 +98,37 @@ describe('Story F5.1 / 14.3 - Historique des rapports scellés et prévisualisat
   })
 
   it('affiche une erreur serveur avec une action Réessayer', async () => {
-    simulation = 'server-error'
+    let shouldFail = true
+    server.use(
+      http.get('*/api/v1/cases/:caseId/reports', () => {
+        if (shouldFail) {
+          return HttpResponse.json(
+            { detail: 'Échec de la consultation des rapports.' },
+            { status: 500 },
+          )
+        }
+        return HttpResponse.json({
+          items: [
+            {
+              id: 'case-001-rep-002',
+              case_id: 'case-001',
+              generation_id: 'gen-002',
+              format: 'markdown',
+              version: 2,
+              status: 'validated',
+              sha256: 'abc123',
+              content: MOCK_REPORT_CONTENT,
+              created_at: '2026-11-29T00:00:00Z',
+            },
+          ],
+          total: 1,
+          total_items: 1,
+          limit: 50,
+          offset: 0,
+          has_more: false,
+        })
+      }),
+    )
     renderReportPage()
 
     const error = await screen.findByTestId('report-error-state')
@@ -140,14 +137,14 @@ describe('Story F5.1 / 14.3 - Historique des rapports scellés et prévisualisat
     )
     expect(within(error).getByTestId('report-retry')).toHaveTextContent('Réessayer')
 
-    simulation = null
+    shouldFail = false
     await user.click(within(error).getByTestId('report-retry'))
     expect(await screen.findByTestId('report-preview')).toBeInTheDocument()
   })
 
   it('arrête la scrutation après une coupure prolongée (DP-05) et propose Réessayer la connexion', async () => {
-    simulation = 'network-error'
-    renderReportPage()
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    renderReportPage('case-report-network-error')
 
     const cutoff = await screen.findByTestId('report-network-cutoff', {}, { timeout: 3000 })
     expect(within(cutoff).getByTestId('report-retry-connection')).toHaveTextContent(
@@ -156,13 +153,14 @@ describe('Story F5.1 / 14.3 - Historique des rapports scellés et prévisualisat
 
     const attempts = reportRequests.filter((r) => r.pathname.endsWith('/reports')).length
     expect(attempts).toBeGreaterThanOrEqual(3)
-    await new Promise((resolve) => setTimeout(resolve, 80))
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(100)
+    })
     expect(reportRequests.filter((r) => r.pathname.endsWith('/reports')).length).toBe(attempts)
   })
 
   it('restitue un statut non répertorié avec son code brut et désactive le téléchargement', async () => {
-    simulation = 'unknown-status'
-    renderReportPage()
+    renderReportPage('case-report-unknown')
 
     const unknown = await screen.findByTestId('report-unknown-state')
     expect(within(unknown).getByTestId('report-unknown-label')).toHaveTextContent(
@@ -172,15 +170,16 @@ describe('Story F5.1 / 14.3 - Historique des rapports scellés et prévisualisat
   })
 
   it('arrête toute scrutation au départ de la page', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
     const view = renderReportPage('case-report-generating')
     await screen.findByTestId('report-generating-state')
 
     const attemptsBeforeUnmount = reportRequests.length
     view.unmount()
-    await new Promise((resolve) => setTimeout(resolve, 80))
-
-    await waitFor(() => {
-      expect(reportRequests.length).toBe(attemptsBeforeUnmount)
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(100)
     })
+
+    expect(reportRequests.length).toBe(attemptsBeforeUnmount)
   })
 })

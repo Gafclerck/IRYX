@@ -1,13 +1,17 @@
 import { Link } from 'react-router-dom'
-import { IRIX_LOGO_ASSETS } from '../assets/logos'
-import { Card, CardContent } from '../components/ui'
+import { Card, CardContent } from '../components/ui/Card'
 import { RegisterForm } from '../features/auth/components/RegisterForm'
+import { ThemeToggle, useThemeLogo } from '../features/theme'
 
 export function RegisterPage() {
-  const logo = IRIX_LOGO_ASSETS.signaturePeriwinkle
+  const logo = useThemeLogo('brand')
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-canvas px-4 py-12 text-primary">
+    <main className="relative flex min-h-screen items-center justify-center bg-canvas px-4 py-12 text-primary">
+      <div className="absolute right-4 top-4">
+        <ThemeToggle />
+      </div>
+
       <Card className="w-full max-w-md border-subtle bg-surface" data-testid="register-card">
         <CardContent className="space-y-6 p-8">
           <div className="flex flex-col items-center space-y-3 text-center">
@@ -19,14 +23,11 @@ export function RegisterPage() {
               <img
                 src={logo.src}
                 alt={logo.alt}
-                className="h-12 w-auto object-contain"
+                className="h-11 w-auto object-contain"
                 data-testid="register-logo"
               />
             </Link>
-            <p className="text-small font-semibold uppercase tracking-widest text-secondary">
-              Plateforme d'investigation numérique
-            </p>
-            <h2 className="font-display text-h1 text-primary pt-1">Créer un compte</h2>
+            <h1 className="font-display text-h1 text-primary">Créer un compte</h1>
           </div>
 
           <RegisterForm />

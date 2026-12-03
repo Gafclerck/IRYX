@@ -75,7 +75,7 @@ export function TimelineList({
                   type="button"
                   onClick={(event) => onOpenSource(entry, event.currentTarget)}
                   title="Ouvrir le panneau d’inspection de la source"
-                  className="inline-flex max-w-full items-center gap-2 rounded-full border border-control bg-canvas px-3 py-1 font-mono text-small text-primary transition-colors duration-fast hover:border-primary-text hover:text-primary-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-text focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
+                  className="inline-flex max-w-full items-center gap-2 rounded-none border border-control bg-canvas px-3 py-1 font-mono text-small text-primary transition-colors duration-fast hover:border-primary-text hover:text-primary-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-text focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
                   data-testid="timeline-source-chip"
                 >
                   <span className="truncate" data-testid="timeline-source-label">
@@ -112,7 +112,7 @@ export function TimelineList({
         data-testid="timeline-pagination"
       >
         <p className="font-mono text-small text-secondary" data-testid="timeline-page-label">
-          Bloc {page} — {TIMELINE_PAGE_SIZE} événements maximum par bloc (DP-01)
+          Bloc {page} · {TIMELINE_PAGE_SIZE} événements max
         </p>
         <div className="flex gap-3">
           <Button

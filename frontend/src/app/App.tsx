@@ -5,6 +5,7 @@ import { queryClient } from './queryClient'
 import { router } from './router'
 import { ErrorBoundary } from '../components/feedback/ErrorBoundary'
 import { Toaster } from '../components/ui/Toast'
+import { ThemeProvider } from '../features/theme'
 import { setupAuthSession, onAuthEviction } from '../api/auth-session'
 
 export function App() {
@@ -24,11 +25,13 @@ export function App() {
   }, [])
 
   return (
-    <ErrorBoundary>
-      <QueryClientProvider client={queryClient}>
-        <RouterProvider router={router} />
-        <Toaster />
-      </QueryClientProvider>
-    </ErrorBoundary>
+    <ThemeProvider>
+      <ErrorBoundary>
+        <QueryClientProvider client={queryClient}>
+          <RouterProvider router={router} />
+          <Toaster />
+        </QueryClientProvider>
+      </ErrorBoundary>
+    </ThemeProvider>
   )
 }

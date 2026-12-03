@@ -1,14 +1,12 @@
 import { useCallback, useRef, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { queryKeys } from '../../../app/queryKeys'
-import { CANCEL_UNAVAILABLE_NOTE } from '../constants'
-import { RunApiError, cancelInvestigation, resumeInvestigation } from '../services/runService'
+import { RunApiError, resumeInvestigation } from '../services/runService'
 import type { InvestigationRunOut } from '../types'
 
 export type RunControlOutcome =
   | { readonly kind: 'idle' }
   | { readonly kind: 'resumed'; readonly message: string }
-  | { readonly kind: 'unavailable'; readonly message: string }
   | { readonly kind: 'error'; readonly message: string }
 
 export interface UseRunControlsOptions {
@@ -21,12 +19,11 @@ export interface UseRunControlsReturn {
   readonly outcome: RunControlOutcome
   readonly isSubmitting: boolean
   readonly resume: () => Promise<void>
-  readonly confirmCancel: () => Promise<void>
   readonly reset: () => void
 }
 
 /**
- * Commandes de la console d'exécution migrées sous TanStack Query `useMutation` (Story 13.3).
+ * Commandes de la console d'exécution sous TanStack Query `useMutation`.
  */
 export function useRunControls({
   caseId,
@@ -35,7 +32,6 @@ export function useRunControls({
 }: UseRunControlsOptions): UseRunControlsReturn {
   const queryClient = useQueryClient()
   const [outcome, setOutcome] = useState<RunControlOutcome>({ kind: 'idle' })
-  const [isCanceling, setIsCanceling] = useState(false)
   const inFlightRef = useRef(false)
 
   const {
@@ -63,23 +59,6 @@ export function useRunControls({
     }
   }, [caseId, executeResume, onResumed, queryClient, runId])
 
-  const confirmCancel = useCallback(async () => {
-    if (inFlightRef.current) return
-    inFlightRef.current = true
-    setIsCanceling(true)
-    try {
-      await cancelInvestigation()
-    } catch (err) {
-      setOutcome({
-        kind: 'unavailable',
-        message: (err as RunApiError).message || CANCEL_UNAVAILABLE_NOTE,
-      })
-    } finally {
-      inFlightRef.current = false
-      setIsCanceling(false)
-    }
-  }, [])
-
   const reset = useCallback(() => {
     setOutcome({ kind: 'idle' })
     resetResumeMutation()
@@ -87,9 +66,8 @@ export function useRunControls({
 
   return {
     outcome,
-    isSubmitting: isResuming || isCanceling,
+    isSubmitting: isResuming,
     resume,
-    confirmCancel,
     reset,
   }
 }

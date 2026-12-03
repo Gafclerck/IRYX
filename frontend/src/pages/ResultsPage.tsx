@@ -64,14 +64,9 @@ export function ResultsPage() {
   const isTransitionLoading = timeline.isFetching && !isInitialLoading
 
   return (
-    <div className="mx-auto max-w-6xl space-y-6" data-testid="results-page">
+    <div className="mx-auto max-w-6xl space-y-8" data-testid="results-page">
       <div className="flex flex-wrap items-center justify-between gap-4 border-b border-subtle pb-4">
-        <div>
-          <span className="inline-block text-small font-semibold uppercase tracking-wider text-secondary">
-            Étape 5 — Exploration des résultats
-          </span>
-          <h1 className="font-display text-h1 text-primary">Résultats d’investigation</h1>
-        </div>
+        <h1 className="font-display text-h1 text-primary">Résultats</h1>
         <div className="flex flex-wrap items-center gap-2">
           {status.statusLabel && (
             <Badge variant="outline" data-testid="results-status-badge">

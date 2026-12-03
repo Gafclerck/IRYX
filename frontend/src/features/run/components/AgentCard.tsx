@@ -1,8 +1,6 @@
-import { AlertTriangle, RotateCw } from 'lucide-react'
+import { AlertTriangle } from 'lucide-react'
 import { AgentBadge } from '../../../components/common/AgentBadge'
 import { Badge } from '../../../components/ui/Badge'
-import { Button } from '../../../components/ui/Button'
-import { AGENT_RETRY_UNAVAILABLE_NOTE } from '../constants'
 import type { AgentCardData } from '../types'
 
 export interface AgentCardProps {
@@ -115,19 +113,6 @@ export function AgentCard({ agent }: AgentCardProps) {
             {agent.hasPartialErrors && !agent.isFailed ? 'Avertissement : ' : 'Diagnostic : '}
             {agent.diagnosticLabel}
           </p>
-          {agent.isFailed && (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled
-              title={AGENT_RETRY_UNAVAILABLE_NOTE}
-              data-testid={`run-agent-retry-${agent.key}`}
-            >
-            <RotateCw className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
-            <span>Réessayer cet agent (Indisponible)</span>
-          </Button>
-          )}
         </div>
       )}
     </article>

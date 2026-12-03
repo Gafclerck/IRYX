@@ -3,75 +3,6 @@
 @tailwind utilities;
 
 :root {
-  color-scheme: dark;
-
-  /* Triplets RGB internes pour modificateurs d'opacité Tailwind (<alpha-value>) */
-  --irix-rgb-black: 0 0 0;
-  --irix-rgb-shark: 28 30 35;
-  --irix-rgb-midnight: 52 55 65;
-  --irix-rgb-storm: 167 169 172;
-  --irix-rgb-cloud: 248 248 248;
-  --irix-rgb-science-blue: 11 100 221;
-  --irix-rgb-periwinkle: 80 141 255;
-  --irix-rgb-turquoise: 72 239 207;
-  --irix-rgb-acid-lime: 239 243 95;
-  --irix-rgb-signal-red: 220 78 65;
-  --irix-rgb-amber: 249 177 16;
-  --irix-rgb-leaf: 126 181 56;
-  --irix-rgb-hot-pink: 239 80 152;
-  --irix-rgb-white: 255 255 255;
-  --irix-rgb-primary-fill-hover: 35 116 224;
-  --irix-rgb-primary-fill-pressed: 10 90 199;
-
-  /* Primitives : neutres */
-  --irix-ref-black: #000000;
-  --irix-ref-shark: #1c1e23;
-  --irix-ref-midnight: #343741;
-  --irix-ref-storm: #a7a9ac;
-  --irix-ref-cloud: #f8f8f8;
-
-  /* Primitives : accents */
-  --irix-ref-science-blue: #0b64dd;
-  --irix-ref-periwinkle: #508dff;
-  --irix-ref-turquoise: #48efcf;
-  --irix-ref-acid-lime: #eff35f;
-
-  /* Primitives : états et données */
-  --irix-ref-signal-red: #dc4e41;
-  --irix-ref-amber: #f9b110;
-  --irix-ref-leaf: #7eb538;
-  --irix-ref-hot-pink: #ef5098;
-
-  /* Sémantique : surfaces et texte */
-  --irix-color-bg-canvas: var(--irix-ref-black);
-  --irix-color-bg-surface: var(--irix-ref-shark);
-  --irix-color-bg-raised: var(--irix-ref-midnight);
-  --irix-color-text-primary: var(--irix-ref-cloud);
-  --irix-color-text-secondary: var(--irix-ref-storm);
-  --irix-color-border-subtle: var(--irix-ref-midnight);
-  --irix-color-border-control: var(--irix-ref-storm);
-
-  /* Sémantique : couleur principale */
-  --irix-color-primary-fill: var(--irix-ref-science-blue);
-  --irix-color-on-primary: #ffffff;
-  --irix-color-primary-text: var(--irix-ref-periwinkle);
-  --irix-color-primary-fill-hover: #2374e0;
-  --irix-color-primary-fill-pressed: #0a5ac7;
-
-  /* Sémantique : rôles et états */
-  --irix-color-agent: var(--irix-ref-turquoise);
-  --irix-color-highlight: var(--irix-ref-acid-lime);
-  --irix-color-critical: var(--irix-ref-signal-red);
-  --irix-color-warning: var(--irix-ref-amber);
-  --irix-color-success: var(--irix-ref-leaf);
-
-  /* Données */
-  --irix-chart-1: var(--irix-ref-periwinkle);
-  --irix-chart-2: var(--irix-ref-turquoise);
-  --irix-chart-3: var(--irix-ref-hot-pink);
-  --irix-chart-4: var(--irix-ref-amber);
-  --irix-chart-5: var(--irix-ref-storm);
-
   /* Typographie */
   --irix-font-display: 'Plus Jakarta Sans', Arial, sans-serif;
   --irix-font-body: 'Nunito Sans', Arial, sans-serif;
@@ -87,14 +18,98 @@
   --irix-space-7: 48px;
   --irix-space-8: 64px;
 
-  /* Rayons */
-  --irix-radius-sm: 4px;
-  --irix-radius-md: 6px;
-  --irix-radius-lg: 8px;
+  /* Rayons (géométrique, bords vifs) */
+  --irix-radius-sm: 0px;
+  --irix-radius-md: 0px;
+  --irix-radius-lg: 0px;
 
   /* Mouvement */
   --irix-motion-fast: 120ms;
   --irix-motion-base: 200ms;
+
+  /* Triplets RGB par défaut (Mode Clair) */
+  color-scheme: light;
+  --irix-rgb-canvas: 246 248 250;
+  --irix-rgb-surface: 255 255 255;
+  --irix-rgb-raised: 238 242 246;
+  --irix-rgb-text-primary: 17 24 39;
+  --irix-rgb-text-secondary: 75 85 99;
+  --irix-rgb-border-subtle: 226 232 240;
+  --irix-rgb-border-control: 148 163 184;
+
+  --irix-rgb-primary-fill: 11 100 221;
+  --irix-rgb-on-primary: 255 255 255;
+  --irix-rgb-primary-text: 11 100 221;
+  --irix-rgb-primary-fill-hover: 35 116 224;
+  --irix-rgb-primary-fill-pressed: 10 90 199;
+
+  --irix-rgb-agent: 13 122 103;
+  --irix-rgb-highlight: 161 98 7;
+  --irix-rgb-critical: 200 55 45;
+  --irix-rgb-warning: 180 83 9;
+  --irix-rgb-success: 63 125 24;
+
+  --irix-rgb-chart-1: 11 100 221;
+  --irix-rgb-chart-2: 13 122 103;
+  --irix-rgb-chart-3: 219 39 119;
+  --irix-rgb-chart-4: 180 83 9;
+  --irix-rgb-chart-5: 75 85 99;
+
+  /* Sémantique dérivée */
+  --irix-color-bg-canvas: rgb(var(--irix-rgb-canvas));
+  --irix-color-bg-surface: rgb(var(--irix-rgb-surface));
+  --irix-color-bg-raised: rgb(var(--irix-rgb-raised));
+  --irix-color-text-primary: rgb(var(--irix-rgb-text-primary));
+  --irix-color-text-secondary: rgb(var(--irix-rgb-text-secondary));
+  --irix-color-border-subtle: rgb(var(--irix-rgb-border-subtle));
+  --irix-color-border-control: rgb(var(--irix-rgb-border-control));
+
+  --irix-color-primary-fill: rgb(var(--irix-rgb-primary-fill));
+  --irix-color-on-primary: rgb(var(--irix-rgb-on-primary));
+  --irix-color-primary-text: rgb(var(--irix-rgb-primary-text));
+  --irix-color-primary-fill-hover: rgb(var(--irix-rgb-primary-fill-hover));
+  --irix-color-primary-fill-pressed: rgb(var(--irix-rgb-primary-fill-pressed));
+
+  --irix-color-agent: rgb(var(--irix-rgb-agent));
+  --irix-color-highlight: rgb(var(--irix-rgb-highlight));
+  --irix-color-critical: rgb(var(--irix-rgb-critical));
+  --irix-color-warning: rgb(var(--irix-rgb-warning));
+  --irix-color-success: rgb(var(--irix-rgb-success));
+
+  --irix-chart-1: rgb(var(--irix-rgb-chart-1));
+  --irix-chart-2: rgb(var(--irix-rgb-chart-2));
+  --irix-chart-3: rgb(var(--irix-rgb-chart-3));
+  --irix-chart-4: rgb(var(--irix-rgb-chart-4));
+  --irix-chart-5: rgb(var(--irix-rgb-chart-5));
+}
+
+.dark {
+  color-scheme: dark;
+  --irix-rgb-canvas: 0 0 0;
+  --irix-rgb-surface: 28 30 35;
+  --irix-rgb-raised: 52 55 65;
+  --irix-rgb-text-primary: 248 248 248;
+  --irix-rgb-text-secondary: 167 169 172;
+  --irix-rgb-border-subtle: 52 55 65;
+  --irix-rgb-border-control: 167 169 172;
+
+  --irix-rgb-primary-fill: 11 100 221;
+  --irix-rgb-on-primary: 255 255 255;
+  --irix-rgb-primary-text: 80 141 255;
+  --irix-rgb-primary-fill-hover: 35 116 224;
+  --irix-rgb-primary-fill-pressed: 10 90 199;
+
+  --irix-rgb-agent: 72 239 207;
+  --irix-rgb-highlight: 239 243 95;
+  --irix-rgb-critical: 220 78 65;
+  --irix-rgb-warning: 249 177 16;
+  --irix-rgb-success: 126 181 56;
+
+  --irix-rgb-chart-1: 80 141 255;
+  --irix-rgb-chart-2: 72 239 207;
+  --irix-rgb-chart-3: 239 80 152;
+  --irix-rgb-chart-4: 249 177 16;
+  --irix-rgb-chart-5: 167 169 172;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -113,10 +128,6 @@
 }
 
 @layer base {
-  html {
-    color-scheme: dark;
-  }
-
   body {
     @apply bg-canvas text-primary font-body min-h-screen antialiased;
     background-color: var(--irix-color-bg-canvas);

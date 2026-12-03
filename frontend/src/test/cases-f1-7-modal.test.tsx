@@ -1,35 +1,14 @@
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { render, screen, waitFor, cleanup } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
+import { describe, it, expect, beforeEach, vi } from 'vitest'
+import { render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Routes, Route } from 'react-router-dom'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { QueryClientProvider } from '@tanstack/react-query'
 import { http, HttpResponse } from 'msw'
 import { server } from './mocks/server'
-import { resetMockCases } from './mocks/handlers'
 import { CasesPage } from '../pages/CasesPage'
-import { Toaster, clearToasts } from '../components/ui'
-import { setAccessToken, clearAccessToken } from '../api/auth-memory'
+import { Toaster } from '../components/ui'
+import { setAccessToken } from '../api/auth-memory'
 import { INCIDENT_TYPE_POLICY, INCIDENT_TYPE_OPTIONS } from '../api/cases-types'
-
-// `delay: null` supprime le délai artificiel entre deux frappes userEvent.
-// Sous la charge parallèle de la suite, le délai par défaut faisait dépasser
-// le testTimeout de 5 s et laissait des frappes en attente qui corrompaient le test suivant.
-// Tous les événements utilisateur et toutes les assertions sont conservés.
-
-function createTestQueryClient() {
-  return new QueryClient({
-    defaultOptions: {
-      queries: {
-        retry: false,
-        staleTime: 0,
-        gcTime: 0,
-      },
-      mutations: {
-        retry: false,
-      },
-    },
-  })
-}
+import { createTestQueryClient, fillField, setupUser } from './utils/test-utils'
 
 function renderCasesPage(initialRoute = '/cases') {
   const queryClient = createTestQueryClient()
@@ -58,21 +37,7 @@ function renderCasesPage(initialRoute = '/cases') {
 
 describe('Story F1.7 : Création d un nouveau dossier d investigation en modale (E2, openapi.json)', () => {
   beforeEach(() => {
-    clearAccessToken()
-    clearToasts()
     setAccessToken('mock-access-token-bearer-15min')
-    window.localStorage.clear()
-    window.sessionStorage.clear()
-    resetMockCases()
-    vi.restoreAllMocks()
-  })
-
-  afterEach(() => {
-    cleanup()
-    clearToasts()
-    clearAccessToken()
-    resetMockCases()
-    vi.restoreAllMocks()
   })
 
   describe('1. Ouverture, initialisation et accessibilité de la modale', () => {
@@ -88,7 +53,7 @@ describe('Story F1.7 : Création d un nouveau dossier d investigation en modale 
     })
 
     it('ouvre la modale au clic avec focus sur le titre et date courante pré-remplie', async () => {
-      const user = userEvent.setup({ delay: null })
+      const user = setupUser()
       renderCasesPage()
 
       await waitFor(() => {
@@ -99,22 +64,20 @@ describe('Story F1.7 : Création d un nouveau dossier d investigation en modale 
 
       expect(screen.getByTestId('create-case-modal')).toBeInTheDocument()
       expect(screen.getByRole('dialog')).toBeInTheDocument()
-      expect(screen.getByTestId('create-case-modal-title')).toHaveTextContent(
-        "Nouveau dossier d'investigation",
-      )
+      expect(screen.getByTestId('create-case-modal-title')).toHaveTextContent('Nouveau dossier')
 
       // Champs textuels initialement vides
-      const titleInput = screen.getByLabelText(/Titre du dossier/i)
+      const titleInput = screen.getByLabelText(/Titre \*/i)
       expect(titleInput).toHaveValue('')
 
-      const affectedInput = screen.getByLabelText(/Systèmes concernés/i)
+      const affectedInput = screen.getByLabelText(/Systèmes \*/i)
       expect(affectedInput).toHaveValue('')
 
-      const descInput = screen.getByLabelText(/Description factuelle/i)
+      const descInput = screen.getByLabelText(/Description \*/i)
       expect(descInput).toHaveValue('')
 
       // Date de l'incident pré-remplie par défaut
-      const dateInput = screen.getByLabelText(/Date de l'incident/i) as HTMLInputElement
+      const dateInput = screen.getByLabelText(/Date \(UTC\)/i) as HTMLInputElement
       expect(dateInput.value).not.toBe('')
 
       // Focus automatique sur le champ titre
@@ -124,7 +87,7 @@ describe('Story F1.7 : Création d un nouveau dossier d investigation en modale 
     })
 
     it('ferme la modale au clic sur le bouton Annuler ou la croix de fermeture', async () => {
-      const user = userEvent.setup({ delay: null })
+      const user = setupUser()
       renderCasesPage()
 
       await waitFor(() => {
@@ -166,7 +129,7 @@ describe('Story F1.7 : Création d un nouveau dossier d investigation en modale 
         }),
       )
 
-      const user = userEvent.setup({ delay: null })
+      const user = setupUser()
       renderCasesPage()
 
       await waitFor(() => {
@@ -176,7 +139,7 @@ describe('Story F1.7 : Création d un nouveau dossier d investigation en modale 
       await user.click(screen.getByTestId('create-case-button'))
 
       // Effacer la date pré-remplie pour tester l'absence de date
-      const dateInput = screen.getByLabelText(/Date de l'incident/i)
+      const dateInput = screen.getByLabelText(/Date \(UTC\)/i)
       await user.clear(dateInput)
 
       // Clic sur Créer le dossier sans saisir les champs obligatoires
@@ -207,7 +170,7 @@ describe('Story F1.7 : Création d un nouveau dossier d investigation en modale 
 
   describe('3. Succès nominal de création, rafraîchissement et retour page 1', () => {
     it('crée le dossier avec succès, ferme la modale, réinitialise la page à 1 et affiche la notification', async () => {
-      const user = userEvent.setup({ delay: null })
+      const user = setupUser()
       renderCasesPage()
 
       await waitFor(() => {
@@ -227,14 +190,15 @@ describe('Story F1.7 : Création d un nouveau dossier d investigation en modale 
       expect(screen.getByTestId('create-case-modal')).toBeInTheDocument()
 
       // Remplir les champs du formulaire
-      const titleInput = screen.getByLabelText(/Titre du dossier/i)
-      await user.type(titleInput, 'Nouvelle Intrusion APT découverte')
+      const titleInput = screen.getByLabelText(/Titre \*/i)
+      await fillField(user, titleInput, 'Nouvelle Intrusion APT découverte')
 
-      const affectedInput = screen.getByLabelText(/Systèmes concernés/i)
-      await user.type(affectedInput, 'Serveurs DMZ et Contrôleurs de domaine')
+      const affectedInput = screen.getByLabelText(/Systèmes \*/i)
+      await fillField(user, affectedInput, 'Serveurs DMZ et Contrôleurs de domaine')
 
-      const descInput = screen.getByLabelText(/Description factuelle/i)
-      await user.type(
+      const descInput = screen.getByLabelText(/Description \*/i)
+      await fillField(
+        user,
         descInput,
         'Mouvements latéraux identifiés sur le segment DMZ avec exploitation de vulnérabilité.',
       )
@@ -274,7 +238,7 @@ describe('Story F1.7 : Création d un nouveau dossier d investigation en modale 
         }),
       )
 
-      const user = userEvent.setup({ delay: null })
+      const user = setupUser()
       renderCasesPage()
 
       await waitFor(() => {
@@ -284,14 +248,14 @@ describe('Story F1.7 : Création d un nouveau dossier d investigation en modale 
       await user.click(screen.getByTestId('create-case-button'))
 
       // Saisie des données
-      const titleInput = screen.getByLabelText(/Titre du dossier/i)
-      await user.type(titleInput, 'Titre Existant Doublon')
+      const titleInput = screen.getByLabelText(/Titre \*/i)
+      await fillField(user, titleInput, 'Titre Existant Doublon')
 
-      const affectedInput = screen.getByLabelText(/Systèmes concernés/i)
-      await user.type(affectedInput, 'Serveur AD Principal')
+      const affectedInput = screen.getByLabelText(/Systèmes \*/i)
+      await fillField(user, affectedInput, 'Serveur AD Principal')
 
-      const descInput = screen.getByLabelText(/Description factuelle/i)
-      await user.type(descInput, 'Description détaillée conservée sans perte.')
+      const descInput = screen.getByLabelText(/Description \*/i)
+      await fillField(user, descInput, 'Description détaillée conservée sans perte.')
 
       await user.click(screen.getByTestId('create-case-submit-button'))
 
@@ -341,7 +305,7 @@ describe('Story F1.7 : Création d un nouveau dossier d investigation en modale 
         }),
       )
 
-      const user = userEvent.setup({ delay: null })
+      const user = setupUser()
       renderCasesPage()
 
       await waitFor(() => {
@@ -350,14 +314,14 @@ describe('Story F1.7 : Création d un nouveau dossier d investigation en modale 
 
       await user.click(screen.getByTestId('create-case-button'))
 
-      const titleInput = screen.getByLabelText(/Titre du dossier/i)
-      await user.type(titleInput, 'Dossier créé après réessai 500')
+      const titleInput = screen.getByLabelText(/Titre \*/i)
+      await fillField(user, titleInput, 'Dossier créé après réessai 500')
 
-      const affectedInput = screen.getByLabelText(/Systèmes concernés/i)
-      await user.type(affectedInput, 'Serveurs de bases de données')
+      const affectedInput = screen.getByLabelText(/Systèmes \*/i)
+      await fillField(user, affectedInput, 'Serveurs de bases de données')
 
-      const descInput = screen.getByLabelText(/Description factuelle/i)
-      await user.type(descInput, 'Données conservées intactes.')
+      const descInput = screen.getByLabelText(/Description \*/i)
+      await fillField(user, descInput, 'Données conservées intactes.')
 
       // Première tentative
       await user.click(screen.getByTestId('create-case-submit-button'))
@@ -416,7 +380,7 @@ describe('Story F1.7 : Création d un nouveau dossier d investigation en modale 
         }),
       )
 
-      const user = userEvent.setup({ delay: null })
+      const user = setupUser()
       renderCasesPage()
 
       await waitFor(() => {
@@ -425,14 +389,14 @@ describe('Story F1.7 : Création d un nouveau dossier d investigation en modale 
 
       await user.click(screen.getByTestId('create-case-button'))
 
-      const titleInput = screen.getByLabelText(/Titre du dossier/i)
-      await user.type(titleInput, 'Dossier créé après rétablissement réseau')
+      const titleInput = screen.getByLabelText(/Titre \*/i)
+      await fillField(user, titleInput, 'Dossier créé après rétablissement réseau')
 
-      const affectedInput = screen.getByLabelText(/Systèmes concernés/i)
-      await user.type(affectedInput, 'Routeurs VPN')
+      const affectedInput = screen.getByLabelText(/Systèmes \*/i)
+      await fillField(user, affectedInput, 'Routeurs VPN')
 
-      const descInput = screen.getByLabelText(/Description factuelle/i)
-      await user.type(descInput, 'Données conservées.')
+      const descInput = screen.getByLabelText(/Description \*/i)
+      await fillField(user, descInput, 'Données conservées.')
 
       await user.click(screen.getByTestId('create-case-submit-button'))
 
@@ -472,7 +436,7 @@ describe('Story F1.7 : Création d un nouveau dossier d investigation en modale 
         }),
       )
 
-      const user = userEvent.setup({ delay: null })
+      const user = setupUser()
       renderCasesPage()
 
       await waitFor(() => {
@@ -481,14 +445,14 @@ describe('Story F1.7 : Création d un nouveau dossier d investigation en modale 
 
       await user.click(screen.getByTestId('create-case-button'))
 
-      const titleInput = screen.getByLabelText(/Titre du dossier/i)
-      await user.type(titleInput, 'Tentative non autorisée')
+      const titleInput = screen.getByLabelText(/Titre \*/i)
+      await fillField(user, titleInput, 'Tentative non autorisée')
 
-      const affectedInput = screen.getByLabelText(/Systèmes concernés/i)
-      await user.type(affectedInput, 'Cluster Kubernetes')
+      const affectedInput = screen.getByLabelText(/Systèmes \*/i)
+      await fillField(user, affectedInput, 'Cluster Kubernetes')
 
-      const descInput = screen.getByLabelText(/Description factuelle/i)
-      await user.type(descInput, 'Détails saisis conservés.')
+      const descInput = screen.getByLabelText(/Description \*/i)
+      await fillField(user, descInput, 'Détails saisis conservés.')
 
       await user.click(screen.getByTestId('create-case-submit-button'))
 
@@ -516,7 +480,7 @@ describe('Story F1.7 : Création d un nouveau dossier d investigation en modale 
 
     it('n effectue aucune écriture dans localStorage ni sessionStorage', async () => {
       const setLocalStorageSpy = vi.spyOn(Storage.prototype, 'setItem')
-      const user = userEvent.setup({ delay: null })
+      const user = setupUser()
       renderCasesPage()
 
       await waitFor(() => {
@@ -525,14 +489,14 @@ describe('Story F1.7 : Création d un nouveau dossier d investigation en modale 
 
       await user.click(screen.getByTestId('create-case-button'))
 
-      const titleInput = screen.getByLabelText(/Titre du dossier/i)
-      await user.type(titleInput, 'Contrôle absence stockage')
+      const titleInput = screen.getByLabelText(/Titre \*/i)
+      await fillField(user, titleInput, 'Contrôle absence stockage')
 
-      const affectedInput = screen.getByLabelText(/Systèmes concernés/i)
-      await user.type(affectedInput, 'Système vérifié')
+      const affectedInput = screen.getByLabelText(/Systèmes \*/i)
+      await fillField(user, affectedInput, 'Système vérifié')
 
-      const descInput = screen.getByLabelText(/Description factuelle/i)
-      await user.type(descInput, 'Vérification absence totale d appel à localStorage.')
+      const descInput = screen.getByLabelText(/Description \*/i)
+      await fillField(user, descInput, 'Vérification absence totale d appel à localStorage.')
 
       await user.click(screen.getByTestId('create-case-submit-button'))
 

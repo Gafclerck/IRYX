@@ -1,23 +1,17 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest'
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
+import { describe, it, expect, beforeEach } from 'vitest'
+import { render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Routes, Route } from 'react-router-dom'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { QueryClientProvider } from '@tanstack/react-query'
 import { http, HttpResponse } from 'msw'
 import { server } from './mocks/server'
-import { resetMockCases } from './mocks/handlers'
 import { AppShellLayout } from '../components/layout/AppShellLayout'
 import { CasesPage } from '../pages/CasesPage'
-import { Toaster, clearToasts } from '../components/ui'
-import { clearAccessToken, setAccessToken } from '../api/auth-memory'
+import { Toaster } from '../components/ui'
+import { setAccessToken } from '../api/auth-memory'
+import { createTestQueryClient, fillField, setupUser } from './utils/test-utils'
 
 function renderCasesWithShell() {
-  const queryClient = new QueryClient({
-    defaultOptions: {
-      queries: { retry: false, staleTime: 0, gcTime: 0 },
-      mutations: { retry: false },
-    },
-  })
+  const queryClient = createTestQueryClient()
   return render(
     <QueryClientProvider client={queryClient}>
       <MemoryRouter initialEntries={['/cases']}>
@@ -38,21 +32,11 @@ function renderCasesWithShell() {
 
 describe('Stories 12.1 & 12.2 : Tableau de bord KPI, filtres/tri, état vide 0 dossier et création org', () => {
   beforeEach(() => {
-    clearAccessToken()
-    clearToasts()
-    resetMockCases()
     setAccessToken('valid-token')
   })
 
-  afterEach(() => {
-    cleanup()
-    clearToasts()
-    clearAccessToken()
-    resetMockCases()
-  })
-
   it('affiche les 4 cartes KPI et filtre/trie les enquêtes en revenant à la page 1', async () => {
-    const user = userEvent.setup({ delay: null })
+    const user = setupUser()
     renderCasesWithShell()
 
     await waitFor(() => {
@@ -83,7 +67,7 @@ describe('Stories 12.1 & 12.2 : Tableau de bord KPI, filtres/tri, état vide 0 d
   })
 
   it('autorise la création depuis le CTA de l’état vide (total === 0) via POST /organizations/{org_id}/cases', async () => {
-    const user = userEvent.setup({ delay: null })
+    const user = setupUser()
     let calledOrgEndpoint = false
 
     server.use(
@@ -124,9 +108,9 @@ describe('Stories 12.1 & 12.2 : Tableau de bord KPI, filtres/tri, état vide 0 d
     })
     await user.click(screen.getByTestId('empty-create-case-btn'))
 
-    await user.type(screen.getByLabelText(/Titre du dossier/i), 'Enquête créée sur org-001')
-    await user.type(screen.getByLabelText(/Systèmes concernés/i), 'AD Principal')
-    await user.type(screen.getByLabelText(/Description factuelle/i), 'Incident initial')
+    await fillField(user, screen.getByLabelText(/Titre \*/i), 'Enquête créée sur org-001')
+    await fillField(user, screen.getByLabelText(/Systèmes \*/i), 'AD Principal')
+    await fillField(user, screen.getByLabelText(/Description \*/i), 'Incident initial')
     await user.click(screen.getByTestId('create-case-submit-button'))
 
     await waitFor(() => {
@@ -136,7 +120,7 @@ describe('Stories 12.1 & 12.2 : Tableau de bord KPI, filtres/tri, état vide 0 d
   })
 
   it('recharge les dossiers filtrés lorsque l’utilisateur change d’organisation active', async () => {
-    const user = userEvent.setup({ delay: null })
+    const user = setupUser()
     server.use(
       http.get('*/api/v1/organizations', () =>
         HttpResponse.json({

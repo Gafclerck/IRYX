@@ -1,9 +1,9 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Routes, Route } from 'react-router-dom'
 import { LoginPage } from '../pages/LoginPage'
-import { getAccessToken, clearAccessToken } from '../api/auth-memory'
+import { getAccessToken } from '../api/auth-memory'
+import { fillField, setupUser } from './utils/test-utils'
 
 function renderLoginPage(initialRoute = '/login') {
   return render(
@@ -24,22 +24,15 @@ function renderLoginPage(initialRoute = '/login') {
 }
 
 describe('Écran /login et Formulaire de connexion (Story F1.2)', () => {
-  beforeEach(() => {
-    clearAccessToken()
-    vi.restoreAllMocks()
-    window.localStorage.clear()
-    window.sessionStorage.clear()
-  })
-
   describe('État vide et affichage initial', () => {
     it('affiche le formulaire avec champs vierges, libellés en français et bouton interactif', () => {
       renderLoginPage()
 
       expect(screen.getByRole('heading', { name: 'Connexion' })).toBeInTheDocument()
-      expect(screen.getByLabelText('Adresse électronique')).toBeInTheDocument()
+      expect(screen.getByLabelText('Email')).toBeInTheDocument()
       expect(screen.getByLabelText('Mot de passe')).toBeInTheDocument()
 
-      const emailInput = screen.getByLabelText('Adresse électronique') as HTMLInputElement
+      const emailInput = screen.getByLabelText('Email') as HTMLInputElement
       const passwordInput = screen.getByLabelText('Mot de passe') as HTMLInputElement
       const submitButton = screen.getByRole('button', { name: 'Se connecter' })
 
@@ -50,14 +43,14 @@ describe('Écran /login et Formulaire de connexion (Story F1.2)', () => {
 
     it('positionne le focus initial sur le champ adresse électronique', () => {
       renderLoginPage()
-      const emailInput = screen.getByLabelText('Adresse électronique')
+      const emailInput = screen.getByLabelText('Email')
       expect(emailInput).toHaveFocus()
     })
   })
 
   describe('Validation des champs avant envoi (Zod)', () => {
     it('bloque la soumission et affiche les erreurs requises lorsque les champs sont vides', async () => {
-      const user = userEvent.setup()
+      const user = setupUser()
       renderLoginPage()
 
       const submitButton = screen.getByRole('button', { name: 'Se connecter' })
@@ -69,15 +62,15 @@ describe('Écran /login et Formulaire de connexion (Story F1.2)', () => {
     })
 
     it("affiche un message d'erreur si le format de l'adresse électronique est invalide", async () => {
-      const user = userEvent.setup()
+      const user = setupUser()
       renderLoginPage()
 
-      const emailInput = screen.getByLabelText('Adresse électronique')
+      const emailInput = screen.getByLabelText('Email')
       const passwordInput = screen.getByLabelText('Mot de passe')
       const submitButton = screen.getByRole('button', { name: 'Se connecter' })
 
-      await user.type(emailInput, 'adresse-invalide')
-      await user.type(passwordInput, 'MotDePasse123!')
+      await fillField(user, emailInput, 'adresse-invalide')
+      await fillField(user, passwordInput, 'MotDePasse123!')
       await user.click(submitButton)
 
       expect(await screen.findByText("Format d'adresse électronique invalide.")).toBeInTheDocument()
@@ -87,15 +80,15 @@ describe('Écran /login et Formulaire de connexion (Story F1.2)', () => {
 
   describe("État d'erreur et rejet d'authentification", () => {
     it('affiche "Identifiants incorrects." et conserve l\'identifiant saisi en cas d\'échec 401', async () => {
-      const user = userEvent.setup()
+      const user = setupUser()
       renderLoginPage()
 
-      const emailInput = screen.getByLabelText('Adresse électronique') as HTMLInputElement
+      const emailInput = screen.getByLabelText('Email') as HTMLInputElement
       const passwordInput = screen.getByLabelText('Mot de passe') as HTMLInputElement
       const submitButton = screen.getByRole('button', { name: 'Se connecter' })
 
-      await user.type(emailInput, 'analyste@iryx.local')
-      await user.type(passwordInput, 'wrong-password')
+      await fillField(user, emailInput, 'analyste@iryx.local')
+      await fillField(user, passwordInput, 'wrong-password')
       await user.click(submitButton)
 
       expect(await screen.findByRole('alert')).toBeInTheDocument()
@@ -107,15 +100,15 @@ describe('Écran /login et Formulaire de connexion (Story F1.2)', () => {
     })
 
     it('affiche "Compte inactif ou accès révoqué. Contactez votre administrateur." en cas de statut 403', async () => {
-      const user = userEvent.setup()
+      const user = setupUser()
       renderLoginPage()
 
-      const emailInput = screen.getByLabelText('Adresse électronique')
+      const emailInput = screen.getByLabelText('Email')
       const passwordInput = screen.getByLabelText('Mot de passe')
       const submitButton = screen.getByRole('button', { name: 'Se connecter' })
 
-      await user.type(emailInput, 'bloque@iryx.local')
-      await user.type(passwordInput, 'SecretPassword123!')
+      await fillField(user, emailInput, 'bloque@iryx.local')
+      await fillField(user, passwordInput, 'SecretPassword123!')
       await user.click(submitButton)
 
       expect(await screen.findByRole('alert')).toBeInTheDocument()
@@ -128,18 +121,18 @@ describe('Écran /login et Formulaire de connexion (Story F1.2)', () => {
 
   describe('État nominal et redirection /cases', () => {
     it('enregistre le jeton en mémoire vive uniquement et redirige vers /cases après succès', async () => {
-      const user = userEvent.setup()
+      const user = setupUser()
       const localStorageSpy = vi.spyOn(window.localStorage, 'setItem')
       const sessionStorageSpy = vi.spyOn(window.sessionStorage, 'setItem')
 
       renderLoginPage()
 
-      const emailInput = screen.getByLabelText('Adresse électronique')
+      const emailInput = screen.getByLabelText('Email')
       const passwordInput = screen.getByLabelText('Mot de passe')
       const submitButton = screen.getByRole('button', { name: 'Se connecter' })
 
-      await user.type(emailInput, 'analyste@iryx.local')
-      await user.type(passwordInput, 'SecretPassword123!')
+      await fillField(user, emailInput, 'analyste@iryx.local')
+      await fillField(user, passwordInput, 'SecretPassword123!')
       await user.click(submitButton)
 
       // Redirection automatique vers /cases

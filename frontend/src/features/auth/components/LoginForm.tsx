@@ -5,7 +5,8 @@ import { Link, useNavigate, useLocation } from 'react-router-dom'
 import { AlertCircle, AlertOctagon, Loader2 } from 'lucide-react'
 import { loginSchema, type LoginFormValues } from '../schemas/loginSchema'
 import { loginApi, AuthError } from '../../../api/auth'
-import { Button, Input } from '../../../components/ui'
+import { Button } from '../../../components/ui/Button'
+import { Input } from '../../../components/ui/Input'
 
 interface LocationState {
   from?: {
@@ -66,7 +67,6 @@ export function LoginForm() {
             aria-hidden="true"
           />
           <div>
-            <span className="font-bold uppercase tracking-wide">ÉCHEC : </span>
             <span>{generalError}</span>
           </div>
         </div>
@@ -74,7 +74,7 @@ export function LoginForm() {
 
       <div className="space-y-1.5">
         <label htmlFor="login-email" className="block text-body font-semibold text-primary">
-          Adresse électronique
+          Email
         </label>
         <Input
           id="login-email"

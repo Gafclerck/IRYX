@@ -5,12 +5,9 @@ import {
   AlertCircle,
   RotateCw,
   Clock,
-  Play,
   FileCode,
-  Loader2,
 } from 'lucide-react'
 import { Badge } from '../../../components/ui/Badge'
-import { Button } from '../../../components/ui/Button'
 import { Sha256Hash } from '../../../components/common/Sha256Hash'
 import { UtcTimestamp } from '../../../components/common/UtcTimestamp'
 import {
@@ -35,12 +32,8 @@ export interface EvidenceTableProps {
   readonly error: Error | EvidenceApiError | null
   readonly isForbidden: boolean
   readonly isNetworkCutoff: boolean
-  readonly hasIntegrityEvidence: boolean
-  readonly isLaunchingAnalysis?: boolean
-  readonly launchAnalysisError?: string | null
   readonly onRefetch: () => void
   readonly onRetryConnection: () => void
-  readonly onLaunchAnalysis?: () => void
   readonly onSelectEvidence?: (evidenceId: string) => void
 }
 
@@ -59,12 +52,8 @@ export function EvidenceTable({
   error,
   isForbidden,
   isNetworkCutoff,
-  hasIntegrityEvidence,
-  isLaunchingAnalysis = false,
-  launchAnalysisError = null,
   onRefetch,
   onRetryConnection,
-  onLaunchAnalysis,
   onSelectEvidence,
 }: EvidenceTableProps) {
   const navigate = useNavigate()
@@ -77,24 +66,15 @@ export function EvidenceTable({
     }
   }
 
-  const handleLaunchAnalysis = () => {
-    if (!hasIntegrityEvidence || isLaunchingAnalysis) return
-    if (onLaunchAnalysis) {
-      onLaunchAnalysis()
-    } else {
-      navigate(`/cases/${caseId}/plan`)
-    }
-  }
-
   return (
     <div className="space-y-4" data-testid="evidence-inventory-section">
       {/* En-tête du registre avec indicateur de synchronisation discret */}
       <div className="flex flex-wrap items-center justify-between gap-4 border-b border-subtle pb-3">
-        <div>
-          <h2 className="font-display text-h2 text-primary">Inventaire des preuves scellées</h2>
-          <p className="text-small text-secondary">
-            {total} preuve{total > 1 ? 's' : ''} enregistrée{total > 1 ? 's' : ''} pour ce dossier
-          </p>
+        <div className="flex items-baseline gap-3">
+          <h2 className="font-display text-h2 text-primary">Inventaire des preuves</h2>
+          <span className="text-small text-secondary">
+            {total} élément{total > 1 ? 's' : ''}
+          </span>
         </div>
 
         {isFetching && !isLoading && (
@@ -161,8 +141,8 @@ export function EvidenceTable({
             <EmptyState
               data-testid="evidence-inventory-empty-state"
               icon={<FileCode className="h-10 w-10 text-secondary" strokeWidth={1.5} />}
-              title="Aucune preuve déposée pour ce dossier"
-              description="Déposez des artefacts forensiques dans la zone ci-dessus pour initialiser la chaîne de possession et l’ingestion cryptographique."
+              title="Aucune preuve déposée"
+              description="Importez un artefact ci-dessus pour démarrer."
               className="border-none"
             />
           ) : (
@@ -318,56 +298,6 @@ export function EvidenceTable({
               </table>
             </div>
           )}
-        </div>
-      )}
-
-      {/* Erreur éventuelle lors du lancement de l'investigation */}
-      {launchAnalysisError && (
-        <ErrorState
-          data-testid="launch-analysis-error"
-          title="Échec du lancement de l’analyse"
-          message={launchAnalysisError}
-        />
-      )}
-
-      {/* Barre d'action inférieure : Bouton « Lancer l'analyse » conditionné */}
-      {!isLoading && !isForbidden && !isError && (
-        <div className="flex flex-col items-center justify-between gap-4 border-t border-subtle pt-4 sm:flex-row">
-          <div className="text-small text-secondary">
-            {!hasIntegrityEvidence ? (
-              <p className="italic text-secondary" data-testid="analysis-disabled-help">
-                Le lancement de l’analyse requiert au moins une preuve scellée et confirmée intègre.
-              </p>
-            ) : (
-              <p className="font-medium text-primary-text">
-                Preuve(s) intègre(s) confirmée(s). Vous pouvez engager l’analyse en étape 3.
-              </p>
-            )}
-          </div>
-
-          <div>
-            <Button
-              type="button"
-              variant="primary"
-              size="md"
-              onClick={handleLaunchAnalysis}
-              disabled={!hasIntegrityEvidence || isLaunchingAnalysis}
-              title={
-                hasIntegrityEvidence
-                  ? 'Engager l’analyse forensique vers l’étape 3 Plan'
-                  : 'Le lancement de l’analyse requiert au moins une preuve scellée et confirmée intègre.'
-              }
-              aria-disabled={!hasIntegrityEvidence || isLaunchingAnalysis}
-              data-testid="launch-analysis-btn"
-            >
-              {isLaunchingAnalysis ? (
-                <Loader2 className="h-4 w-4 animate-spin" strokeWidth={1.5} aria-hidden="true" />
-              ) : (
-                <Play className="h-4 w-4 fill-current" strokeWidth={1.5} aria-hidden="true" />
-              )}
-              <span>{isLaunchingAnalysis ? 'Lancement en cours...' : 'Lancer l’analyse'}</span>
-            </Button>
-          </div>
         </div>
       )}
     </div>

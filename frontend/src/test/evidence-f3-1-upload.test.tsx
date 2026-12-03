@@ -1,30 +1,15 @@
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
+import { describe, it, expect, beforeEach } from 'vitest'
 import { render, screen, waitFor, fireEvent } from '@testing-library/react'
 import { MemoryRouter, Routes, Route } from 'react-router-dom'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { QueryClientProvider } from '@tanstack/react-query'
 import { http, HttpResponse } from 'msw'
 import { server } from './mocks/server'
 import { CaseShellLayout } from '../components/layout/CaseShellLayout'
 import { EvidencePage } from '../pages/EvidencePage'
 import { validateEvidenceFile, formatFileSize } from '../features/evidence/utils/fileValidation'
-import { EVIDENCE_CAPACITY_NOTE } from '../features/evidence/constants'
 import { uploadEvidenceFileXHR } from '../features/evidence/services/evidenceUploadService'
-import { setAccessToken, clearAccessToken, setSessionUser } from '../api/auth-memory'
-
-function createTestQueryClient() {
-  return new QueryClient({
-    defaultOptions: {
-      queries: {
-        retry: false,
-        staleTime: 0,
-        gcTime: 0,
-      },
-      mutations: {
-        retry: false,
-      },
-    },
-  })
-}
+import { setAccessToken, setSessionUser } from '../api/auth-memory'
+import { createDeferred, createTestQueryClient } from './utils/test-utils'
 
 function renderEvidencePage(initialCaseId = 'case-001') {
   const queryClient = createTestQueryClient()
@@ -51,17 +36,12 @@ function renderEvidencePage(initialCaseId = 'case-001') {
 
 describe('Story F3.1 : Dépôt et téléversement de preuves avec progression (FR-EVI-01, D-38)', () => {
   beforeEach(() => {
-    clearAccessToken()
     setAccessToken('mock-access-token-bearer-15min')
     setSessionUser({
       userName: 'analyste@iryx.local',
       organizationName: 'CERT National IRYX',
       role: 'analyst',
     })
-  })
-
-  afterEach(() => {
-    vi.restoreAllMocks()
   })
 
   describe('1. Formats autorisés et validation côté client', () => {
@@ -129,14 +109,14 @@ describe('Story F3.1 : Dépôt et téléversement de preuves avec progression (F
       expect(result.valid).toBe(true)
     })
 
-    it('affiche le rappel d architecture C3 dans la zone de dépôt', async () => {
+    it("n'affiche plus de note de capacité C3 dans la zone de dépôt", async () => {
       renderEvidencePage('case-001')
 
       await waitFor(() => {
-        expect(screen.getByTestId('evidence-capacity-note')).toBeInTheDocument()
+        expect(screen.getByTestId('evidence-dropzone')).toBeInTheDocument()
       })
 
-      expect(screen.getByText(EVIDENCE_CAPACITY_NOTE)).toBeInTheDocument()
+      expect(screen.queryByTestId('evidence-capacity-note')).not.toBeInTheDocument()
     })
   })
 
@@ -151,7 +131,7 @@ describe('Story F3.1 : Dépôt et téléversement de preuves avec progression (F
       const step2 = screen.getByTestId('sidebar-step-2')
       expect(step2).toHaveTextContent(/Preuves/i)
       expect(step2).toHaveAttribute('href', '/cases/case-001/evidence')
-      expect(screen.getByText('Registre et téléversement des preuves')).toBeInTheDocument()
+      expect(screen.getByRole('heading', { level: 1, name: 'Preuves' })).toBeInTheDocument()
     })
 
     it('affiche l état vide initial lorsqu aucune preuve n est encore téléversée', async () => {
@@ -161,7 +141,7 @@ describe('Story F3.1 : Dépôt et téléversement de preuves avec progression (F
         expect(screen.getByTestId('evidence-empty-state')).toBeInTheDocument()
       })
 
-      expect(screen.getByText('Aucune preuve déposée pour ce dossier')).toBeInTheDocument()
+      expect(screen.getByText('Aucun transfert en cours')).toBeInTheDocument()
     })
 
     it('met en avant les formats pris en charge dans la zone de dépôt', async () => {
@@ -172,9 +152,7 @@ describe('Story F3.1 : Dépôt et téléversement de preuves avec progression (F
       })
 
       expect(
-        screen.getByText(
-          /Formats acceptés : EVTX, logs texte, ruches de registre, Prefetch, images RAM/i,
-        ),
+        screen.getByText(/EVTX, logs texte, ruches de registre, Prefetch, images RAM/i),
       ).toBeInTheDocument()
     })
   })
@@ -260,10 +238,10 @@ describe('Story F3.1 : Dépôt et téléversement de preuves avec progression (F
 
   describe('5. Annulation et reprise (Réessayer) sur échec ou refus serveur', () => {
     it('affiche le bouton Annuler et permet d interrompre la requête XHR', async () => {
-      // Mock d'un upload lent
+      const pendingUpload = createDeferred<void>()
       server.use(
         http.post('*/api/v1/cases/:caseId/evidences', async () => {
-          await new Promise((r) => setTimeout(r, 2000))
+          await pendingUpload.promise
           return HttpResponse.json(
             { evidence_id: 'e-slow', ingestion_run_id: 'r-slow' },
             { status: 202 },
@@ -295,6 +273,7 @@ describe('Story F3.1 : Dépôt et téléversement de preuves avec progression (F
         expect(screen.getByText(/ANNULÉ/i)).toBeInTheDocument()
       })
       expect(screen.getByText(/Réessayer/i)).toBeInTheDocument()
+      pendingUpload.resolve()
     })
 
     it('affiche la mention « ÉCHEC DE TRANSFERT » et le bouton « Réessayer » en cas d erreur serveur 500', async () => {
@@ -366,7 +345,7 @@ describe('Story F3.1 : Dépôt et téléversement de preuves avec progression (F
       await waitFor(() => {
         expect(screen.getByTestId('evidence-dropzone-disabled')).toBeInTheDocument()
       })
-      expect(screen.getByText('Accès en lecture seule')).toBeInTheDocument()
+      expect(screen.getByText('Lecture seule')).toBeInTheDocument()
       expect(screen.queryByTestId('evidence-dropzone')).not.toBeInTheDocument()
     })
 

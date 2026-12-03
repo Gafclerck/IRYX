@@ -40,6 +40,7 @@
     "e2e",
     "vite.config.ts",
     "vitest.config.ts",
+    "vitest.workspace.ts",
     "tailwind.config.ts",
     "playwright.config.ts"
   ]

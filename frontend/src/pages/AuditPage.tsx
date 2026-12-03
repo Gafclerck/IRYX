@@ -12,9 +12,7 @@ import {
   AuditForbiddenState,
   AuditLoadingState,
   AuditTable,
-  AUDIT_PAGE_STEP_LABEL,
   AUDIT_PAGE_TITLE,
-  AUDIT_READONLY_NOTICE,
   useAuditTrail,
   type AuditEventOut,
 } from '../features/audit'
@@ -57,22 +55,16 @@ export function AuditPage() {
   }, [])
 
   return (
-    <div className="mx-auto max-w-6xl space-y-6" data-testid="audit-page">
+    <div className="mx-auto max-w-6xl space-y-8" data-testid="audit-page">
       <div className="flex flex-wrap items-center justify-between gap-4 border-b border-subtle pb-4">
-        <div>
-          <span className="inline-block text-small font-semibold uppercase tracking-wider text-secondary">
-            {AUDIT_PAGE_STEP_LABEL}
-          </span>
-          <h1 className="flex items-center gap-2 font-display text-h1 text-primary">
-            <ScrollText
-              className="h-6 w-6 text-primary-text"
-              strokeWidth={1.5}
-              aria-hidden="true"
-            />
-            <span>{AUDIT_PAGE_TITLE}</span>
-          </h1>
-          <p className="mt-1 text-small text-secondary">{AUDIT_READONLY_NOTICE}</p>
-        </div>
+        <h1 className="flex items-center gap-2 font-display text-h1 text-primary">
+          <ScrollText
+            className="h-6 w-6 text-primary-text"
+            strokeWidth={1.5}
+            aria-hidden="true"
+          />
+          <span>{AUDIT_PAGE_TITLE}</span>
+        </h1>
 
         <div className="flex flex-wrap items-center gap-2">
           <Badge variant="outline" data-testid="audit-readonly-badge">

@@ -263,55 +263,43 @@ export function PlanPage() {
   )
 
   return (
-    <div className="mx-auto max-w-5xl space-y-6" data-testid="plan-page">
-      {/* En-tête de l'étape 3 */}
-      <div className="border-b border-subtle pb-4">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <span className="inline-block text-small font-semibold uppercase tracking-wider text-secondary">
-              Étape 3 — Planification forensique
-            </span>
-            <h1 className="font-display text-h1 text-primary">Plan d’investigation proposé</h1>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <AgentBadge label="IA · Planner" />
-            {statusLabel && (
-              <Badge variant="outline" data-testid="plan-status-badge">
-                {statusLabel}
-              </Badge>
-            )}
-            {isSubmitting && (
-              <Badge variant="primary" role="status" data-testid="plan-submitting-badge">
-                <LoaderCircle
-                  className="h-3.5 w-3.5 animate-spin"
-                  strokeWidth={1.5}
-                  aria-hidden="true"
-                />
-                <span>VALIDATION EN COURS</span>
-              </Badge>
-            )}
-            {isValidated && (
-              <Badge variant="success" data-testid="plan-validated-badge">
-                <CheckCircle2
-                  className="h-3.5 w-3.5 text-success"
-                  strokeWidth={1.5}
-                  aria-hidden="true"
-                />
-                <span>Validé</span>
-              </Badge>
-            )}
-            {isRefused && (
-              <Badge variant="critical" data-testid="plan-refused-badge">
-                <Ban className="h-3.5 w-3.5 text-critical" strokeWidth={1.5} aria-hidden="true" />
-                <span>REFUSÉ</span>
-              </Badge>
-            )}
-          </div>
+    <div className="mx-auto max-w-5xl space-y-8" data-testid="plan-page">
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-subtle pb-4">
+        <h1 className="font-display text-h1 text-primary">Plan d’investigation</h1>
+        <div className="flex flex-wrap items-center gap-2">
+          <AgentBadge label="IA · Planner" />
+          {statusLabel && (
+            <Badge variant="outline" data-testid="plan-status-badge">
+              {statusLabel}
+            </Badge>
+          )}
+          {isSubmitting && (
+            <Badge variant="primary" role="status" data-testid="plan-submitting-badge">
+              <LoaderCircle
+                className="h-3.5 w-3.5 animate-spin"
+                strokeWidth={1.5}
+                aria-hidden="true"
+              />
+              <span>VALIDATION EN COURS</span>
+            </Badge>
+          )}
+          {isValidated && (
+            <Badge variant="success" data-testid="plan-validated-badge">
+              <CheckCircle2
+                className="h-3.5 w-3.5 text-success"
+                strokeWidth={1.5}
+                aria-hidden="true"
+              />
+              <span>Validé</span>
+            </Badge>
+          )}
+          {isRefused && (
+            <Badge variant="critical" data-testid="plan-refused-badge">
+              <Ban className="h-3.5 w-3.5 text-critical" strokeWidth={1.5} aria-hidden="true" />
+              <span>REFUSÉ</span>
+            </Badge>
+          )}
         </div>
-        <p className="mt-2 text-body text-secondary">
-          Séquence forensique élaborée par le Planner. L’arbitrage de la porte H1 est soumis à
-          confirmation explicite.
-        </p>
       </div>
 
       {showSkeleton && <PlanLoadingSkeleton />}

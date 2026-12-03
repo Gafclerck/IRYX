@@ -9,13 +9,10 @@ export const REPORT_RETRY_CONNECTION_LABEL = 'Réessayer la connexion'
 export const REPORT_FORBIDDEN_MESSAGE = "Vous n'avez pas accès aux rapports de ce dossier."
 export const REPORT_ERROR_FALLBACK_MESSAGE =
   'Les rapports sont momentanément indisponibles. Veuillez réessayer.'
-export const REPORT_NETWORK_CUTOFF_MESSAGE =
-  'Connexion interrompue. La scrutation a été arrêtée (DP-05).'
+export const REPORT_NETWORK_CUTOFF_MESSAGE = 'Connexion interrompue.'
 
-export const REPORT_READ_ONLY_NOTE =
-  'Document scellé en lecture seule, affiché exactement tel que persisté côté serveur (DP-03).'
-export const REPORT_FORMATS_NOTE =
-  'Formats scellés disponibles : Markdown (.md) et JSON structuré (.json).'
+export const REPORT_READ_ONLY_NOTE = 'Document scellé en lecture seule.'
+export const REPORT_FORMATS_NOTE = 'Formats disponibles : Markdown (.md) et JSON (.json).'
 
 export const REPORT_UNKNOWN_LABEL_PREFIX = 'État inconnu'
 export const REPORT_UNKNOWN_DISABLED_NOTE =
@@ -26,7 +23,7 @@ export const REPORT_DOWNLOAD_IN_PROGRESS_LABEL = 'Téléchargement en cours...'
 export const REPORT_DOWNLOAD_DISABLED_NOTE =
   'Sélectionnez une version validée ou exportée pour télécharger les octets scellés.'
 export const REPORT_DOWNLOAD_READY_NOTE =
-  'Téléchargement direct des octets exactement persistés avec vérification d’en-tête X-Report-SHA256.'
+  'Téléchargement direct avec vérification SHA-256.'
 export const REPORT_DOWNLOAD_ERROR_MESSAGE =
   'Le téléchargement du rapport a échoué. Veuillez réessayer.'
 

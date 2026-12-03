@@ -1,6 +1,7 @@
 import type { Config } from 'tailwindcss'
 
 export default {
+  darkMode: 'class',
   content: ['./index.html', './src/**/*.{js,ts,jsx,tsx}'],
   theme: {
     colors: {
@@ -9,47 +10,47 @@ export default {
       current: 'currentColor',
       inherit: 'inherit',
 
-      // Surfaces et texte (V1)
-      canvas: 'rgb(var(--irix-rgb-black) / <alpha-value>)',
-      surface: 'rgb(var(--irix-rgb-shark) / <alpha-value>)',
-      raised: 'rgb(var(--irix-rgb-midnight) / <alpha-value>)',
-      primary: 'rgb(var(--irix-rgb-cloud) / <alpha-value>)',
-      secondary: 'rgb(var(--irix-rgb-storm) / <alpha-value>)',
-      subtle: 'rgb(var(--irix-rgb-midnight) / <alpha-value>)',
-      control: 'rgb(var(--irix-rgb-storm) / <alpha-value>)',
+      // Surfaces et texte (Clair & Sombre)
+      canvas: 'rgb(var(--irix-rgb-canvas) / <alpha-value>)',
+      surface: 'rgb(var(--irix-rgb-surface) / <alpha-value>)',
+      raised: 'rgb(var(--irix-rgb-raised) / <alpha-value>)',
+      primary: 'rgb(var(--irix-rgb-text-primary) / <alpha-value>)',
+      secondary: 'rgb(var(--irix-rgb-text-secondary) / <alpha-value>)',
+      subtle: 'rgb(var(--irix-rgb-border-subtle) / <alpha-value>)',
+      control: 'rgb(var(--irix-rgb-border-control) / <alpha-value>)',
 
       // Couleur principale (accent)
-      'primary-fill': 'rgb(var(--irix-rgb-science-blue) / <alpha-value>)',
-      'on-primary': 'rgb(var(--irix-rgb-white) / <alpha-value>)',
-      'primary-text': 'rgb(var(--irix-rgb-periwinkle) / <alpha-value>)',
+      'primary-fill': 'rgb(var(--irix-rgb-primary-fill) / <alpha-value>)',
+      'on-primary': 'rgb(var(--irix-rgb-on-primary) / <alpha-value>)',
+      'primary-text': 'rgb(var(--irix-rgb-primary-text) / <alpha-value>)',
       'primary-fill-hover': 'rgb(var(--irix-rgb-primary-fill-hover) / <alpha-value>)',
       'primary-fill-pressed': 'rgb(var(--irix-rgb-primary-fill-pressed) / <alpha-value>)',
 
       // Rôles et états
-      agent: 'rgb(var(--irix-rgb-turquoise) / <alpha-value>)',
-      highlight: 'rgb(var(--irix-rgb-acid-lime) / <alpha-value>)',
-      critical: 'rgb(var(--irix-rgb-signal-red) / <alpha-value>)',
-      warning: 'rgb(var(--irix-rgb-amber) / <alpha-value>)',
-      success: 'rgb(var(--irix-rgb-leaf) / <alpha-value>)',
+      agent: 'rgb(var(--irix-rgb-agent) / <alpha-value>)',
+      highlight: 'rgb(var(--irix-rgb-highlight) / <alpha-value>)',
+      critical: 'rgb(var(--irix-rgb-critical) / <alpha-value>)',
+      warning: 'rgb(var(--irix-rgb-warning) / <alpha-value>)',
+      success: 'rgb(var(--irix-rgb-success) / <alpha-value>)',
 
       // Données (graphiques, 5 séries maximum)
-      'chart-1': 'rgb(var(--irix-rgb-periwinkle) / <alpha-value>)',
-      'chart-2': 'rgb(var(--irix-rgb-turquoise) / <alpha-value>)',
-      'chart-3': 'rgb(var(--irix-rgb-hot-pink) / <alpha-value>)',
-      'chart-4': 'rgb(var(--irix-rgb-amber) / <alpha-value>)',
-      'chart-5': 'rgb(var(--irix-rgb-storm) / <alpha-value>)',
+      'chart-1': 'rgb(var(--irix-rgb-chart-1) / <alpha-value>)',
+      'chart-2': 'rgb(var(--irix-rgb-chart-2) / <alpha-value>)',
+      'chart-3': 'rgb(var(--irix-rgb-chart-3) / <alpha-value>)',
+      'chart-4': 'rgb(var(--irix-rgb-chart-4) / <alpha-value>)',
+      'chart-5': 'rgb(var(--irix-rgb-chart-5) / <alpha-value>)',
 
-      // Alias transitoires jusqu'aux Épics 11–15
-      /** @deprecated Utiliser `canvas` (`--irix-color-bg-canvas`) */
-      ink: 'rgb(var(--irix-rgb-black) / <alpha-value>)',
-      /** @deprecated Utiliser `surface` (`--irix-color-bg-surface`) */
-      deep: 'rgb(var(--irix-rgb-shark) / <alpha-value>)',
-      /** @deprecated Utiliser `secondary` (`--irix-color-text-secondary`) */
-      teal: 'rgb(var(--irix-rgb-storm) / <alpha-value>)',
-      /** @deprecated Utiliser `primary-text` (`--irix-color-primary-text`) */
-      cyan: 'rgb(var(--irix-rgb-periwinkle) / <alpha-value>)',
-      /** @deprecated Utiliser `primary` (`--irix-color-text-primary`) */
-      mist: 'rgb(var(--irix-rgb-cloud) / <alpha-value>)',
+      // Alias transitoires
+      /** @deprecated Utiliser `canvas` */
+      ink: 'rgb(var(--irix-rgb-canvas) / <alpha-value>)',
+      /** @deprecated Utiliser `surface` */
+      deep: 'rgb(var(--irix-rgb-surface) / <alpha-value>)',
+      /** @deprecated Utiliser `secondary` */
+      teal: 'rgb(var(--irix-rgb-text-secondary) / <alpha-value>)',
+      /** @deprecated Utiliser `primary-text` */
+      cyan: 'rgb(var(--irix-rgb-primary-text) / <alpha-value>)',
+      /** @deprecated Utiliser `primary` */
+      mist: 'rgb(var(--irix-rgb-text-primary) / <alpha-value>)',
     },
     boxShadow: {
       none: 'none',
@@ -98,9 +99,15 @@ export default {
         'space-8': 'var(--irix-space-8)',
       },
       borderRadius: {
+        none: '0px',
+        DEFAULT: '0px',
         sm: 'var(--irix-radius-sm)',
         md: 'var(--irix-radius-md)',
         lg: 'var(--irix-radius-lg)',
+        xl: '0px',
+        '2xl': '0px',
+        '3xl': '0px',
+        full: '0px',
       },
       transitionDuration: {
         DEFAULT: 'var(--irix-motion-base)',

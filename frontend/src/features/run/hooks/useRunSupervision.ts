@@ -125,7 +125,7 @@ export function useRunSupervision({
 
   const errorMessage = useMemo(() => {
     if (poll.isNetworkCutoff) {
-      return 'Connexion interrompue. La scrutation a été arrêtée (DP-05).'
+      return 'Connexion interrompue.'
     }
     if (poll.isError && poll.error) {
       return poll.error.message
