@@ -3,6 +3,7 @@ import type { IrixScreenshotKey } from '../../../assets/screenshots'
 export interface NavItem {
   readonly label: string
   readonly href: string
+  readonly isRoute?: boolean
 }
 
 export interface WorkflowStepItem {
@@ -24,10 +25,24 @@ export interface SecurityPillarItem {
   readonly description: string
 }
 
+export interface SubscriptionPlanItem {
+  readonly id: string
+  readonly name: string
+  readonly target: string
+  readonly monthlyPrice: string
+  readonly annualPrice: string
+  readonly reportQuota: string
+  readonly features: readonly string[]
+  readonly featured?: boolean
+  readonly isCustom?: boolean
+}
+
 export const LANDING_NAV_ITEMS: readonly NavItem[] = [
-  { label: 'Fonctionnement', href: '#fonctionnement' },
-  { label: 'Aperçu', href: '#apercu' },
-  { label: 'Sécurité', href: '#securite' },
+  { label: 'Fonctionnement', href: '/#fonctionnement' },
+  { label: 'Aperçu', href: '/#apercu' },
+  { label: 'Sécurité', href: '/#securite' },
+  { label: 'Abonnements', href: '/#abonnements' },
+  { label: 'Company', href: '/company', isRoute: true },
 ]
 
 export const WORKFLOW_STEPS: readonly WorkflowStepItem[] = [
@@ -105,5 +120,66 @@ export const SECURITY_PILLARS: readonly SecurityPillarItem[] = [
   {
     title: 'Audit immuable',
     description: 'Traçabilité complète en ajout seul de chaque action et arbitrage humain.',
+  },
+]
+
+export const SUBSCRIPTION_PLANS: readonly SubscriptionPlanItem[] = [
+  {
+    id: 'starter',
+    name: 'Starter',
+    target: 'Analystes indépendants et consultants',
+    monthlyPrice: '25 000 FCFA',
+    annualPrice: '250 000 FCFA',
+    reportQuota: '2 enquêtes avec rapport IA / mois',
+    features: [
+      '2 enquêtes avec rapport IA incluses par mois',
+      'Interface web centralisée sur AWS',
+      'Stockage et traitement standard',
+      'Crédits de rapports supplémentaires en option',
+    ],
+  },
+  {
+    id: 'professional',
+    name: 'Professional',
+    target: 'Équipes DFIR et MSSP',
+    monthlyPrice: '65 000 FCFA',
+    annualPrice: '650 000 FCFA',
+    reportQuota: '10 enquêtes avec rapport IA / mois',
+    featured: true,
+    features: [
+      '10 enquêtes avec rapport IA incluses par mois',
+      'Rapports détaillés via Claude Sonnet',
+      'Synthèses exécutives via Claude Haiku',
+      'Collaboration et gestion multi-dossiers',
+    ],
+  },
+  {
+    id: 'business',
+    name: 'Business',
+    target: 'PME et équipes sécurité structurées',
+    monthlyPrice: '150 000 FCFA',
+    annualPrice: '1 500 000 FCFA',
+    reportQuota: '30 enquêtes avec rapport IA / mois',
+    features: [
+      '30 enquêtes avec rapport IA incluses par mois',
+      'Quotas de stockage et de calcul étendus',
+      'Tableaux de bord et administration avancés',
+      'Intégrations et support prioritaire',
+    ],
+  },
+  {
+    id: 'enterprise',
+    name: 'Enterprise',
+    target: 'Banques, fintechs, CERT/CSIRT et État',
+    monthlyPrice: 'Sur devis',
+    annualPrice: 'Sur devis',
+    reportQuota: 'Quota défini par contrat',
+    isCustom: true,
+    features: [
+      'Déploiement dédié ou On-Premise IRYX Private',
+      'Licence annuelle et contrat de maintenance',
+      'Quotas IA et ressources sur mesure',
+      'Installation et intégration dédiées',
+    ],
   },
 ]

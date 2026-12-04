@@ -5,6 +5,7 @@ import {
   LandingFooterAndCta,
   LandingHero,
   LandingNavbar,
+  PricingSection,
   SecurityArchitectureSection,
 } from '../features/landing'
 
@@ -20,6 +21,7 @@ export function LandingPage() {
         <AgenticWorkflowSection />
         <FeaturesShowcaseSection />
         <SecurityArchitectureSection />
+        <PricingSection isAuthenticated={isAuthenticated} />
       </main>
 
       <LandingFooterAndCta isAuthenticated={isAuthenticated} />

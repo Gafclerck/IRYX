@@ -66,12 +66,21 @@ export function LandingFooterAndCta({ isAuthenticated }: LandingFooterAndCtaProp
               <ul className="space-y-2">
                 {LANDING_NAV_ITEMS.map((item) => (
                   <li key={item.href}>
-                    <a
-                      href={item.href}
-                      className="text-body font-medium text-primary transition-colors duration-fast hover:text-primary-text"
-                    >
-                      {item.label}
-                    </a>
+                    {item.isRoute ? (
+                      <Link
+                        to={item.href}
+                        className="text-body font-medium text-primary transition-colors duration-fast hover:text-primary-text"
+                      >
+                        {item.label}
+                      </Link>
+                    ) : (
+                      <a
+                        href={item.href}
+                        className="text-body font-medium text-primary transition-colors duration-fast hover:text-primary-text"
+                      >
+                        {item.label}
+                      </a>
+                    )}
                   </li>
                 ))}
               </ul>

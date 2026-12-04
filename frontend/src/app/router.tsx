@@ -7,6 +7,9 @@ import { CaseShellLayout } from '../components/layout/CaseShellLayout'
 const LandingPage = lazy(() =>
   import('../pages/LandingPage').then((m) => ({ default: m.LandingPage })),
 )
+const CompanyPage = lazy(() =>
+  import('../pages/CompanyPage').then((m) => ({ default: m.CompanyPage })),
+)
 const LoginPage = lazy(() => import('../pages/LoginPage').then((m) => ({ default: m.LoginPage })))
 const RegisterPage = lazy(() =>
   import('../pages/RegisterPage').then((m) => ({ default: m.RegisterPage })),
@@ -56,6 +59,10 @@ export const router = createBrowserRouter([
   {
     path: '/',
     element: withRouteSuspense(<LandingPage />),
+  },
+  {
+    path: '/company',
+    element: withRouteSuspense(<CompanyPage />),
   },
   {
     path: '/login',

@@ -16,10 +16,10 @@ export function LandingNavbar({ isAuthenticated }: LandingNavbarProps) {
   return (
     <header className="sticky top-0 z-40 border-b border-subtle bg-canvas/95 backdrop-blur-sm">
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
-        <a
-          href="#haut"
+        <Link
+          to="/"
           className="flex shrink-0 items-center rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-text focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
-          aria-label="IRYX, retour en haut de page"
+          aria-label="IRYX, retour à l'accueil"
         >
           <img
             src={logo.src}
@@ -27,21 +27,31 @@ export function LandingNavbar({ isAuthenticated }: LandingNavbarProps) {
             className="h-8 w-auto object-contain"
             data-testid="landing-navbar-logo"
           />
-        </a>
+        </Link>
 
         <nav
           aria-label="Navigation principale de la vitrine"
           className="hidden md:flex md:items-center md:gap-8"
         >
-          {LANDING_NAV_ITEMS.map((item) => (
-            <a
-              key={item.href}
-              href={item.href}
-              className="rounded-none text-body font-semibold text-primary transition-colors duration-fast hover:text-primary-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-text focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
-            >
-              {item.label}
-            </a>
-          ))}
+          {LANDING_NAV_ITEMS.map((item) =>
+            item.isRoute ? (
+              <Link
+                key={item.href}
+                to={item.href}
+                className="rounded-none text-body font-semibold text-primary transition-colors duration-fast hover:text-primary-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-text focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
+              >
+                {item.label}
+              </Link>
+            ) : (
+              <a
+                key={item.href}
+                href={item.href}
+                className="rounded-none text-body font-semibold text-primary transition-colors duration-fast hover:text-primary-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-text focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
+              >
+                {item.label}
+              </a>
+            ),
+          )}
         </nav>
 
         <div className="hidden items-center gap-2.5 md:flex">
@@ -90,16 +100,27 @@ export function LandingNavbar({ isAuthenticated }: LandingNavbarProps) {
           className="border-t border-subtle bg-surface px-4 py-4 md:hidden"
         >
           <nav aria-label="Navigation mobile" className="flex flex-col gap-2">
-            {LANDING_NAV_ITEMS.map((item) => (
-              <a
-                key={item.href}
-                href={item.href}
-                onClick={() => setMobileMenuOpen(false)}
-                className="rounded-none px-3 py-2 text-body font-semibold text-primary hover:bg-raised hover:text-primary-text"
-              >
-                {item.label}
-              </a>
-            ))}
+            {LANDING_NAV_ITEMS.map((item) =>
+              item.isRoute ? (
+                <Link
+                  key={item.href}
+                  to={item.href}
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="rounded-none px-3 py-2 text-body font-semibold text-primary hover:bg-raised hover:text-primary-text"
+                >
+                  {item.label}
+                </Link>
+              ) : (
+                <a
+                  key={item.href}
+                  href={item.href}
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="rounded-none px-3 py-2 text-body font-semibold text-primary hover:bg-raised hover:text-primary-text"
+                >
+                  {item.label}
+                </a>
+              ),
+            )}
           </nav>
 
           <div className="mt-4 flex flex-col gap-2 border-t border-subtle pt-4">
