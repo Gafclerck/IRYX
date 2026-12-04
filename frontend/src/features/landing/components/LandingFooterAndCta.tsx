@@ -113,7 +113,6 @@ export function LandingFooterAndCta({ isAuthenticated }: LandingFooterAndCtaProp
 
           <div className="flex flex-col items-start justify-between gap-3 pt-6 text-small text-secondary sm:flex-row sm:items-center">
             <p>IRYX. Tous droits réservés.</p>
-            <p className="font-mono">Architecture Evidence-First · Human-in-the-Loop</p>
           </div>
         </div>
       </footer>

@@ -35,7 +35,8 @@ describe('LandingPage publique IRYX', () => {
 
     const footer = screen.getByTestId('landing-footer')
     expect(footer).toHaveTextContent(/IRYX\. Tous droits réservés\./i)
-    expect(footer).toHaveTextContent(/Architecture Evidence-First/i)
+    expect(footer).not.toHaveTextContent(/Architecture Evidence-First/i)
+    expect(footer).not.toHaveTextContent(/Human-in-the-Loop/i)
   })
 
   it('ne contient aucun tiret long (em-dash ou en-dash) ni mention de fonctionnalités non développées', () => {
