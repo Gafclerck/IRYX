@@ -17,7 +17,7 @@ export function LandingHero({ isAuthenticated }: LandingHeroProps) {
     >
       <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
         <div className="grid items-center gap-8 lg:grid-cols-12 lg:gap-10">
-          <div className="space-y-5 lg:col-span-7">
+          <div className="space-y-5 lg:col-span-6">
             <h1 className="font-display text-3xl font-bold leading-tight tracking-tight text-primary sm:text-4xl lg:text-[40px] lg:leading-[1.15]">
               Accélérez l&apos;analyse de vos preuves numériques grâce à des agents IA supervisés.
             </h1>
@@ -43,7 +43,7 @@ export function LandingHero({ isAuthenticated }: LandingHeroProps) {
             </div>
           </div>
 
-          <div className="mx-auto w-full max-w-md lg:col-span-5 lg:ml-auto lg:mr-0">
+          <div className="mx-auto w-full max-w-lg lg:col-span-6 lg:ml-auto lg:mr-0">
             <ScreenshotFrame asset={IRIX_SCREENSHOTS.dashboardCases} priority showCaption={false} />
           </div>
         </div>

@@ -1,40 +1,39 @@
 <!doctype html>
 <html lang="fr">
-  <head>
-    <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <script>
-      ;(function () {
-        try {
-          var stored = window.localStorage.getItem('iryx-ui-theme')
-          var prefersDark =
-            window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches
-          var resolved =
-            stored === 'dark' || stored === 'light' ? stored : prefersDark ? 'dark' : 'light'
-          var root = document.documentElement
-          root.classList.remove('light', 'dark')
-          root.classList.add(resolved)
-          root.style.colorScheme = resolved
-        } catch (e) {
-          document.documentElement.classList.add('light')
-        }
-      })()
-    </script>
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      rel="stylesheet"
-      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Nunito+Sans:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700&display=swap"
-    />
-    <title>IRYX — Investigation numérique assistée par IA</title>
-    <meta
-      name="description"
-      content="IRYX analyse vos preuves numériques sous contrôle humain et génère des rapports scellés."
-    />
-  </head>
-  <body class="bg-canvas text-primary font-body min-h-screen antialiased">
-    <div id="root"></div>
-    <script type="module" src="/src/main.tsx"></script>
-  </body>
+
+<head>
+  <meta charset="UTF-8" />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <script>
+    ; (function () {
+      try {
+        var stored = window.localStorage.getItem('iryx-ui-theme')
+        var prefersDark =
+          window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches
+        var resolved =
+          stored === 'dark' || stored === 'light' ? stored : prefersDark ? 'dark' : 'light'
+        var root = document.documentElement
+        root.classList.remove('light', 'dark')
+        root.classList.add(resolved)
+        root.style.colorScheme = resolved
+      } catch (e) {
+        document.documentElement.classList.add('light')
+      }
+    })()
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet"
+    href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Nunito+Sans:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700&display=swap" />
+  <title>IRYX - Investigation numérique assistée par IA</title>
+  <meta name="description"
+    content="IRYX analyse vos preuves numériques sous contrôle humain et génère des rapports scellés." />
+</head>
+
+<body class="bg-canvas text-primary font-body min-h-screen antialiased">
+  <div id="root"></div>
+  <script type="module" src="/src/main.tsx"></script>
+</body>
+
 </html>
